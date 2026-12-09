@@ -1,0 +1,451 @@
+{% extends layout_path %}
+{% load static %}
+
+{% block title %}Слой ФГИС ТП{% endblock %}
+
+{% block content %}
+<script>document.body.classList.add("delayu-module-hints-disabled");</script>
+<style>
+  #arch-fgistp-page .btn { text-transform: none !important; }
+  #fgistp-schemes button { text-transform: none !important; }
+  #arch-fgistp-map img[src*="fgistp/tiles"] { opacity: var(--fgistp-opacity, 0.72); }
+</style>
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3" id="arch-fgistp-page">
+  <div>
+    <h4 class="mb-1">Слой ФГИС ТП</h4>
+    <p class="text-muted mb-0">Тайлы полученного набора на обзорном масштабе. С масштаба 13 — детальный снимок того же окна, без растягивания одной картинки. Щелчок по слою открывает атрибуты объекта.</p>
+  </div>
+  <a class="btn btn-outline-primary" href="{% url 'arch-hub' %}">К сводке договоров</a>
+</div>
+
+<div class="card mb-3" id="arch-fgistp-tools">
+  <div class="card-body py-3">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="fgistp-toggle" checked {% if not fgistp_enabled %}disabled{% endif %}>
+        <label class="form-check-label" for="fgistp-toggle">Слой ФГИС ТП</label>
+      </div>
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="fgistp-cases" checked>
+        <label class="form-check-label" for="fgistp-cases">Договоры КРТ</label>
+      </div>
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="fgistp-pzz" checked>
+        <label class="form-check-label" for="fgistp-pzz">ПЗЗ</label>
+      </div>
+      <label class="small mb-0" for="fgistp-opacity">Прозрачность</label>
+      <input id="fgistp-opacity" type="range" min="0.25" max="1" step="0.05" value="0.5">
+      <span class="small text-muted" id="fgistp-status">Карта открывается…</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-place="krai">Край</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-place="krasnodar">Краснодар</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-place="sochi">Сочи</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-place="novoross">Новороссийск</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-place="anapa">Анапа</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-place="armavir">Армавир</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-place="gelendzhik">Геленджик</button>
+    </div>
+    <div class="small text-muted mt-2">
+      В наборе: тайлов {{ fgistp_store.tiles }}, схем с геометрией {{ fgistp_store.schemes }}, объектов {{ fgistp_store.features }}.
+      Договоры — капли, ПЗЗ — кружки: серый приём, жёлтый ФЛК, синий экспертиза, красный возврат, зелёный утверждён.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body p-0">
+    <div class="row g-0">
+      <div class="col-lg-8">
+        <div id="arch-fgistp-map" style="height: 680px;"></div>
+      </div>
+      <div class="col-lg-4 border-start">
+        <div class="p-3" style="height: 680px; overflow: auto;">
+          <h6 class="mb-2">Объект слоя</h6>
+          <div id="fgistp-info" class="small text-muted mb-3">Щёлкните по слою — здесь появятся атрибуты объекта из набора.</div>
+          <h6 class="mb-2">Схемы края</h6>
+          <input id="fgistp-scheme-q" class="form-control form-control-sm mb-2" type="search" placeholder="Название или UIN">
+          <div id="fgistp-schemes" class="small text-muted">Каталог схем открывается…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if yandex_maps_api_key %}
+<script src="https://api-maps.yandex.ru/2.1/?apikey={{ yandex_maps_api_key|urlencode }}&lang=ru_RU"></script>
+<script>
+(function () {
+  const viewportUrl = "{{ viewport_url }}";
+  const tileBase = "{{ tile_url }}";
+  const identifyUrl = "{{ identify_url }}";
+  const schemesUrl = "{{ schemes_url }}";
+  const statusEl = document.getElementById("fgistp-status");
+  const toggle = document.getElementById("fgistp-toggle");
+  const infoEl = document.getElementById("fgistp-info");
+  const schemeBox = document.getElementById("fgistp-schemes");
+  const schemeQuery = document.getElementById("fgistp-scheme-q");
+  const mapRoot = document.getElementById("arch-fgistp-map");
+  const places = {
+    krai: { center: [45.04, 39.0], zoom: 8 },
+    krasnodar: { center: [45.035, 38.976], zoom: 12 },
+    sochi: { center: [43.585, 39.723], zoom: 12 },
+    novoross: { center: [44.723, 37.769], zoom: 12 },
+    anapa: { center: [44.895, 37.316], zoom: 13 },
+    armavir: { center: [45.001, 41.132], zoom: 13 },
+    gelendzhik: { center: [44.563, 38.079], zoom: 13 }
+  };
+  let layerOpacity = 0.5;
+  let schemes = [];
+  mapRoot.style.setProperty("--fgistp-opacity", String(layerOpacity));
+
+  function setStatus(text) { statusEl.textContent = text; }
+
+  function escapeHtml(value) {
+    return String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  ymaps.ready(function () {
+    const map = new ymaps.Map("arch-fgistp-map", {
+      center: places.krai.center,
+      zoom: places.krai.zoom,
+      controls: ["zoomControl", "fullscreenControl", "typeSelector", "rulerControl", "searchControl"]
+    }, { suppressMapOpenBlock: true });
+
+    const cases = new ymaps.GeoObjectCollection();
+    const pzz = new ymaps.GeoObjectCollection();
+    map.geoObjects.add(cases);
+    map.geoObjects.add(pzz);
+    const points = {{ map_points_json|safe }};
+    points.forEach(function (point) {
+      const mark = new ymaps.Placemark([point.lat, point.lng], {
+        hintContent: point.title,
+        balloonContent: point.title
+      }, { preset: point.preset });
+      mark.events.add("click", function (event) {
+        event.stopPropagation();
+        if (point.url) window.location.href = point.url;
+      });
+      if (point.layer === "pzz") pzz.add(mark);
+      else cases.add(mark);
+    });
+
+    let tileLayer = null;
+    let tilesOn = false;
+    let overlay = null;
+    let seq = 0;
+    let timer = null;
+
+    function ensureTiles() {
+      if (!tileLayer) {
+        tileLayer = new ymaps.Layer(function (tile, zoom) {
+          const x = Array.isArray(tile) ? tile[0] : tile.x;
+          const y = Array.isArray(tile) ? tile[1] : tile.y;
+          return tileBase + zoom + "/" + x + "/" + y + ".png";
+        }, { tileTransparent: true });
+      }
+      if (!tilesOn) {
+        map.layers.add(tileLayer);
+        tilesOn = true;
+      }
+    }
+
+    function hideTiles() {
+      if (tilesOn && tileLayer) {
+        map.layers.remove(tileLayer);
+        tilesOn = false;
+      }
+    }
+
+    function clearOverlay() {
+      if (overlay) {
+        map.geoObjects.remove(overlay);
+        overlay = null;
+      }
+    }
+
+    function viewBox() {
+      const bounds = map.getBounds();
+      if (!bounds) return null;
+      const lat1 = bounds[0][0], lon1 = bounds[0][1], lat2 = bounds[1][0], lon2 = bounds[1][1];
+      const west = Math.min(lon1, lon2);
+      const east = Math.max(lon1, lon2);
+      const south = Math.min(lat1, lat2);
+      const north = Math.max(lat1, lat2);
+      return { west: west, east: east, south: south, north: north };
+    }
+
+    function loadDetail() {
+      if (!toggle.checked || map.getZoom() < 13) {
+        clearOverlay();
+        return;
+      }
+      const box = viewBox();
+      if (!box) return;
+      if ((box.east - box.west) > 1.2 || (box.north - box.south) > 1.2) {
+        clearOverlay();
+        setStatus("Приблизьте ещё: окно слишком широкое для детального снимка");
+        return;
+      }
+      const size = map.container.getSize();
+      const width = Math.max(64, Math.min(Math.round(size[0] || 800), 1600));
+      const height = Math.max(64, Math.min(Math.round(size[1] || 520), 1600));
+      const bbox = [box.west, box.south, box.east, box.north].map(function (n) {
+        return n.toFixed(5);
+      }).join(",");
+      const requestBounds = [[box.south, box.west], [box.north, box.east]];
+      const token = ++seq;
+      setStatus("Детальный снимок окна, масштаб " + map.getZoom() + "…");
+      const url = viewportUrl
+        + "?bbox=" + encodeURIComponent(bbox)
+        + "&width=" + width
+        + "&height=" + height
+        + "&mode=detail"
+        + "&zoom=" + encodeURIComponent(String(map.getZoom()));
+      const image = new Image();
+      image.onload = function () {
+        if (token !== seq || !toggle.checked || map.getZoom() < 13) return;
+        if ((image.naturalWidth || 0) < 16) {
+          clearOverlay();
+          setStatus("Масштаб " + map.getZoom() + ". Детальный снимок не пришёл, подложка без растянутой картинки. Тайлы набора — до масштаба 12.");
+          return;
+        }
+        clearOverlay();
+        overlay = new ymaps.Rectangle(requestBounds, { hintContent: "Детальный снимок ФГИС ТП" }, {
+          fillImageHref: url,
+          fillMethod: "stretch",
+          fillOpacity: layerOpacity,
+          strokeWidth: 0,
+          zIndex: 250,
+          interactivityModel: "default#transparent"
+        });
+        map.geoObjects.add(overlay);
+        setStatus("Детальный снимок ФГИС ТП · масштаб " + map.getZoom());
+      };
+      image.onerror = function () {
+        if (token !== seq) return;
+        setStatus("Тайлы на месте. Детальный снимок не пришёл.");
+      };
+      image.src = url;
+    }
+
+    function refresh() {
+      const zoom = map.getZoom();
+      if (!toggle.checked) {
+        hideTiles();
+        clearOverlay();
+        setStatus("Слой скрыт. Подложка Яндекса на месте.");
+        return;
+      }
+      if (zoom >= 13) {
+        hideTiles();
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(loadDetail, 280);
+      } else {
+        if (timer) clearTimeout(timer);
+        seq += 1;
+        clearOverlay();
+        ensureTiles();
+        setStatus("Тайлы набора ФГИС ТП · масштаб " + zoom + ". Улицы подложки читаются сквозь слой.");
+      }
+    }
+
+    function identifyAt(coords) {
+      if (!toggle.checked) return;
+      const box = viewBox();
+      if (!box) return;
+      const zoom = map.getZoom();
+      const size = map.container.getSize();
+      const rawW = size[0] || 800;
+      const rawH = size[1] || 520;
+      const width = Math.max(64, Math.min(Math.round(rawW), 1600));
+      const height = Math.max(64, Math.min(Math.round(rawH), 1600));
+      const projection = map.options.get("projection");
+      const northWest = projection.toGlobalPixels([box.north, box.west], zoom);
+      const point = projection.toGlobalPixels(coords, zoom);
+      const x = Math.round((point[0] - northWest[0]) * width / rawW);
+      const y = Math.round((point[1] - northWest[1]) * height / rawH);
+      const bbox = [box.west, box.south, box.east, box.north].map(function (n) {
+        return n.toFixed(5);
+      }).join(",");
+      infoEl.className = "small text-muted mb-3";
+      infoEl.textContent = "Запрос атрибутов…";
+      const url = identifyUrl
+        + "?bbox=" + encodeURIComponent(bbox)
+        + "&width=" + width
+        + "&height=" + height
+        + "&x=" + encodeURIComponent(String(x))
+        + "&y=" + encodeURIComponent(String(y));
+      fetch(url, { credentials: "same-origin" })
+        .then(function (response) {
+          return response.json().then(function (data) {
+            if (!response.ok) throw new Error((data && data.error) || ("HTTP " + response.status));
+            return data;
+          });
+        })
+        .then(function (data) {
+          const features = (data && data.features) || [];
+          if (data && data.error && !features.length) {
+            infoEl.className = "small text-danger mb-3";
+            infoEl.textContent = data.error;
+            return;
+          }
+          if (!features.length) {
+            infoEl.className = "small text-muted mb-3";
+            infoEl.textContent = "В этой точке слой не отдал объект. Приблизьте схему и щёлкните по заливке.";
+            return;
+          }
+          infoEl.className = "small mb-3";
+          infoEl.innerHTML = features.map(function (feature) {
+            const rows = (feature.rows || []).map(function (row) {
+              return "<div class='mb-2'><div class='text-muted'>" + escapeHtml(row.label)
+                + "</div><div>" + escapeHtml(row.value) + "</div></div>";
+            }).join("");
+            return "<div class='mb-3'><div class='fw-semibold mb-1'>" + escapeHtml(feature.title) + "</div>" + rows + "</div>";
+          }).join("");
+        })
+        .catch(function (error) {
+          infoEl.className = "small text-danger mb-3";
+          infoEl.textContent = error.message || "Атрибуты не пришли";
+        });
+    }
+
+    function drawSchemes() {
+      const query = (schemeQuery.value || "").trim().toLowerCase();
+      const rows = schemes.filter(function (row) {
+        if (!query) return true;
+        return (row.name + " " + row.uin).toLowerCase().indexOf(query) >= 0;
+      }).slice(0, 40);
+      if (!schemes.length) return;
+      if (!rows.length) {
+        schemeBox.className = "small text-muted";
+        schemeBox.textContent = "Нет схемы с таким названием.";
+        return;
+      }
+      schemeBox.className = "";
+      schemeBox.innerHTML = "<div class='text-muted small mb-2'>Показано " + rows.length
+        + " из " + schemes.length + "</div>" + rows.map(function (row, index) {
+        return "<div class='d-flex justify-content-between gap-2 border-bottom py-2'>"
+          + "<div><div>" + escapeHtml(row.name || row.uin) + "</div>"
+          + "<div class='text-muted'>" + escapeHtml(row.uin) + "</div></div>"
+          + "<button type='button' class='btn btn-sm btn-outline-primary align-self-center' data-scheme='"
+          + index + "'>Показать</button></div>";
+      }).join("");
+      schemeBox.querySelectorAll("[data-scheme]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          const row = rows[Number(button.getAttribute("data-scheme"))];
+          if (row && row.bounds) {
+            map.setBounds(row.bounds, { checkZoomRange: true, zoomMargin: 28 });
+          }
+        });
+      });
+    }
+
+    document.getElementById("fgistp-opacity").addEventListener("input", function (event) {
+      layerOpacity = Number(event.target.value);
+      mapRoot.style.setProperty("--fgistp-opacity", String(layerOpacity));
+      if (overlay) overlay.options.set("fillOpacity", layerOpacity);
+    });
+    document.getElementById("fgistp-cases").addEventListener("change", function (event) {
+      if (event.target.checked) map.geoObjects.add(cases);
+      else map.geoObjects.remove(cases);
+    });
+    document.getElementById("fgistp-pzz").addEventListener("change", function (event) {
+      if (event.target.checked) map.geoObjects.add(pzz);
+      else map.geoObjects.remove(pzz);
+    });
+    document.querySelectorAll("[data-place]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const place = places[button.getAttribute("data-place")];
+        if (place) map.setCenter(place.center, place.zoom);
+      });
+    });
+    schemeQuery.addEventListener("input", drawSchemes);
+    toggle.addEventListener("change", refresh);
+    map.events.add("boundschange", refresh);
+    map.events.add("click", function (event) {
+      identifyAt(event.get("coords"));
+    });
+    map.container.fitToViewport();
+    refresh();
+
+    fetch(schemesUrl, { credentials: "same-origin" })
+      .then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok) throw new Error((data && data.error) || ("HTTP " + response.status));
+          return data;
+        });
+      })
+      .then(function (data) {
+        if (data && data.error) throw new Error(data.error);
+        schemes = data.schemes || [];
+        if (!schemes.length) {
+          schemeBox.textContent = "Каталог схем края пуст.";
+          return;
+        }
+        drawSchemes();
+      })
+      .catch(function (error) {
+        schemeBox.className = "small text-danger";
+        schemeBox.textContent = error.message || "Каталог схем не открылся";
+      });
+  });
+})();
+</script>
+{% else %}
+<link rel="stylesheet" href="{% static 'vendor/libs/leaflet/leaflet.css' %}">
+<script src="{% static 'vendor/libs/leaflet/leaflet.js' %}"></script>
+<script>
+(function () {
+  const viewportUrl = "{{ viewport_url }}";
+  const statusEl = document.getElementById("fgistp-status");
+  const toggle = document.getElementById("fgistp-toggle");
+  const map = L.map("arch-fgistp-map", { zoomControl: true }).setView([45.04, 39.0], 8);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap"
+  }).addTo(map);
+  let overlay = null;
+  let seq = 0;
+  function setStatus(text) { statusEl.textContent = text; }
+  function loadLayer() {
+    if (!toggle.checked) {
+      if (overlay) { map.removeLayer(overlay); overlay = null; }
+      setStatus("Слой скрыт");
+      return;
+    }
+    const bounds = map.getBounds();
+    const west = bounds.getWest(), south = bounds.getSouth(), east = bounds.getEast(), north = bounds.getNorth();
+    const zoom = map.getZoom();
+    const mode = zoom >= 13 ? "detail" : "tiles";
+    const size = map.getSize();
+    const width = Math.max(64, Math.min(Math.round(size.x || 800), 1400));
+    const height = Math.max(64, Math.min(Math.round(size.y || 520), 900));
+    const bbox = [west, south, east, north].map(function (n) { return n.toFixed(5); }).join(",");
+    const token = ++seq;
+    setStatus(mode === "detail" ? "Детальный снимок…" : "Тайлы набора…");
+    const url = viewportUrl + "?bbox=" + encodeURIComponent(bbox) + "&width=" + width + "&height=" + height + "&mode=" + mode + "&zoom=" + zoom;
+    const image = new Image();
+    image.onload = function () {
+      if (token !== seq || !toggle.checked) return;
+      if (overlay) map.removeLayer(overlay);
+      overlay = L.imageOverlay(url, [[south, west], [north, east]], { opacity: 0.72, interactive: false }).addTo(map);
+      setStatus(mode === "detail" ? "Детальный снимок ФГИС ТП" : "Тайлы набора ФГИС ТП");
+    };
+    image.onerror = function () {
+      if (token !== seq) return;
+      setStatus("Слой не пришёл.");
+    };
+    image.src = url;
+  }
+  toggle.addEventListener("change", loadLayer);
+  map.on("moveend", loadLayer);
+  map.whenReady(function () { map.invalidateSize(); loadLayer(); });
+})();
+</script>
+{% endif %}
+{% endblock %}

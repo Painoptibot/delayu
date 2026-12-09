@@ -1,0 +1,141 @@
+{% extends layout_path %}
+{% load static %}
+{% block title %}Календарь сроков{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/fullcalendar/fullcalendar.css' %}" />
+<link rel="stylesheet" href="{% static 'vendor/libs/flatpickr/flatpickr.css' %}" />
+{% endblock %}
+{% block page_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/css/pages/app-calendar.css' %}" />
+<style>
+  .arch-cal .btn { text-transform: none; letter-spacing: 0; }
+  .fc-event, .fc-event .fc-event-title { color: #fff !important; }
+</style>
+{% endblock %}
+{% block vendor_js %}{{ block.super }}
+<script src="{% static 'vendor/libs/fullcalendar/fullcalendar.js' %}"></script>
+<script src="{% static 'vendor/libs/moment/moment.js' %}"></script>
+<script src="{% static 'vendor/libs/flatpickr/flatpickr.js' %}"></script>
+{% endblock %}
+{% block content %}
+<div class="arch-cal">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h4 class="mb-1">Календарь сроков</h4>
+    <p class="text-muted mb-0">Тот же календарь ДелаЮ. На нём контрольные даты дел, а не общие задачи платформы. Штамп: учебные.</p>
+  </div>
+  <div class="btn-group">
+    <a href="?mine=0" class="btn btn-sm {% if not filter_mine %}btn-primary{% else %}btn-outline-primary{% endif %}">Все сроки</a>
+    <a href="?mine=1" class="btn btn-sm {% if filter_mine %}btn-primary{% else %}btn-outline-primary{% endif %}">Только мои</a>
+  </div>
+</div>
+<div class="card app-calendar-wrapper">
+  <div class="row g-0">
+    <div class="col app-calendar-sidebar border-end" id="app-calendar-sidebar">
+      <div class="p-4">
+        <div class="inline-calendar"></div>
+        <hr class="my-4 mx-n4" />
+        <h6 class="mb-3">Какие сроки показать</h6>
+        <div class="form-check mb-3 ms-1">
+          <input class="form-check-input select-all" type="checkbox" id="selectAll" checked>
+          <label class="form-check-label" for="selectAll">Все контрольные даты</label>
+        </div>
+        {% for kind in kinds %}
+        <div class="form-check mb-3 ms-1">
+          <input class="form-check-input input-filter" type="checkbox" id="kind-{{ kind.code }}" data-value="{{ kind.code }}" checked>
+          <label class="form-check-label" for="kind-{{ kind.code }}"><span class="badge" style="background:{{ kind.color }}"> </span> {{ kind.label }}</label>
+        </div>
+        {% endfor %}
+        <p class="small text-muted">Красным отмечено то, у чего дата уже прошла. Договор — 70 дней от старта, ДПТ — 183 дня, ведомство — 10 или 30 дней от запроса.</p>
+        <h6 class="mt-4 mb-2">Ближайшее</h6>
+        {% for item in burning %}
+        <a class="d-block small mb-2 {% if item.hot %}text-danger{% endif %}" href="{{ item.url }}">{{ item.when }} · {{ item.title }}</a>
+        {% empty %}
+        <p class="small text-muted mb-0">На ближайшую неделю контрольных дат нет.</p>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col app-calendar-content">
+      <div class="card shadow-none border-0">
+        <div class="card-body pb-0">
+          <div id="calendar"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+window.events = {{ events_json|safe }};
+document.addEventListener("DOMContentLoaded", function () {
+  var calendarEl = document.getElementById("calendar");
+  var raw = window.events || [];
+  if (!calendarEl || typeof Calendar === "undefined") return;
+  var plugins = [];
+  if (window.dayGridPlugin) plugins.push(window.dayGridPlugin);
+  if (window.timeGridPlugin) plugins.push(window.timeGridPlugin);
+  if (window.listPlugin) plugins.push(window.listPlugin);
+  if (window.interactionPlugin) plugins.push(window.interactionPlugin);
+  var calendar = new Calendar(calendarEl, {
+    plugins: plugins,
+    initialView: "dayGridMonth",
+    locale: "ru",
+    firstDay: 1,
+    buttonText: { today: "Сегодня", month: "Месяц", week: "Неделя", list: "Список" },
+    allDayText: "Весь день",
+    moreLinkText: function (n) { return "ещё " + n; },
+    noEventsText: "На этот месяц контрольных дат нет",
+    headerToolbar: { left: "prev,next today", center: "title", right: "dayGridMonth,listMonth" },
+    events: raw,
+    height: "auto",
+    eventDisplay: "block",
+    dayMaxEvents: 3,
+    navLinks: true,
+    eventClick: function (info) {
+      if (info.event.url) {
+        info.jsEvent.preventDefault();
+        window.location.href = info.event.url;
+      }
+    }
+  });
+  calendar.render();
+  var inline = document.querySelector(".inline-calendar");
+  if (inline && typeof flatpickr !== "undefined") {
+    flatpickr(inline, {
+      inline: true,
+      locale: {
+        firstDayOfWeek: 1,
+        weekdays: { shorthand: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], longhand: ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"] },
+        months: { shorthand: ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"], longhand: ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"] }
+      },
+      onChange: function (selected) { if (selected[0]) calendar.gotoDate(selected[0]); }
+    });
+  }
+  function applyFilters() {
+    var all = document.querySelector(".select-all");
+    var allowed = [];
+    if (all && all.checked) {
+      document.querySelectorAll(".input-filter").forEach(function (box) { allowed.push(box.getAttribute("data-value")); });
+    } else {
+      document.querySelectorAll(".input-filter:checked").forEach(function (box) { allowed.push(box.getAttribute("data-value")); });
+    }
+    calendar.removeAllEvents();
+    raw.forEach(function (ev) {
+      var kind = (ev.extendedProps && ev.extendedProps.calendar) || "";
+      if (allowed.indexOf(kind) >= 0) calendar.addEvent(ev);
+    });
+  }
+  document.querySelectorAll(".input-filter, .select-all").forEach(function (box) {
+    box.addEventListener("change", function () {
+      if (box.classList.contains("select-all") && box.checked) {
+        document.querySelectorAll(".input-filter").forEach(function (item) { item.checked = true; });
+      }
+      if (box.classList.contains("input-filter") && !box.checked && document.querySelector(".select-all")) {
+        document.querySelector(".select-all").checked = false;
+      }
+      applyFilters();
+    });
+  });
+});
+</script>
+{% endblock %}

@@ -66,6 +66,7 @@ class Subsystem(models.Model):
             ("fuel", "Топливный пропуск"),
             ("invest", "Инвестконтур"),
             ("service", "Сервисный контур"),
+            ("arch", "Архитектура края"),
         ],
     )
     public_subdomain = models.SlugField(
@@ -232,3 +233,4 @@ from delayu.models_fuel_ufo import *  # noqa: E402, F403
 from delayu.models_invest import *  # noqa: E402, F403
 from delayu.models_odysseus import *  # noqa: E402, F403
 from delayu.models_service import *  # noqa: E402, F403
+from delayu.models_irgig import *  # noqa: E402, F403

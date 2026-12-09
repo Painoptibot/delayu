@@ -1,0 +1,11 @@
+{% extends layout_path %}
+{% block title %}Неделя руководителя{% endblock %}
+{% block content %}
+<h4 class="mb-1">Неделя руководителя</h4>
+<p class="text-muted">Штамп: {{ metrics.origin }}. Срок экспертизы считается только по делам, где есть дата старта и дата договора.</p>
+<div class="row g-4">
+  <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">Срок экспертизы, дни</div><h3 class="mb-0">{{ metrics.expertise }}</h3></div></div></div>
+  <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">Возвраты ПЗЗ</div><h3 class="mb-0">{{ metrics.returns }}</h3></div></div></div>
+  <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">Дела через окно, не через почту</div><h3 class="mb-0">{{ metrics.window }}</h3></div></div></div>
+</div>
+{% endblock %}

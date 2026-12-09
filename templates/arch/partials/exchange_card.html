@@ -1,0 +1,44 @@
+<div class="card mb-3 {% if card.tone == 'danger' %}border-danger{% elif card.tone == 'warning' %}border-warning{% elif card.tone == 'success' %}border-success{% endif %}">
+  <div class="card-header d-flex flex-column flex-md-row justify-content-between gap-2">
+    <div>
+      {% if card.href %}
+      <a href="{{ card.href }}"><strong>{{ card.title }}</strong></a>
+      {% else %}
+      <strong>{{ card.title }}</strong>
+      {% endif %}
+      <div class="small text-muted">{{ card.meta }}</div>
+    </div>
+    <span class="badge align-self-start {% if card.tone == 'danger' %}bg-label-danger{% elif card.tone == 'warning' %}bg-label-warning{% elif card.tone == 'success' %}bg-label-success{% else %}bg-label-primary{% endif %}">{{ card.status }}</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="rounded p-3 h-100" style="background:#f4f7f6">
+          <div class="small text-muted">{{ card.left_label }}</div>
+          <div class="fw-semibold">{{ card.left_who }}</div>
+          {% if card.left_when %}<div class="small text-muted">{{ card.left_when }}</div>{% endif %}
+          <p class="mb-0 mt-2">{{ card.left_body }}</p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="rounded p-3 h-100 border">
+          <div class="small text-muted">{{ card.right_label }}</div>
+          <div class="fw-semibold">{{ card.right_who }}</div>
+          {% if card.right_when %}<div class="small text-muted">{{ card.right_when }}</div>{% endif %}
+          <p class="mb-0 mt-2" style="white-space:pre-wrap">{{ card.right_body }}</p>
+        </div>
+      </div>
+    </div>
+    {% if card.next %}<div class="alert alert-secondary mt-3 mb-0">Дальше: {{ card.next }}</div>{% endif %}
+    {% if show_form and card.can_answer %}
+    <form method="post" class="mt-3">{% csrf_token %}
+      <input type="hidden" name="action" value="answer">
+      <input type="hidden" name="tab" value="agencies">
+      <input type="hidden" name="agency" value="{{ card.pk }}">
+      <label class="form-label">Позиция ведомства</label>
+      <textarea class="form-control mb-2" name="position" rows="3" required placeholder="Что ответило ведомство. Это попадёт в свод."></textarea>
+      <button class="btn btn-primary text-none" type="submit">Записать ответ</button>
+    </form>
+    {% endif %}
+  </div>
+</div>

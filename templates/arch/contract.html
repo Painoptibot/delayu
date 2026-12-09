@@ -1,0 +1,175 @@
+{% extends layout_path %}
+
+{% block title %}{{ contract.number }}{% endblock %}
+
+{% block content %}
+<a class="btn btn-outline-secondary btn-sm mb-3" href="{% url 'arch-contracts' %}">К списку договоров</a>
+<div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-2">
+  <div>
+    <h4 class="mb-1">{{ contract.number }}. {{ contract.title }}</h4>
+    <p class="text-muted mb-0">{{ contract.municipality }} · {{ contract.holder }}</p>
+  </div>
+  <div class="text-end">
+    <span class="badge bg-label-warning">Штамп: {{ bundle.origin }}</span>
+    <div class="mt-2"><strong>{{ bundle.clock.text }}</strong> <span class="text-muted small">лимит {{ bundle.clock.limit }}</span></div>
+  </div>
+</div>
+
+<ul class="nav nav-pills flex-wrap gap-2 mb-4">
+  {% for code, label in tab_links %}
+  <li class="nav-item"><a class="nav-link {% if tab == code %}active{% endif %}" href="?tab={{ code }}">{{ label }}</a></li>
+  {% endfor %}
+</ul>
+
+{% if messages %}
+  {% for message in messages %}
+  <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>
+  {% endfor %}
+{% endif %}
+
+{% if tab == "overview" %}
+<div class="d-flex flex-wrap gap-2 mb-4">
+  {% for step in card.steps %}
+  <span class="badge {% if step.state == 'current' %}bg-warning{% elif step.state == 'done' %}bg-label-success{% else %}bg-label-secondary{% endif %}">{{ step.label }}</span>
+  {% endfor %}
+</div>
+<div class="row g-4 mb-4">
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Площадь</div><h4 class="mb-0">{{ card.area }} га</h4><div class="small text-muted">{{ bundle.origin }}</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Жильё</div><h4 class="mb-0">{{ card.housing }} м²</h4></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Жители</div><h4 class="mb-0">{{ card.residents }}</h4></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Озеленение</div><h4 class="mb-0">{{ card.green }} га</h4></div></div></div>
+</div>
+<div class="card mb-4"><div class="card-body">
+  <div>Шаг института: {{ contract.irgig_task }}</div>
+  <div>Для департамента: {{ contract.dept_note }}</div>
+  {% if bundle.good_faith_visible %}
+  <div class="mt-2">Добросовестность: {{ contract.good_faith }}. Источник: {{ contract.good_faith_source }}</div>
+  {% else %}
+  <div class="mt-2 text-muted">Отметки о добросовестности нет: нет источника, имя не подставляется.</div>
+  {% endif %}
+</div></div>
+{% if bundle.next_stage %}
+<form method="post" class="card"><div class="card-body">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="advance">
+  <input type="hidden" name="tab" value="overview">
+  <p class="mb-2">Следующий законный шаг: <strong>{{ bundle.next_label }}</strong>. Другой шаг отсюда не ставится.</p>
+  <textarea class="form-control mb-2" name="comment" rows="2" placeholder="Комментарий к смене шага" required></textarea>
+  <button class="btn btn-primary" type="submit">Сменить шаг</button>
+</div></form>
+{% else %}
+<div class="alert alert-secondary">Дальше шага нет. Реализация — последний шаг схемы.</div>
+{% endif %}
+
+{% elif tab == "note" %}
+{% for note in bundle.notes %}
+<form method="post" class="card mb-3"><div class="card-body">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="note">
+  <input type="hidden" name="tab" value="note">
+  <input type="hidden" name="note" value="{{ note.pk }}">
+  <h5>{{ note.get_kind_display }}</h5>
+  {% if not note.accepted %}<div class="alert alert-warning">Черновик. В департамент это ещё не документ.</div>{% endif %}
+  <label class="form-label">Типовой блок</label>
+  <input class="form-control mb-2" name="typical" value="{{ note.typical }}">
+  <label class="form-label">По этому делу</label>
+  <input class="form-control mb-2" name="individual" value="{{ note.individual }}">
+  <label class="form-label">Нормы</label>
+  <input class="form-control mb-2" name="norms" value="{{ note.norms }}">
+  <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="accepted" value="1" {% if note.accepted %}checked{% endif %}> Принять текст</label>
+  <button class="btn btn-primary" type="submit">Сохранить</button>
+</div></form>
+{% empty %}
+<div class="alert alert-secondary">Записки по делу нет. Следующий шаг — создать черновик, когда институт передаст шаблон блока.</div>
+{% endfor %}
+
+{% elif tab == "agencies" %}
+<div class="alert alert-primary">Обмен устроен так: ИРГИГ пишет запрос слева, ведомство отвечает справа. Отдел ДАГ — 10 дней, краевое ведомство — 30. Позиция входит в свод. Пока ответа нет, вопрос открыт. В ведомство запрос не отправляется.</div>
+{% for card in bundle.agencies %}
+  {% include "arch/partials/exchange_card.html" with card=card show_form=1 %}
+{% empty %}
+<div class="alert alert-secondary">Запросов нет. Следующий шаг — зафиксировать вопрос отделу ДАГ (10 дней) или краевому ведомству (30 дней).</div>
+{% endfor %}
+
+{% elif tab == "muni" %}
+{% for item in bundle.packages %}
+<div class="card mb-3"><div class="card-body">
+  <strong>{{ item.row.municipality }}</strong> · {{ item.row.kind }} · {{ item.row.get_status_display }}
+  <div>{{ item.row.subject }}</div>
+  <div class="text-muted">{{ item.row.completeness }}</div>
+  {% if item.gaps %}<div class="text-danger">Приём закрыт: {{ item.gaps|join:"; " }}</div>{% endif %}
+  <pre class="mt-3 mb-3">{{ item.letter }}</pre>
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="accept">
+    <input type="hidden" name="tab" value="muni">
+    <input type="hidden" name="package" value="{{ item.row.pk }}">
+    <button class="btn btn-primary" type="submit">Принять пакет</button>
+  </form>
+</div></div>
+{% empty %}
+<div class="alert alert-secondary">Пакета муниципалитета нет. Следующий шаг — дождаться комплекта в одном окне, не по почте.</div>
+{% endfor %}
+
+{% elif tab == "exchanges" %}
+<div class="alert alert-primary">Слева — что институт запросил. Справа — что ответила система или почему вернула. Кнопки отправки нет: канал не подключён.</div>
+{% for row in bundle.exchanges %}
+<div class="card mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between gap-2 mb-3">
+    <strong>{{ row.get_channel_display }} · {{ row.subject }}</strong>
+    <span class="badge bg-label-primary">{{ row.get_status_display }}</span>
+  </div>
+  <div class="small text-muted mb-2">{{ row.system_name }} · дело {{ row.related }}</div>
+  <div class="row g-3">
+    <div class="col-md-6"><div class="rounded p-3 h-100" style="background:#f4f7f6"><div class="small text-muted">Запрос</div><p class="mb-0 mt-2">{{ row.request_note }}</p></div></div>
+    <div class="col-md-6"><div class="rounded p-3 h-100 border"><div class="small text-muted">Ответ</div><p class="mb-0 mt-2">{{ row.response_note|default:"Ответа нет. Отправка не выполняется." }}</p></div></div>
+  </div>
+</div></div>
+{% empty %}
+<div class="alert alert-secondary">Обменов по делу нет. Следующий шаг — черновик ЕГРН или очереди ГИСОГД, без живой отправки.</div>
+{% endfor %}
+{% for row in bundle.pzz %}
+<div class="mt-3">
+  <div>РГИС: {{ row.rgis_status|default:"статуса публикации нет" }}</div>
+  <div>ФГИС ТП, готовность GML: {% if row.gml_ready %}комплект готов{% else %}комплект не готов, это не слой на карте{% endif %}</div>
+  <div>НСПД: {{ row.nspd_note|default:"замечания сверки нет" }}</div>
+  <div class="small text-muted">Замечание сверки не меняет контур в ГИСОГД.</div>
+  <div>Повторно проверяется: {% if row.changed_vector %}вектор {% endif %}{% if row.changed_raster %}растр {% endif %}{% if row.changed_semantics %}семантика{% endif %}{% if not row.changed_vector and not row.changed_raster and not row.changed_semantics %}в этой версии ничего не отмечено{% endif %}</div>
+</div>
+{% endfor %}
+
+{% elif tab == "papers" %}
+{% for paper in bundle.papers %}
+<div class="d-flex justify-content-between border-bottom py-2">
+  <span>{{ paper.get_kind_display }} · {{ paper.title }}</span>
+  <span>{{ paper.status }}</span>
+</div>
+{% empty %}
+<div class="alert alert-secondary">Документов раздела 13.1 нет. Следующий шаг — завести решение или договор как тип карточки, не как копию ГИСОГД.</div>
+{% endfor %}
+
+{% elif tab == "group" %}
+<form method="post" class="card"><div class="card-body">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="group">
+  <input type="hidden" name="tab" value="group">
+  <label class="form-label">Повестка</label>
+  <input class="form-control mb-2" name="agenda" value="{% if bundle.group %}{{ bundle.group.agenda }}{% endif %}">
+  <label class="form-label">Протокол</label>
+  <input class="form-control mb-2" name="protocol" value="{% if bundle.group %}{{ bundle.group.protocol }}{% endif %}">
+  <label class="form-label">Замечание заявителю</label>
+  <input class="form-control mb-2" name="remark" value="{% if bundle.group %}{{ bundle.group.remark }}{% endif %}">
+  <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="remark_closed" value="1" {% if bundle.group and bundle.group.remark_closed %}checked{% endif %}> Замечание снято</label>
+  <button class="btn btn-primary" type="submit">Сохранить группу</button>
+</div></form>
+
+{% elif tab == "journal" %}
+{% for event in bundle.events %}
+<div class="border-bottom py-2">
+  <strong>{{ event.created_at|date:"d.m.Y H:i" }}</strong> · {{ event.actor }} · {{ event.action }}
+  {% if event.comment %}<div class="text-muted">{{ event.comment }}</div>{% endif %}
+</div>
+{% empty %}
+<div class="alert alert-secondary">Журнал пуст. Следующая запись появится, когда кто-то сменит шаг или сохранит записку.</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

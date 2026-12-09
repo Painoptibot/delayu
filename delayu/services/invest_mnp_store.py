@@ -427,6 +427,14 @@ def _live_wms_viewport_png(*, bbox: str, width: int, height: int) -> bytes:
     return content
 
 
+def render_live_viewport_png(*, bbox: str, width: int, height: int) -> bytes:
+    """Live GetMap for the exact bbox. No snap, so the picture matches the map window."""
+    bbox = validate_bbox(bbox)
+    width = max(64, min(int(width or 256), 1600))
+    height = max(64, min(int(height or 256), 1600))
+    return _live_wms_viewport_png(bbox=bbox, width=width, height=height)
+
+
 def _cache_live_tiles_for_bbox(bbox: str) -> int:
     """Bake tiles covering bbox at high zoom (up to 16 tiles)."""
     z_store = int(getattr(settings, "INVEST_MNP_TILE_ZMAX", 12))
@@ -565,6 +573,37 @@ def filter_kk_schemes(rows: Iterable[dict], *, limit: int | None = None) -> list
         if limit and len(hits) >= limit:
             break
     return hits
+
+
+def scheme_catalog() -> list[dict]:
+    """Krasnodar Krai STP schemes with map bounds in lat/lon."""
+    from delayu.services.invest_mnp import mercator_to_lonlat
+
+    catalog: list[dict] = []
+    for row in filter_kk_schemes(fetch_stp_list()):
+        raw = str(row.get("stp_extent") or "")
+        parts = raw.split("_")
+        if len(parts) != 4:
+            continue
+        try:
+            x1, y1, x2, y2 = (float(part) for part in parts)
+        except ValueError:
+            continue
+        lon1, lat1 = mercator_to_lonlat(min(x1, x2), min(y1, y2))
+        lon2, lat2 = mercator_to_lonlat(max(x1, x2), max(y1, y2))
+        name = str(row.get("stp_name") or row.get("uin") or "").strip()
+        catalog.append(
+            {
+                "uin": str(row.get("uin") or ""),
+                "name": name,
+                "bounds": [
+                    [min(lat1, lat2), min(lon1, lon2)],
+                    [max(lat1, lat2), max(lon1, lon2)],
+                ],
+            }
+        )
+    catalog.sort(key=lambda item: item["name"])
+    return catalog
 
 
 def geometry_bbox(geometry: dict | None) -> tuple[float, float, float, float] | None:

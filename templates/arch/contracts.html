@@ -1,0 +1,48 @@
+{% extends layout_path %}
+
+{% block title %}Договоры КРТ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Договоры о комплексном развитии территорий</h4>
+    <p class="text-muted mb-0">{{ role_label }}. Учебный список для показа.</p>
+  </div>
+  <a class="btn btn-outline-primary" href="{% url 'arch-hub' %}">К сводке</a>
+  {% if only_mine %}
+  <a class="btn btn-primary" href="?show={{ selected }}&mine=0">Мои: включено</a>
+  {% else %}
+  <a class="btn btn-outline-primary" href="?show={{ selected }}&mine=1">Только мои</a>
+  {% endif %}
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  {% for key, label in filters %}
+  <a class="btn btn-sm {% if selected == key %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'arch-contracts' %}?show={{ key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead>
+        <tr><th>Номер</th><th>Территория</th><th>Муниципалитет</th><th>Шаг</th><th>Договор</th><th>Срок</th></tr>
+      </thead>
+      <tbody>
+      {% for item in contracts %}
+        <tr>
+          <td><a href="{% url 'arch-contract' item.pk %}">{{ item.number }}</a></td>
+          <td>{{ item.title }}</td>
+          <td>{{ item.municipality }}</td>
+          <td>{{ item.get_stage_display }}</td>
+          <td>{% if item.signed_on %}{{ item.signed_on|date:"d.m.Y" }}{% else %}нет{% endif %}</td>
+          <td>{{ item.term_label }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-muted">По этому отбору договоров нет.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

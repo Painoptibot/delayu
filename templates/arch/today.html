@@ -1,0 +1,14 @@
+{% extends layout_path %}
+{% block title %}Сегодня{% endblock %}
+{% block content %}
+<h4 class="mb-1">{% if for_dept %}Сроки департамента{% else %}Сегодня института{% endif %}</h4>
+<p class="text-muted">{{ role_label }}. Штамп: учебные. Просрочка договора, молчание ведомства, возврат ПЗЗ и горящее поручение.</p>
+{% for item in items %}
+<a class="d-flex justify-content-between border rounded p-3 mb-2 {% if item.hot %}border-danger{% endif %}" href="{{ item.url }}">
+  <span><strong>{{ item.kind }}</strong> · {{ item.title }}</span>
+  {% if item.hot %}<span class="text-danger">горит</span>{% endif %}
+</a>
+{% empty %}
+<div class="alert alert-secondary">{{ empty_hint }}</div>
+{% endfor %}
+{% endblock %}

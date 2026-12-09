@@ -126,6 +126,14 @@ class AcceptanceView(LoginRequiredMixin, PlatformLayoutMixin, TemplateView):
 class HomeView(LoginRequiredMixin, PlatformLayoutMixin, TemplateView):
     template_name = "platform/home.html"
 
+    def get(self, request, *args, **kwargs):
+        from delayu.menu import _lookup_membership
+
+        membership = _lookup_membership(request.user)
+        if membership and membership.subsystem.industry_template == "arch":
+            return redirect("arch-today")
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         m = get_active_membership(self.request.user)

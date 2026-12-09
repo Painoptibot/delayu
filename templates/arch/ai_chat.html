@@ -1,0 +1,133 @@
+{% extends layout_path %}
+
+{% block title %}ИИ-чат ИРГИГ{% endblock %}
+
+{% block content %}
+<style>
+  #arch-ai-form .btn,
+  .arch-ai-starter,
+  #arch-ai-send .btn { text-transform: none !important; letter-spacing: 0; }
+  .arch-ai-thread { min-height: 14rem; max-height: 42vh; overflow: auto; background: #f4f7f6; border-radius: 1rem; padding: 1rem; }
+  .arch-ai-msg { display: flex; gap: .6rem; margin-bottom: .9rem; align-items: flex-end; }
+  .arch-ai-msg.is-user { flex-direction: row-reverse; }
+  .arch-ai-avatar { width: 2rem; height: 2rem; border-radius: 99px; display: grid; place-items: center; color: #fff; font-size: .68rem; font-weight: 700; background: #3d4a5c; }
+  .arch-ai-msg.is-user .arch-ai-avatar { background: #0d6a6a; }
+  .arch-ai-bubble { background: #fff; border-radius: 1rem; padding: .7rem .9rem; white-space: pre-wrap; max-width: 40rem; }
+  .arch-ai-msg.is-user .arch-ai-bubble { background: #0d6a6a; color: #fff; }
+  .arch-ai-time { display: block; margin-top: .2rem; font-size: .72rem; color: #6c757d; }
+</style>
+
+<div class="d-flex flex-column flex-lg-row justify-content-between gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">ИИ-чат ИРГИГ</h4>
+    <p class="text-muted mb-0">Как в инвестконтуре: ответ только по карточке договора и сводке списка. Чего нет в контуре, чат не достраивает.</p>
+  </div>
+  <span class="badge bg-label-primary align-self-start">Только факты контура</span>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <form method="post" id="arch-ai-form" class="card mb-4">
+      {% csrf_token %}
+      <div class="card-header">Роль и договор</div>
+      <div class="card-body">
+        {% for item in demo_roles %}
+        <label class="d-flex gap-2 border rounded-3 p-3 mb-2">
+          <input class="form-check-input mt-1" type="radio" name="role" value="{{ item.code }}" {% if demo_role == item.code %}checked{% endif %}>
+          <span>
+            <span class="fw-semibold d-block">{{ item.label }}</span>
+            <span class="text-muted small">{{ item.hint }}</span>
+          </span>
+        </label>
+        {% endfor %}
+        <label class="form-label mt-2" for="arch-ai-contract">Договор КРТ</label>
+        <select class="form-select mb-3" id="arch-ai-contract" name="contract">
+          <option value="">Весь список</option>
+          {% for item in contracts %}
+          <option value="{{ item.pk }}" {% if selected_contract and selected_contract.pk == item.pk %}selected{% endif %}>{{ item.number }} — {{ item.title }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-primary w-100" type="submit">Применить контекст</button>
+      </div>
+    </form>
+    <div class="card">
+      <div class="card-header">С чего спросить</div>
+      <div class="card-body d-flex flex-column gap-2">
+        {% for phrase in starters %}
+        <button type="button" class="btn btn-outline-primary btn-sm text-start arch-ai-starter">{{ phrase }}</button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <p class="small text-muted" id="arch-ai-strip">{{ context_strip }}</p>
+    <div class="arch-ai-thread" id="arch-ai-thread">
+      {% for message in chat_messages %}
+      <div class="arch-ai-msg {% if message.role == 'user' %}is-user{% endif %}">
+        <div class="arch-ai-avatar">{% if message.role == 'user' %}Вы{% else %}ИИ{% endif %}</div>
+        <div>
+          <div class="arch-ai-bubble">{{ message.content }}</div>
+          <span class="arch-ai-time">{{ message.time }}</span>
+        </div>
+      </div>
+      {% empty %}
+      <p class="text-muted mb-0" id="arch-ai-empty">Сообщений пока нет.</p>
+      {% endfor %}
+    </div>
+    <form class="d-flex gap-2 mt-3" id="arch-ai-send">
+      <input class="form-control" id="arch-ai-input" placeholder="Спросите про срок, документы или задачу института">
+      <button class="btn btn-primary" type="submit">Спросить</button>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  const thread = document.getElementById("arch-ai-thread");
+  const form = document.getElementById("arch-ai-send");
+  const input = document.getElementById("arch-ai-input");
+  const url = "{{ chat_message_url }}";
+  const token = document.querySelector("#arch-ai-form [name=csrfmiddlewaretoken]").value;
+
+  function bubble(role, text, time) {
+    const empty = document.getElementById("arch-ai-empty");
+    if (empty) empty.remove();
+    const row = document.createElement("div");
+    row.className = "arch-ai-msg" + (role === "user" ? " is-user" : "");
+    row.innerHTML = '<div class="arch-ai-avatar"></div><div><div class="arch-ai-bubble"></div><span class="arch-ai-time"></span></div>';
+    row.querySelector(".arch-ai-avatar").textContent = role === "user" ? "Вы" : "ИИ";
+    row.querySelector(".arch-ai-bubble").textContent = text;
+    row.querySelector(".arch-ai-time").textContent = time || "";
+    thread.appendChild(row);
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  async function ask(text) {
+    const value = (text || "").trim();
+    if (!value) return;
+    bubble("user", value);
+    input.value = "";
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": token},
+      body: JSON.stringify({message: value})
+    });
+    const data = await response.json();
+    if (!data.ok) {
+      bubble("assistant", data.error || "Не удалось ответить");
+      return;
+    }
+    bubble("assistant", data.reply, data.time);
+    const strip = document.getElementById("arch-ai-strip");
+    if (strip && data.context_strip) strip.textContent = data.context_strip;
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    ask(input.value);
+  });
+  document.querySelectorAll(".arch-ai-starter").forEach(function (button) {
+    button.addEventListener("click", function () { ask(button.textContent); });
+  });
+})();
+</script>
+{% endblock %}

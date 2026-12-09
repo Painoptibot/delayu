@@ -201,6 +201,28 @@ MENU_SECTIONS = [
         ],
     },
     {
+        "header": "Архитектура края",
+        "template": "arch",
+        "items": [
+            {"url_name": "arch-today", "codes": ["A01"], "icon": "ri-sun-line", "label": "Сегодня"},
+            {"url_name": "arch-week", "codes": ["A01"], "icon": "ri-calendar-check-line", "label": "Неделя"},
+            {"url_name": "arch-calendar", "codes": ["A01"], "icon": "ri-calendar-line", "label": "Календарь"},
+            {"url_name": "arch-search", "codes": ["A01"], "icon": "ri-search-line", "label": "Поиск"},
+            {"url_name": "arch-hub", "codes": ["A01"], "icon": "ri-dashboard-3-line", "label": "Сводка КРТ"},
+            {"url_name": "arch-contracts", "codes": ["A02"], "icon": "ri-file-paper-2-line", "label": "Договоры КРТ"},
+            {"url_name": "arch-pzz", "codes": ["A01"], "icon": "ri-map-pin-line", "label": "Реестр ПЗЗ"},
+            {"url_name": "arch-notes", "codes": ["A01"], "icon": "ri-draft-line", "label": "Записка и свод"},
+            {"url_name": "arch-assignments", "codes": ["A01"], "icon": "ri-task-line", "label": "Поручения"},
+            {"url_name": "arch-agencies", "codes": ["A01"], "icon": "ri-government-line", "label": "Ведомства края"},
+            {"url_name": "arch-muni", "codes": ["A01"], "icon": "ri-community-line", "label": "Муниципалитеты"},
+            {"url_name": "arch-smev", "codes": ["A01"], "icon": "ri-exchange-line", "label": "СМЭВ"},
+            {"url_name": "arch-rgis", "codes": ["A01"], "icon": "ri-radar-line", "label": "РГИС"},
+            {"url_name": "arch-gisogd", "codes": ["A01"], "icon": "ri-database-2-line", "label": "ГИСОГД края"},
+            {"url_name": "arch-fgistp", "codes": ["A01"], "icon": "ri-map-2-line", "label": "ФГИС ТП"},
+            {"url_name": "arch-ai-chat", "codes": ["A01"], "icon": "ri-chat-smile-2-line", "label": "ИИ-чат"},
+        ],
+    },
+    {
         "header": "Сервисный контур",
         "template": "service",
         "items": [

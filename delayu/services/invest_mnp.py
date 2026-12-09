@@ -323,6 +323,122 @@ def fetch_mnp_wms_upstream(
     return response.content, content_type.split(";")[0] or "image/png"
 
 
+_IDENTIFY_LABELS = {
+    "name": "Наименование",
+    "naim": "Наименование",
+    "NAME": "Наименование",
+    "mt_name": "Наименование",
+    "classid": "Код зоны",
+    "class_name": "Тип зоны",
+    "uin": "UIN схемы",
+    "stp_name": "Схема",
+    "status": "Статус",
+    "tp_stat": "Статус",
+    "reg_stat": "Статус учёта",
+    "globalid": "Идентификатор",
+    "number": "Номер",
+    "oktmo": "ОКТМО",
+    "area": "Площадь",
+}
+_IDENTIFY_SKIP = {"geometry", "bbox", "shape", "the_geom", "boundedby"}
+
+
+def _identify_rows(props: dict) -> list[dict]:
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for key, value in props.items():
+        if str(key).lower() in _IDENTIFY_SKIP or isinstance(value, (dict, list)):
+            continue
+        text = str(value).strip()
+        if not text or text.lower() in {"none", "null"}:
+            continue
+        if len(text) > 300:
+            text = text[:300] + "…"
+        label = _IDENTIFY_LABELS.get(str(key), str(key))
+        if label in seen:
+            continue
+        seen.add(label)
+        rows.append({"label": label, "value": text})
+        if len(rows) >= 24:
+            break
+    return rows
+
+
+def fetch_mnp_identify(
+    *,
+    bbox: str,
+    width: int,
+    height: int,
+    x: int,
+    y: int,
+    subsystem=None,
+) -> list[dict]:
+    """Attributes of FGISTP objects under a map click (GetFeatureInfo)."""
+    cfg = mnp_map_config(subsystem)
+    if not cfg["enabled"]:
+        raise InvestMnpError("Слой МНП отключён")
+    bbox = validate_bbox(bbox)
+    width = max(64, min(int(width or 256), 1600))
+    height = max(64, min(int(height or 256), 1600))
+    x = int(x)
+    y = int(y)
+    if x < 0 or y < 0 or x >= width or y >= height:
+        raise InvestMnpError("Точка вне окна карты")
+    schemes = schemes_intersecting_bbox(bbox, subsystem=subsystem, limit=12)
+    cql = build_cql_for_uins([str(row.get("uin")) for row in schemes])
+    if not cql:
+        return []
+    params = {
+        "SERVICE": "WMS",
+        "VERSION": "1.1.1",
+        "REQUEST": "GetFeatureInfo",
+        "LAYERS": cfg["wms_layers"],
+        "QUERY_LAYERS": cfg["wms_layers"],
+        "STYLES": "",
+        "SRS": "EPSG:4326",
+        "BBOX": bbox,
+        "WIDTH": str(width),
+        "HEIGHT": str(height),
+        "X": str(x),
+        "Y": str(y),
+        "INFO_FORMAT": "application/json",
+        "FEATURE_COUNT": "8",
+        "CQL_FILTER": cql,
+    }
+    response = _http_get(cfg["wms_url"], params=params, timeout=max(cfg["timeout"], 25.0))
+    if response.status_code >= 400:
+        raise InvestMnpError(f"Атрибуты слоя HTTP {response.status_code}")
+    ogc_err = _ogc_exception_message(response.content)
+    if ogc_err:
+        raise InvestMnpError(ogc_err)
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise InvestMnpError("Слой не вернул атрибуты объекта") from exc
+    features = payload.get("features") if isinstance(payload, dict) else None
+    if not isinstance(features, list):
+        return []
+    found: list[dict] = []
+    for feature in features[:8]:
+        if not isinstance(feature, dict):
+            continue
+        props = feature.get("properties")
+        if not isinstance(props, dict):
+            continue
+        rows = _identify_rows(props)
+        if not rows:
+            continue
+        title = ""
+        for key in ("name", "naim", "NAME", "mt_name", "stp_name"):
+            if props.get(key):
+                title = str(props[key]).strip()
+                break
+        if not title:
+            title = rows[0]["value"]
+        found.append({"title": title[:180], "rows": rows})
+    return found
+
+
 def fetch_mnp_wms(
     *,
     bbox: str,

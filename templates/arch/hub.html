@@ -1,0 +1,124 @@
+{% extends layout_path %}
+
+{% block title %}Договоры КРТ{% endblock %}
+
+{% block content %}
+<style>
+  .arch-track { height: 8px; background: #ece7dc; border-radius: 99px; overflow: hidden; }
+  .arch-track > div { height: 8px; background: #0d6a6a; border-radius: 99px; }
+  .arch-track > div.now { background: #c45c26; }
+</style>
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Договоры о комплексном развитии территорий</h4>
+    <p class="text-muted mb-0">Контур архитектуры края. Вход: {{ role_label }}.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'arch-ai-chat' %}">ИИ-чат</a>
+    <a class="btn btn-outline-primary" href="{% url 'arch-fgistp' %}">Слой ФГИС ТП</a>
+    <a class="btn btn-primary" href="{% url 'arch-contracts' %}">Все договоры</a>
+  </div>
+</div>
+
+<div class="alert alert-warning">Штамп: учебные. Настоящий список появится, когда институт передаст таблицу. Это не выгрузка ГИСОГД.</div>
+<div class="alert alert-primary">Для департамента без открытия карточек: {{ stats.before }} ещё без договора, {{ stats.late }} с просрочкой.</div>
+<form class="d-flex gap-2 mb-4" action="{% url 'arch-search' %}" method="get">
+  <input class="form-control" name="q" placeholder="Номер, муниципалитет или правообладатель">
+  <button class="btn btn-outline-primary" type="submit">Найти</button>
+</form>
+
+<div class="card mb-4">
+  <div class="card-header"><h5 class="mb-0">Что просил опрос и как идём вовне</h5></div>
+  <div class="card-body">
+    <p class="text-muted">10 ответов. Сначала реестр ПЗЗ, затем дело КРТ, поручения, записка и свод, трекер ведомств. Рядом — муниципалитеты, СМЭВ, РГИС и отдельно ГИСОГД края.</p>
+    <div class="row g-3">
+      {% for desk in desks %}
+      <div class="col-6 col-xl-3">
+        <a class="card h-100" href="{% url desk.url %}">
+          <div class="card-body">
+            <div class="text-muted small">{{ desk.hint }}</div>
+            <h6 class="mb-1">{{ desk.label }}</h6>
+            <strong>{{ desk.count }}</strong>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-6 col-xl-2"><a class="card h-100" href="{% url 'arch-contracts' %}"><div class="card-body"><div class="text-muted small">Договоров в работе</div><h3 class="mb-0">{{ stats.total }}</h3><div class="small text-muted">Учебные</div></div></a></div>
+  <div class="col-6 col-xl-2"><a class="card h-100" href="{% url 'arch-contracts' %}?show=before"><div class="card-body"><div class="text-muted small">Ещё без договора</div><h3 class="mb-0">{{ stats.before }}</h3><div class="small text-muted">Учебные</div></div></a></div>
+  <div class="col-6 col-xl-2"><a class="card h-100" href="{% url 'arch-contracts' %}?show=signed"><div class="card-body"><div class="text-muted small">Договор заключён</div><h3 class="mb-0">{{ stats.signed }}</h3><div class="small text-muted">Учебные</div></div></a></div>
+  <div class="col-6 col-xl-2"><a class="card h-100" href="{% url 'arch-contracts' %}?show=late"><div class="card-body"><div class="text-muted small">Просрочка</div><h3 class="mb-0 text-danger">{{ stats.late }}</h3><div class="small text-muted">Учебные</div></div></a></div>
+  <div class="col-6 col-xl-2"><a class="card h-100" href="{% url 'arch-contracts' %}?show=dpt"><div class="card-body"><div class="text-muted small">Сейчас на ДПТ</div><h3 class="mb-0">{{ stats.dpt }}</h3><div class="small text-muted">Учебные</div></div></a></div>
+  <div class="col-6 col-xl-2"><div class="card h-100"><div class="card-body"><div class="text-muted small">Доп. соглашения</div><h3 class="mb-0">{{ stats.addendum }}</h3><div class="small text-muted">Учебные</div></div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Площадь территорий</div><h4 class="mb-0">{{ stats.area }} га</h4><div class="small text-muted">Учебные</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Жильё</div><h4 class="mb-0">{{ stats.housing }} м²</h4><div class="small text-muted">Учебные</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Жители</div><h4 class="mb-0">{{ stats.residents }}</h4><div class="small text-muted">Учебные</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Озеленение</div><h4 class="mb-0">{{ stats.green }} га</h4><div class="small text-muted">Учебные</div></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="mb-0">На каком шаге договоры</h5></div>
+      <div class="card-body">
+        {% for row in stats.stages %}
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div style="width:11rem" class="small">{{ row.label }}</div>
+          <div class="arch-track flex-grow-1"><div class="{% if row.code == 'contract' %}now{% endif %}" style="width:{{ row.width }}%"></div></div>
+          <strong>{{ row.count }}</strong>
+        </div>
+        {% endfor %}
+        <p class="text-muted small mb-0 mt-3">До договора — не больше 70 дней. ДПТ — до 6 месяцев.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="mb-0">По муниципалитетам</h5></div>
+      <div class="card-body">
+        {% for place in stats.places %}
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div style="width:8rem" class="small">{{ place.name }}</div>
+          <div class="arch-track flex-grow-1"><div style="width:{{ place.width }}%"></div></div>
+          <strong>{{ place.count }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-header"><h5 class="mb-0">{{ queue_title }}</h5></div>
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Номер</th><th>Территория</th><th>Шаг</th><th>Срок</th><th>{% if role_code == 'arch_dept' %}Для департамента{% else %}Шаг института{% endif %}</th></tr></thead>
+      <tbody>
+      {% for item in queue %}
+        <tr>
+          <td><a href="{% url 'arch-contract' item.pk %}">{{ item.number }}</a></td>
+          <td>{{ item.municipality }}<div class="small text-muted">{{ item.title }}</div></td>
+          <td>{{ item.get_stage_display }}</td>
+          <td>
+            {% if item.risk == 'late' %}<span class="badge bg-label-danger">{{ item.term_label }}</span>
+            {% elif item.risk == 'soon' %}<span class="badge bg-label-warning">{{ item.term_label }}</span>
+            {% else %}<span class="badge bg-label-success">{{ item.term_label }}</span>{% endif %}
+          </td>
+          <td class="small">{% if role_code == 'arch_dept' %}{{ item.dept_note }}{% else %}{{ item.irgig_task }}{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-muted">Сейчас таких договоров нет.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

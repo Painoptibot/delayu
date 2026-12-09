@@ -1388,3 +1388,7 @@ urlpatterns = [
     path("fuel/parity/", views.FuelOperatorParityView.as_view(), name="fuel-operator-parity"),
     path("fuel/reports/", views.FuelOperatorReportsView.as_view(), name="fuel-operator-reports"),
 ]
+
+from delayu.urls_irgig import urlpatterns as _irgig_urlpatterns
+
+urlpatterns += _irgig_urlpatterns
