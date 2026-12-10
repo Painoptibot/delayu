@@ -549,6 +549,75 @@ def store_status() -> dict[str, Any]:
     }
 
 
+# Города кнопок карты. Покрытие считается по тайлам, не по реестру генпланов.
+_FGISTP_PLACES = (
+    ("Краснодар", 38.976, 45.035),
+    ("Сочи", 39.723, 43.585),
+    ("Новороссийск", 37.769, 44.723),
+    ("Анапа", 37.316, 44.895),
+    ("Армавир", 41.132, 45.001),
+    ("Геленджик", 38.079, 44.563),
+)
+
+
+def fgistp_download_brief() -> dict[str, Any]:
+    """What the downloaded FGISTP raster actually contains. No scheme names are in the files."""
+    from django.core.cache import cache
+
+    cached = cache.get("fgistp_download_brief_v1")
+    if isinstance(cached, dict):
+        return cached
+    root = tiles_root()
+    by_zoom: dict[str, int] = {}
+    total = 0
+    drawn = 0
+    nbytes = 0
+    places = {name: {"overview": False, "detail": False} for name, _, _ in _FGISTP_PLACES}
+    if root.exists():
+        for path in root.rglob("*.png"):
+            try:
+                zoom = int(path.parts[-3])
+                tile_x = int(path.parts[-2])
+                tile_y = int(path.stem)
+                size = path.stat().st_size
+            except (TypeError, ValueError):
+                continue
+            key = str(zoom)
+            by_zoom[key] = by_zoom.get(key, 0) + 1
+            total += 1
+            nbytes += size
+            if size <= 200:
+                continue
+            drawn += 1
+            west, south, east, north = (
+                float(part) for part in yandex_tile_bbox_4326(zoom, tile_x, tile_y).split(",")
+            )
+            band = "detail" if zoom >= 13 else "overview"
+            for name, lon, lat in _FGISTP_PLACES:
+                if west <= lon <= east and south <= lat <= north:
+                    places[name][band] = True
+    overview_tiles = sum(count for zoom, count in by_zoom.items() if int(zoom) < 13)
+    detail_tiles = sum(count for zoom, count in by_zoom.items() if int(zoom) >= 13)
+    place_rows = [
+        {"name": name, "overview": info["overview"], "detail": info["detail"]}
+        for name, info in places.items()
+    ]
+    brief = {
+        "tiles": total,
+        "drawn": drawn,
+        "empty": total - drawn,
+        "megabytes": round(nbytes / (1024 * 1024), 1),
+        "overview_tiles": overview_tiles,
+        "detail_tiles": detail_tiles,
+        "places": place_rows,
+        "detail_names": [row["name"] for row in place_rows if row["detail"]],
+        "overview_names": [row["name"] for row in place_rows if row["overview"]],
+        "missing_names": [row["name"] for row in place_rows if not row["overview"] and not row["detail"]],
+    }
+    cache.set("fgistp_download_brief_v1", brief, 600)
+    return brief
+
+
 def filter_kk_schemes(rows: Iterable[dict], *, limit: int | None = None) -> list[dict]:
     """Keep Krasnodar Krai schemes: UIN prefix + extent ∩ region bbox."""
     code = region_code()

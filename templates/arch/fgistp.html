@@ -47,8 +47,43 @@
       <button type="button" class="btn btn-sm btn-outline-secondary" data-place="gelendzhik">Геленджик</button>
     </div>
     <div class="small text-muted mt-2">
-      В наборе: тайлов {{ fgistp_store.tiles }}, схем с геометрией {{ fgistp_store.schemes }}, объектов {{ fgistp_store.features }}.
       Договоры — капли, ПЗЗ — кружки: серый приём, жёлтый ФЛК, синий экспертиза, красный возврат, зелёный утверждён.
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="mb-2">Что скачано из ФГИС ТП</h5>
+    <p class="mb-2">
+      В наборе картинка слоя зон по Краснодарскому краю.
+      Отдельного списка генпланов по муниципалитетам в файлах нет: нет названий документов и нет векторных зон.
+    </p>
+    <ul class="mb-3">
+      <li>Картинок {{ fgistp_brief.tiles }}, с рисунком {{ fgistp_brief.drawn }}, пустых {{ fgistp_brief.empty }}. Объём {{ fgistp_brief.megabytes }} МБ.</li>
+      <li>Обзор края, масштабы 8–12: {{ fgistp_brief.overview_tiles }} картинок. Покрывает {% if fgistp_brief.overview_names %}{{ fgistp_brief.overview_names|join:", " }}{% else %}ни один из городов на кнопках{% endif %}.</li>
+      <li>Подробные фрагменты, масштабы 13–15: {{ fgistp_brief.detail_tiles }} картинок. Покрывают {% if fgistp_brief.detail_names %}{{ fgistp_brief.detail_names|join:" и " }}{% else %}ни один из городов на кнопках{% endif %}.</li>
+      <li>Схем с геометрией {{ fgistp_store.schemes }}, объектов зон {{ fgistp_store.features }}.</li>
+    </ul>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th>Город</th>
+            <th>Обзорный слой</th>
+            <th>Подробный фрагмент</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for place in fgistp_brief.places %}
+          <tr>
+            <td>{{ place.name }}</td>
+            <td>{% if place.overview %}есть{% else %}нет в наборе{% endif %}</td>
+            <td>{% if place.detail %}есть{% else %}нет в наборе{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </div>
 </div>

@@ -14,6 +14,7 @@ from delayu.mixins import PlatformLayoutMixin
 from delayu.models_irgig import IrgigKrtContract
 from delayu.services.invest_mnp import InvestMnpError, fetch_mnp_identify, mnp_map_config
 from delayu.services.invest_mnp_store import (
+    fgistp_download_brief,
     read_tile_bytes,
     render_live_viewport_png,
     render_viewport_png,
@@ -225,6 +226,7 @@ class ArchFgistpMapView(ArchSubsystemMixin, PlatformLayoutMixin, TemplateView):
         ctx["fgistp_layer"] = cfg["wms_layers"]
         ctx["fgistp_enabled"] = cfg["enabled"]
         ctx["fgistp_store"] = store
+        ctx["fgistp_brief"] = fgistp_download_brief()
         ctx["viewport_url"] = reverse("arch-fgistp-viewport")
         ctx["tile_url"] = reverse(
             "arch-fgistp-tile", kwargs={"z": 0, "x": 0, "y": 0}
