@@ -17,3 +17,9 @@ if ! systemctl is-active --quiet nginx; then
   systemctl restart nginx
 fi
 systemctl is-active nginx
+echo "==> listeners"
+ss -lnt | awk 'NR==1 || /:80 |:443 /' || true
+echo "==> tiles"
+find "${APP_DIR}/media/mnp_store/tiles" -name '*.png' 2>/dev/null | wc -l
+echo "==> local https"
+curl -skI --max-time 10 -H 'Host: delau.tech' https://127.0.0.1/auth/login/ | head -n 1 || true
