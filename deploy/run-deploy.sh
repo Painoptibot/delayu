@@ -12,3 +12,8 @@ sudo -u delayu git checkout -B main origin/main
 bash "${APP_DIR}/deploy/deploy-app.sh"
 sudo -u delayu bash -c "cd '${APP_DIR}' && .venv/bin/python manage.py link_superusers"
 systemctl is-active delayu
+if ! systemctl is-active --quiet nginx; then
+  echo "==> nginx не активен, запускаем"
+  systemctl restart nginx
+fi
+systemctl is-active nginx
