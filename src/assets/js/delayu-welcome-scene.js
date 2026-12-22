@@ -34,7 +34,11 @@
       var tx = currentX * depth * 10;
       var ty = currentY * depth * 6;
       var extra = "";
-      if (layer.classList.contains("delayu-welcome-scene__layer--man")) {
+      var inCard = scene.closest(".delayu-welcome-card");
+      var centerMan =
+        layer.classList.contains("delayu-welcome-scene__layer--man") &&
+        (!inCard || scene.closest(".delayu-home-band"));
+      if (centerMan) {
         extra = "translateX(-50%) ";
       }
       layer.style.transform = extra + "translate3d(" + tx + "px, " + ty + "px, 0)";

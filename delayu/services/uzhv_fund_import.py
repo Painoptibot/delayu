@@ -126,11 +126,22 @@ def import_fund_csv(subsystem, content: str) -> FundImportResult:
         if notes_parts:
             b_defaults["notes"] = "; ".join(notes_parts)[:2000]
 
-        building, b_created = MunicipalBuilding.objects.get_or_create(
+        from delayu.services.uzhv_address import parse_house_address
+
+        house = parse_house_address(address)
+        if house.name and house.house:
+            address = house.display()
+        building = MunicipalBuilding.objects.filter(
             subsystem=subsystem,
-            address=address[:500],
-            defaults=b_defaults,
-        )
+            address_key=parse_house_address(address).key,
+        ).first()
+        b_created = building is None
+        if building is None:
+            building = MunicipalBuilding.objects.create(
+                subsystem=subsystem,
+                address=address[:500],
+                **b_defaults,
+            )
         if b_created:
             result.buildings_created += 1
         else:

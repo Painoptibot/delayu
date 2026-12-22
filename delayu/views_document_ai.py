@@ -14,7 +14,7 @@ from delayu.services import audit
 from delayu.services.ai_gateway import AiGatewayError
 from delayu.services.document_intelligence import apply_uzhv_fields, recognize_with_gateway
 from delayu.views_platform import _ctx_membership
-from delayu.views_uzhv import UzhvSubsystemMixin
+from delayu.uzhv.base import UzhvSubsystemMixin
 
 
 class DocumentOcrPreviewView(ModulePermissionMixin, View):
@@ -24,7 +24,7 @@ class DocumentOcrPreviewView(ModulePermissionMixin, View):
     required_action = "view"
 
     def post(self, request, pk):
-        m = _ctx_membership(request)
+        m = _ctx_membership(self)
         doc = get_object_or_404(DocumentFile, pk=pk, subsystem=m.subsystem)
         if not doc.file:
             return JsonResponse({"error": "Нет файла"}, status=400)
@@ -136,7 +136,7 @@ class AiOcrPageView(ModulePermissionMixin, TemplateView):
         return ctx
 
     def post(self, request, *args, **kwargs):
-        m = _ctx_membership(request)
+        m = _ctx_membership(self)
         upload = request.FILES.get("file")
         if not upload:
             messages.error(request, "Выберите файл")
@@ -183,5 +183,5 @@ class AiModuleDocExportView(ModulePermissionMixin, View):
     def get(self, request):
         from delayu.services.registry_platform import export_ai_module_pdf
 
-        m = _ctx_membership(request)
+        m = _ctx_membership(self)
         return export_ai_module_pdf(m.subsystem)

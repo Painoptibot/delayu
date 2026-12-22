@@ -1,0 +1,48 @@
+{% extends layout_path %}
+
+{% block title %}Сводка руководителю — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Сводка руководителю за неделю</h4>
+    <p class="text-muted mb-0">Факты собираются из контура; модель пишет связный текст только по этим фактам.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    {% include "property/_ai_status.html" %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate"><button class="btn btn-primary" type="submit">{% if summary %}Сформировать заново{% else %}Сформировать{% endif %}</button></form>
+  </div>
+</div>
+
+{% if summary %}
+<div class="row g-4" id="ai-summary">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Текст сводки</h6>
+        <span class="small text-muted">{{ summary.created|date:'d.m.Y H:i' }}{% if summary.model %}, {{ summary.model }}{% else %}, без модели{% endif %}</span>
+      </div>
+      <div class="card-body">
+        <div style="white-space: pre-line">{{ summary.text }}</div>
+        {% if summary.offline %}<p class="small text-muted mt-3 mb-0">Модель недоступна ({{ summary.offline }}) — показаны факты без обработки.</p>{% endif %}
+      </div>
+      {% if can_send %}
+      <div class="card-footer">
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="send"><button class="btn btn-outline-primary" type="submit">Направить администраторам контура</button></form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><h6 class="mb-0">Факты</h6></div>
+      <table class="table table-sm mb-0"><tbody>
+        {% for k, v in summary.facts %}<tr><th class="fw-normal text-muted text-nowrap">{{ k }}</th><td class="small">{{ v }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-secondary">Сводка ещё не сформирована. Автоматическая рассылка по понедельникам — команда <code>property_weekly_summary</code> в расписании.</div>
+{% endif %}
+{% endblock %}

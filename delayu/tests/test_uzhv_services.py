@@ -842,7 +842,7 @@ def test_import_fund_csv(uzhv_subsystem):
     result = import_fund_csv(uzhv_subsystem, csv_text)
     assert not result.errors
     assert result.premises_created == 1
-    assert MunicipalPremise.objects.filter(building__address="ул. Тестовая, 1", number="10").exists()
+    assert MunicipalPremise.objects.filter(building__address="ул. Тестовая, д. 1", number="10").exists()
 
 
 @pytest.mark.django_db

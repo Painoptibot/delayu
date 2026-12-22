@@ -1,0 +1,59 @@
+{% extends layout_path %}
+
+{% block title %}Зоны с особыми условиями — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Зоны с особыми условиями</h4>
+    <p class="text-muted mb-0">Охранные зоны, зоны затопления, ЗОУИТ. Пересечение контура объекта с зоной даёт замечание в карточке и в очереди работ.</p>
+  </div>
+  <a class="btn btn-outline-secondary flex-shrink-0" href="{% url 'property-map' %}">← К карте</a>
+</div>
+
+{% include "property/_messages.html" %}
+
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Наименование</th><th>Вид</th><th>Основание</th><th class="text-end">Площадь, кв. м</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+        {% for z in zones %}
+        <tr data-zone="{{ z.pk }}" class="{% if not z.is_active %}text-muted{% endif %}">
+          <td>{{ z.name }}</td>
+          <td class="small">{{ z.get_kind_display }}</td>
+          <td class="small">{{ z.basis|default:"—" }}</td>
+          <td class="text-end">{{ z.area_m2|floatformat:"0g" }}</td>
+          <td>{% if z.is_active %}<span class="badge bg-label-primary">Действует</span>{% else %}<span class="badge bg-label-secondary">Отключена</span>{% endif %}</td>
+          <td class="text-end text-nowrap">
+            {% if can_change %}
+            <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="zone" value="{{ z.pk }}"><input type="hidden" name="action" value="toggle"><button class="btn btn-sm btn-outline-secondary" type="submit">{% if z.is_active %}Отключить{% else %}Включить{% endif %}</button></form>
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить зону?');">{% csrf_token %}<input type="hidden" name="zone" value="{{ z.pk }}"><input type="hidden" name="action" value="delete"><button class="btn btn-sm btn-outline-danger" type="submit">Удалить</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Зоны не внесены.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_change %}
+<div class="card">
+  <div class="card-header pb-2"><h6 class="mb-0">Добавить зону</h6></div>
+  <div class="card-body pt-0">
+    <form method="post" enctype="multipart/form-data" class="row g-3 align-items-end" id="zone-add-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add">
+      <div class="col-md-4"><label class="form-label small mb-1" for="zone-name">Наименование</label><input class="form-control form-control-sm" id="zone-name" name="name" maxlength="255" required></div>
+      <div class="col-md-4"><label class="form-label small mb-1" for="zone-kind">Вид зоны</label>
+        <select class="form-select form-select-sm" id="zone-kind" name="kind">{% for code, label in kinds %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label small mb-1" for="zone-basis">Основание</label><input class="form-control form-control-sm" id="zone-basis" name="basis" maxlength="255" placeholder="Акт, номер и дата"></div>
+      <div class="col-md-6"><label class="form-label small mb-1" for="zone-file">Файл GeoJSON (Polygon / MultiPolygon, WGS-84, до 5 МБ)</label><input class="form-control form-control-sm" type="file" id="zone-file" name="file" accept=".geojson,.json"></div>
+      <div class="col-md-6"><label class="form-label small mb-1" for="zone-geometry">или вставьте геометрию</label><textarea class="form-control form-control-sm" id="zone-geometry" name="geometry" rows="2"></textarea></div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">Добавить зону</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

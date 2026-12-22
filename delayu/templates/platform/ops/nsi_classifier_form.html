@@ -6,7 +6,7 @@
 <div class="card col-lg-6"><div class="card-body">
   <form method="post">{% csrf_token %}{{ form.as_p }}
     <button type="submit" class="btn btn-primary">Сохранить</button>
-    <a href="{% url 'platform-nsi' %}" class="btn btn-label-secondary">Отмена</a>
+    <a href="{% if classifier %}{% url 'platform-nsi-detail' classifier.pk %}{% else %}{% url 'platform-nsi' %}{% endif %}" class="btn btn-label-secondary">Отмена</a>
   </form>
 </div></div>
 {% endblock %}

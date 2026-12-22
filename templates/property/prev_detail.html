@@ -1,0 +1,106 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">Ранее учтённый объект · {{ case.get_object_kind_display }}</div>
+    <h4 class="mb-1">Дело {{ case.number }} — {{ case.cadastral_number }}</h4>
+    <span class="badge bg-label-primary">{{ case.get_stage_display }}</span>
+    {% if case.result %}<span class="badge bg-label-secondary">{{ case.get_result_display }}</span>{% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-prev-list' %}">← К делам</a>
+    {% if can_change %}<a class="btn btn-outline-primary" href="{% url 'property-prev-edit' case.pk %}">Изменить</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="d-flex flex-wrap gap-2 mb-4" data-testid="stages">
+  {% for code, label, done in stage_order %}
+  <span class="badge {% if done %}bg-primary{% else %}bg-label-secondary{% endif %}">{{ forloop.counter }}. {{ label }}</span>
+  {% endfor %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Сведения</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Адрес</th><td>{{ case.address|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Площадь, кв. м</th><td>{{ case.area|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Правообладатель</th><td>{% if case.candidate %}<a href="{% url 'property-subject-detail' case.candidate_id %}">{{ case.candidate }}</a>{% else %}—{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Вид права</th><td>{{ case.right_kind|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Документ о праве</th><td>{{ case.right_document|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Выявлен</th><td>{{ case.identified_at|date:'d.m.Y' }}</td></tr>
+            <tr><th class="fw-normal text-muted">Проект решения размещён</th><td>{{ case.notice_sent_at|date:'d.m.Y'|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Срок возражений</th><td>{{ case.objection_deadline|date:'d.m.Y'|default:"—" }}{% if objection_over and case.stage == 'draft' %} <span class="badge bg-label-success">истёк</span>{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Решение</th><td>{% if case.decision_number %}№ {{ case.decision_number }} от {{ case.decision_date|date:'d.m.Y' }}{% else %}—{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">В Росреестр</th><td>{{ case.rosreestr_sent_at|date:'d.m.Y'|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Исполнитель</th><td>{{ case.assignee|default:"—" }}</td></tr>
+          </tbody>
+        </table>
+        {% if case.notes %}<div class="small mt-3">{{ case.notes|linebreaksbr }}</div>{% endif %}
+      </div>
+    </div>
+    {% if documents %}
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Документы</h6></div>
+      <div class="card-body d-flex flex-wrap gap-2">
+        {% for code, label in documents %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="document"><input type="hidden" name="code" value="{{ code }}"><button class="btn btn-sm btn-outline-primary" type="submit" {% if not can_change %}disabled{% endif %}>{{ label }}</button></form>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    {% if can_change and next_stage %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Следующий этап: {{ next_stage_label }}</h6></div>
+      <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="advance">
+          {% include "property/_field.html" with field=advance_form.day col="col-md-3" %}
+          {% if needs_decision_number %}{% include "property/_field.html" with field=advance_form.decision_number col="col-md-3" %}{% endif %}
+          {% include "property/_field.html" with field=advance_form.note col="col-md-4" %}
+          <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Перевести</button></div>
+        </form>
+        <hr>
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="close">
+          {% include "property/_field.html" with field=close_form.result col="col-md-4" %}
+          {% include "property/_field.html" with field=close_form.day col="col-md-3" %}
+          {% include "property/_field.html" with field=close_form.note col="col-md-3" %}
+          <div class="col-md-2"><button class="btn btn-outline-danger w-100" type="submit">Закрыть</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Ход дела</h6></div>
+      <div class="card-body">
+        <ul class="timeline mb-0">
+          {% for e in events %}
+          <li class="timeline-item timeline-item-transparent">
+            <span class="timeline-point timeline-point-primary"></span>
+            <div class="timeline-event">
+              <div class="timeline-header"><h6 class="mb-0">{{ e.get_stage_display }}</h6><small class="text-muted">{{ e.date|date:'d.m.Y' }}</small></div>
+              {% if e.note %}<p class="mb-0 small">{{ e.note }}</p>{% endif %}
+              {% if e.document %}<div class="small">Документ: {{ e.document.title }}</div>{% endif %}
+              <div class="small text-muted">{{ e.author|default:"" }}</div>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

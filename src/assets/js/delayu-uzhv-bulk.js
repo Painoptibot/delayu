@@ -10,11 +10,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
   var actionSelect = form.querySelector('.uzhv-bulk-action');
   var statusSelect = form.querySelector('.uzhv-bulk-status');
-  var rowChecks = table.querySelectorAll('.uzhv-row-check');
-  var selectAll = table.querySelector('.uzhv-select-all');
+  function currentTable() {
+    return document.querySelector('.uzhv-bulk-table');
+  }
 
   function selected() {
-    return Array.from(rowChecks).filter(function (c) { return c.checked; });
+    var live = currentTable();
+    if (!live) return [];
+    return Array.from(live.querySelectorAll('.uzhv-row-check')).filter(function (c) { return c.checked; });
   }
 
   function syncBar() {
@@ -58,17 +61,24 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  rowChecks.forEach(function (cb) {
-    cb.addEventListener('click', function (e) { e.stopPropagation(); });
-    cb.addEventListener('change', syncBar);
-  });
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains('uzhv-row-check')) {
+      e.stopPropagation();
+    }
+  }, true);
 
-  if (selectAll) {
-    selectAll.addEventListener('change', function () {
-      rowChecks.forEach(function (cb) { cb.checked = selectAll.checked; });
+  document.addEventListener('change', function (e) {
+    var target = e.target;
+    if (!target || !target.classList) return;
+    if (target.classList.contains('uzhv-select-all')) {
+      var live = target.closest('table');
+      if (!live) return;
+      live.querySelectorAll('.uzhv-row-check').forEach(function (cb) { cb.checked = target.checked; });
       syncBar();
-    });
-  }
+    } else if (target.classList.contains('uzhv-row-check')) {
+      syncBar();
+    }
+  });
 
   syncBar();
 });

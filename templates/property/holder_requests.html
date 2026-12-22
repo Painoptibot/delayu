@@ -1,0 +1,57 @@
+{% extends layout_path %}
+
+{% block title %}Заявки балансодержателей — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{% if is_reviewer %}Заявки балансодержателей{% else %}Мои заявки{% endif %}</h4>
+    <p class="text-muted mb-0">{% if is_reviewer %}Рассмотрение заявок: сравнение «было / стало», принятие с внесением в реестр или отклонение с причиной.{% else %}Заявки в департамент на изменение сведений реестра.{% endif %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if holders %}<a class="btn btn-outline-primary" href="{% url 'property-cabinet' %}">Мои объекты</a>{% endif %}
+    {% if can_request %}
+    <a class="btn btn-outline-primary" href="{% url 'property-cabinet-values' %}">Стоимость из XLSX</a>
+    <a class="btn btn-primary" href="{% url 'property-holder-request-create' %}?kind=new">Новый объект</a>
+    {% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  {% for value, label, n in counts %}
+  <div class="col-6 col-xl"><a class="card h-100 text-reset {% if filters.status == value %}border-primary{% endif %}" href="?status={{ value }}"><div class="card-body py-3"><div class="text-muted small">{{ label }}</div><h5 class="mb-0 {% if value == 'submitted' and n %}text-primary{% endif %}">{{ n }}</h5></div></a></div>
+  {% endfor %}
+</div>
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="f-kind">Вид заявки</label>
+        <select class="form-select" id="f-kind" name="kind"><option value="">Все</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="f-status">Статус</label>
+        <select class="form-select" id="f-status" name="status"><option value="">Все</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-5"><label class="form-label" for="f-q">Номер заявки, реестровый номер{% if is_reviewer %}, балансодержатель, ИНН{% endif %}</label><input class="form-control" id="f-q" name="q" value="{{ filters.q|default:'' }}"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Заявка</th><th>Вид</th>{% if is_reviewer %}<th>Балансодержатель</th>{% endif %}<th>Объект</th><th>Действует с</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for r in requests %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-holder-request' r.pk %}">{{ r.number }}</a><div class="small text-muted">{{ r.created_at|date:'d.m.Y H:i' }}</div></td>
+          <td class="small">{{ r.get_kind_display }}</td>
+          {% if is_reviewer %}<td class="small">{{ r.holder }}{% if r.holder.inn %}<div class="text-muted">ИНН {{ r.holder.inn }}</div>{% endif %}</td>{% endif %}
+          <td class="small">{% if r.object %}{{ r.object.reg_number }}<div class="text-muted">{{ r.object.name|truncatechars:60 }}</div>{% elif r.kind == 'value' %}объектов: {{ r.changes.values|length }}{% else %}{{ r.changes.name|default:"—"|truncatechars:60 }}{% endif %}</td>
+          <td class="small text-nowrap">{{ r.effective_date|date:'d.m.Y' }}</td>
+          <td><span class="badge {% if r.status == 'accepted' %}bg-label-success{% elif r.status == 'rejected' %}bg-label-warning{% elif r.status == 'withdrawn' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ r.get_status_display }}</span>{% if r.reviewed_at and r.status != 'withdrawn' %}<div class="small text-muted">{{ r.reviewed_at|date:'d.m.Y' }}</div>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="{% if is_reviewer %}6{% else %}5{% endif %}" class="text-muted">Заявок нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

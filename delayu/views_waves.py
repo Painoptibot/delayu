@@ -3,14 +3,13 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import JsonResponse
 from django.shortcuts import redirect
-from django.urls import reverse
 from django.views import View
 from django.views.generic import TemplateView
 
 from delayu.menu import get_active_membership
 from delayu.mixins import PlatformLayoutMixin
 from delayu.services.access import get_membership_or_403
-from delayu.services.object_registry import global_search
+from delayu.services.object_registry import global_search, search_hit_url
 from delayu.services.onboarding import (
     build_steps,
     dismiss_onboarding,
@@ -31,20 +30,13 @@ class GlobalSearchView(LoginRequiredMixin, View):
         raw = global_search(m.subsystem, q, user=request.user)
         out = []
         for r in raw:
-            url_name = r["url_name"]
-            if r.get("open_on_list"):
-                url = reverse(url_name) + f"?open={r['id']}"
-            elif r["type"] == "document":
-                url = reverse(url_name) + f"?open={r['id']}"
-            else:
-                url = reverse(url_name, kwargs={"pk": r["id"]})
             out.append(
                 {
                     "type": r["type"],
                     "type_label": r["type_label"],
                     "id": r["id"],
                     "title": r["title"],
-                    "url": url,
+                    "url": r.get("url") or search_hit_url(r),
                 }
             )
         return JsonResponse({"results": out})

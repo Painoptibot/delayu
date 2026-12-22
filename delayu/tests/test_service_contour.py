@@ -46,7 +46,9 @@ class ServiceContourTests(TestCase):
                 code=code, defaults={"name": name}
             )
             SubsystemModule.objects.create(subsystem=self.sub, module=module, enabled=True)
-            RoleModulePermission.objects.create(role=self.role, module=module, can_view=True)
+            RoleModulePermission.objects.create(
+                role=self.role, module=module, can_view=True, can_create=True, can_change=True
+            )
         self.user = User.objects.create_user("svc_op", password="svc-pass")
         self.membership = SubsystemMembership.objects.create(
             user=self.user,

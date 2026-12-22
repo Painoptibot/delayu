@@ -1,0 +1,83 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}{{ document }}{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block header_actions %}
+<a href="{% url 'uzhv-documents' %}" class="btn btn-outline-secondary btn-sm">К списку</a>
+{% endblock %}
+{% block card_body %}
+{% if request.GET.mpa == "later" %}
+<div class="alert alert-secondary">Загрузка из АИС МПА возможна, но сейчас не выполняется. Файл не запрашивался.</div>
+{% endif %}
+<article class="uzhv-act">
+  <header class="uzhv-act-head">
+    <div>
+      <p class="uzhv-act-meta">{{ document.kind_label }} · № {{ document.act_number }} · {{ document.act_date|date:"d.m.Y" }}</p>
+      <h2 class="uzhv-act-title">{{ document.title|default:"Без названия" }}</h2>
+    </div>
+    <span class="uzhv-act-status{% if document.status == 'missing' %} is-missing{% elif document.status == 'error' %} is-error{% endif %}">{{ document.get_status_display }}</span>
+  </header>
+
+  <dl class="uzhv-act-facts">
+    {% if document.mpa_isn %}
+    <div><dt>Номер в АИС МПА</dt><dd>{{ document.mpa_isn }}</dd></div>
+    {% endif %}
+    <div><dt>Проверен</dt><dd>{{ document.checked_at|date:"d.m.Y H:i"|default:"—" }}</dd></div>
+    {% if document.error_message %}
+    <div class="is-wide"><dt>Ошибка</dt><dd>{{ document.error_message }}</dd></div>
+    {% endif %}
+  </dl>
+
+  <section class="uzhv-act-file">
+    <h3>Файл</h3>
+    {% if file_rows %}
+    <ul>
+      {% for row in file_rows %}
+      <li><a href="{{ row.file.url }}" target="_blank" rel="noopener">{{ row.original_name|default:row.file.name }}</a></li>
+      {% endfor %}
+    </ul>
+    {% elif document.file %}
+    <p><a href="{{ document.file.url }}" target="_blank" rel="noopener">{{ document.original_name|default:document.file.name }}</a></p>
+    {% else %}
+    <p class="uzhv-act-empty">Файл не приложен</p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-primary btn-sm" name="mpa_offer" value="1">Можно загрузить из АИС МПА</button>
+      <p class="uzhv-act-note">Кнопка показывает, что постановление можно будет забрать из АИС МПА. Сейчас запрос не отправляется и файл не скачивается.</p>
+    </form>
+    {% endif %}
+  </section>
+
+  <section class="uzhv-act-links">
+    <div>
+      <h3>Дома <span>{{ bindings.building_count }}</span></h3>
+      {% if bindings.buildings %}
+      <ul>
+        {% for building in bindings.buildings %}
+        <li><a href="{% url 'uzhv-building-detail' building.pk %}">{{ building.address }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="uzhv-act-empty">В карточках домов эта ссылка не найдена</p>
+      {% endif %}
+    </div>
+    <div>
+      <h3>Договоры <span>{{ bindings.contract_count }}</span></h3>
+      {% if bindings.contracts %}
+      <ul>
+        {% for contract in bindings.contracts %}
+        <li>
+          <a href="{% url 'uzhv-contracts' %}?open={{ contract.pk }}">№ {{ contract.contract_number }}</a>
+          {% if contract.citizen_id %}<span>{{ contract.citizen.full_name }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="uzhv-act-empty">В договорах эта ссылка не найдена</p>
+      {% endif %}
+    </div>
+  </section>
+</article>
+{% endblock %}

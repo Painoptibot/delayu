@@ -1,0 +1,52 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div><h4 class="mb-1">{{ page_title }}</h4><p class="text-muted mb-0">План и факт неналоговых доходов по году.</p></div>
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label class="form-label mb-0" for="y">Год</label>
+    <input class="form-control" style="width:6rem" id="y" name="year" value="{{ year }}" type="number">
+    <button class="btn btn-outline-primary" type="submit">Показать</button>
+  </form>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted small">План на год</div><h5 class="mb-0">{% if plan %}{{ fact.totals.accrued|default:0 }}{% else %}—{% endif %}</h5></div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted small">Начислено (факт)</div><h5 class="mb-0">{{ fact.totals.accrued|floatformat:2 }}</h5></div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="text-muted small">Оплачено (факт)</div><h5 class="mb-0">{{ fact.totals.paid|floatformat:2 }}</h5></div></div></div>
+</div>
+{% if can_change %}
+<form method="post">
+  {% csrf_token %}<input type="hidden" name="year" value="{{ year }}">
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between"><h6 class="mb-0">Строки плана {{ year }}</h6><button class="btn btn-sm btn-primary" type="submit">Сохранить план</button></div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Статья</th><th>Группа</th><th>КБК</th><th class="text-end">План, руб.</th></tr></thead>
+        <tbody id="rev-lines">
+          {% for line in lines %}
+          <tr>
+            <td><input class="form-control form-control-sm" name="line_label" value="{{ line.label }}"></td>
+            <td><input class="form-control form-control-sm" name="line_group" value="{{ line.group }}"></td>
+            <td><input class="form-control form-control-sm" name="line_kbk" value="{{ line.kbk }}"></td>
+            <td><input class="form-control form-control-sm text-end" name="line_amount" value="{{ line.amount }}"></td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td><input class="form-control form-control-sm" name="line_label" placeholder="Аренда имущества"></td>
+            <td><input class="form-control form-control-sm" name="line_group"></td>
+            <td><input class="form-control form-control-sm" name="line_kbk"></td>
+            <td><input class="form-control form-control-sm text-end" name="line_amount" value="0"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</form>
+{% elif lines %}
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Статья</th><th class="text-end">План</th></tr></thead><tbody>{% for line in lines %}<tr><td>{{ line.label }}</td><td class="text-end">{{ line.amount|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,189 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ auction.get_purpose_display }} · {{ auction.get_form_display }}{% if auction.electronic %} в электронной форме{% endif %}</div>
+    <h4 class="mb-1">Торги {{ auction.number }}</h4>
+    <div class="mb-1">{{ auction.title }}</div>
+    <span class="badge bg-label-primary">{{ auction.get_status_display }}</span>
+    {% if auction.notice_number %}<span class="small text-muted ms-2">Извещение № {{ auction.notice_number }}</span>{% endif %}
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{% url 'property-auctions' %}">← К торгам</a>
+    <a class="btn btn-outline-primary" href="?export=notice">Извещение (Word)</a>
+    {% if auction.notice_number %}<a class="btn btn-outline-primary" href="?export=xml">Выгрузка ГИС Торги (XML)</a>{% endif %}
+    {% if auction.status == 'completed' or auction.status == 'failed' or auction.status == 'review' %}<a class="btn btn-outline-primary" href="?export=protocol">Протокол (Word)</a>{% endif %}
+    {% if can_change and auction.status == 'draft' %}<a class="btn btn-outline-primary" href="{% url 'property-auction-edit' auction.pk %}">Изменить</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="d-flex flex-wrap gap-2 mb-4" data-testid="stages">
+  {% for code, label in flow %}<span class="badge {% if auction.status == code %}bg-primary{% else %}bg-label-secondary{% endif %}">{{ forloop.counter }}. {{ label }}</span>{% endfor %}
+  {% if auction.status == 'failed' or auction.status == 'cancelled' %}<span class="badge bg-label-danger">{{ auction.get_status_display }}</span>{% endif %}
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header"><h6 class="mb-0">Сроки</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0"><tbody>
+          <tr><th class="fw-normal text-muted">Извещение</th><td>{{ auction.publish_date|date:'d.m.Y'|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Приём заявок</th><td>{% if auction.applications_from %}{{ auction.applications_from|date:'d.m.Y' }} — {{ auction.applications_to|date:'d.m.Y' }}{% else %}—{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Торги</th><td>{{ auction.auction_date|date:'d.m.Y'|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Площадка</th><td>{% if auction.electronic %}{{ auction.platform }}{% else %}—{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Решение о проведении</th><td>{% if auction.decision %}<a href="{% url 'property-decision-detail' auction.decision_id %}">{{ auction.decision.number }}</a>{% else %}—{% endif %}</td></tr>
+        </tbody></table>
+        {% if auction.notes %}<div class="small mt-2">{{ auction.notes|linebreaksbr }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    {% if can_manage %}
+    <div class="card h-100">
+      <div class="card-header"><h6 class="mb-0">Действия организатора</h6></div>
+      <div class="card-body">
+        {% if auction.status == 'draft' %}
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}<input type="hidden" name="action" value="publish">
+          {% include "property/_field.html" with field=publish_form.publish_date col="col-md-3" %}
+          {% include "property/_field.html" with field=publish_form.applications_from col="col-md-3" %}
+          {% include "property/_field.html" with field=publish_form.applications_to col="col-md-2" %}
+          {% include "property/_field.html" with field=publish_form.auction_date col="col-md-2" %}
+          <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Разместить</button></div>
+          <div class="col-12 form-text mt-0">От размещения извещения до торгов — не менее {{ min_days }} дней.</div>
+        </form>
+        {% elif auction.status == 'published' %}
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}<input type="hidden" name="action" value="review">
+          <div class="col-md-4"><label class="form-label" for="rv-day">Дата рассмотрения</label><input class="form-control" type="date" id="rv-day" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Рассмотреть заявки</button></div>
+        </form>
+        {% elif auction.status == 'review' %}
+        <div class="small text-muted">Внесите итоги по каждому лоту ниже.</div>
+        {% else %}
+        <div class="small text-muted">Торги завершены.</div>
+        {% endif %}
+        {% if auction.status == 'draft' or auction.status == 'published' or auction.status == 'review' %}
+        <form method="post" class="row g-2 align-items-end mt-2">
+          {% csrf_token %}<input type="hidden" name="action" value="cancel">
+          <div class="col-md-8"><input class="form-control form-control-sm" name="reason" placeholder="Основание отмены торгов"></div>
+          <div class="col-md-4"><button class="btn btn-sm btn-outline-danger w-100" type="submit">Отменить торги</button></div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% for lot in lots %}
+<div class="card mb-4" data-testid="lot">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h6 class="mb-0">Лот {{ lot.number }}: <a href="{% url 'property-object-detail' lot.object_id %}">{{ lot.object.reg_number }}</a> {{ lot.object.name }}</h6>
+    <span class="badge bg-label-primary">{{ lot.get_status_display }}</span>
+  </div>
+  <div class="card-body">
+    <div class="row small mb-3">
+      <div class="col-md-3">Начальная цена: <b>{{ lot.start_price|floatformat:2 }}</b> руб.</div>
+      <div class="col-md-2">Шаг: {{ lot.step_percent }} %</div>
+      <div class="col-md-3">Задаток: {{ lot.deposit_amount|floatformat:2 }} руб.</div>
+      <div class="col-md-2">{% if lot.lease_years %}Срок: {{ lot.lease_years }} лет{% endif %}</div>
+      <div class="col-md-2">{% if lot.final_price %}Итог: <b>{{ lot.final_price|floatformat:2 }}</b>{% endif %}</div>
+      {% if lot.fail_reason %}<div class="col-12 text-danger">{{ lot.fail_reason }}</div>{% endif %}
+      {% if lot.contract %}<div class="col-12">Договор: <a href="{% url 'property-contract-detail' lot.contract_id %}">{{ lot.contract.number }}</a></div>{% endif %}
+    </div>
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Заявитель</th><th>Подана</th><th>Задаток</th><th>Статус</th><th>Цена</th><th></th></tr></thead>
+      <tbody>
+        {% for a in lot.app_list %}
+        <tr>
+          <td class="small">{{ a.applicant }}</td>
+          <td class="small">{{ a.submitted_at|date:'d.m.Y' }}</td>
+          <td class="small">{% if a.deposit_paid_at %}поступил {{ a.deposit_paid_at|date:'d.m.Y' }}{% else %}—{% endif %}
+            {% if a.deposit_returned_at %}<div>возвращён {{ a.deposit_returned_at|date:'d.m.Y' }}</div>{% elif a.deposit_return_due and a.deposit_paid_at %}<div class="text-warning">вернуть до {{ a.deposit_return_due|date:'d.m.Y' }}</div>{% endif %}</td>
+          <td class="small">{{ a.get_status_display }}{% if a.reject_reason %}<div class="text-muted">{{ a.reject_reason }}</div>{% endif %}</td>
+          <td class="small">{{ a.bid|default:"" }}</td>
+          <td class="small text-end">
+            {% if can_change and not a.deposit_paid_at and auction.status == 'published' %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="deposit"><input type="hidden" name="app" value="{{ a.pk }}"><button class="btn btn-link btn-sm p-0" type="submit">задаток поступил</button></form>{% endif %}
+            {% if can_change and a.deposit_paid_at and not a.deposit_returned_at and a.deposit_return_due %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="return_deposit"><input type="hidden" name="app" value="{{ a.pk }}"><button class="btn btn-link btn-sm p-0" type="submit">задаток возвращён</button></form>{% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted small">Заявок нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% if can_manage and auction.status == 'review' and lot.status == 'open' %}
+    <form method="post" class="row g-2 align-items-end mt-3">
+      {% csrf_token %}<input type="hidden" name="action" value="result"><input type="hidden" name="lot_id" value="{{ lot.pk }}">
+      <div class="col-md-4"><label class="form-label small">Победитель</label><select class="form-select form-select-sm" name="winner">{% for a in lot.admitted %}<option value="{{ a.pk }}">{{ a.applicant }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label small">Цена, руб.</label><input class="form-control form-control-sm" name="price" value="{% if lot.admitted|length == 1 %}{{ lot.start_price }}{% endif %}"></div>
+      <div class="col-md-3"><label class="form-label small">Дата протокола</label><input class="form-control form-control-sm" type="date" name="day" value="{{ auction.auction_date|date:'Y-m-d' }}"></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-primary w-100" type="submit">Итоги</button></div>
+    </form>
+    {% endif %}
+    {% if can_manage and lot.status == 'open' and auction.status != 'draft' %}
+    <form method="post" class="row g-2 align-items-end mt-2">
+      {% csrf_token %}<input type="hidden" name="action" value="fail"><input type="hidden" name="lot_id" value="{{ lot.pk }}">
+      <div class="col-md-10"><input class="form-control form-control-sm" name="reason" placeholder="Причина: подана одна заявка, нет предложений о цене и т.п."></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-outline-danger w-100" type="submit">Не состоялся</button></div>
+    </form>
+    {% endif %}
+    {% if can_manage and lot.status == 'sold' %}
+    <form method="post" class="row g-2 align-items-end mt-3">
+      {% csrf_token %}<input type="hidden" name="action" value="conclude"><input type="hidden" name="lot_id" value="{{ lot.pk }}">
+      <div class="col-md-4"><label class="form-label small">Дата договора</label><input class="form-control form-control-sm" type="date" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+      <div class="col-md-5"><button class="btn btn-sm btn-primary w-100" type="submit">{% if auction.purpose == 'sale' or auction.purpose == 'land_sale' %}Отразить продажу в реестре{% else %}Оформить договор с победителем{% endif %}</button></div>
+    </form>
+    {% endif %}
+    {% if can_change and auction.status == 'draft' %}
+    <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="remove_lot"><input type="hidden" name="lot_id" value="{{ lot.pk }}"><button class="btn btn-sm btn-link text-danger p-0" type="submit">Удалить лот</button></form>
+    {% endif %}
+  </div>
+</div>
+{% empty %}
+<div class="alert alert-secondary">Лоты не сформированы.</div>
+{% endfor %}
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    {% if lot_form and can_change %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Новый лот</h6></div>
+      <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}<input type="hidden" name="action" value="add_lot">
+          {% include "property/_field.html" with field=lot_form.object col="col-12" %}
+          {% include "property/_field.html" with field=lot_form.start_price col="col-md-6" %}
+          {% include "property/_field.html" with field=lot_form.area col="col-md-6" %}
+          {% include "property/_field.html" with field=lot_form.step_percent col="col-md-4" %}
+          {% include "property/_field.html" with field=lot_form.deposit_percent col="col-md-4" %}
+          {% include "property/_field.html" with field=lot_form.cutoff_percent col="col-md-4" %}
+          {% include "property/_field.html" with field=lot_form.lease_years col="col-md-6" %}
+          <div class="col-md-6"><button class="btn btn-outline-primary w-100" type="submit">Добавить лот</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+    {% if can_change and auction.status == 'published' %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Регистрация заявки</h6></div>
+      <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}<input type="hidden" name="action" value="apply">
+          {% include "property/_field.html" with field=application_form.lot col="col-md-6" %}
+          {% include "property/_field.html" with field=application_form.applicant col="col-md-6" %}
+          {% include "property/_field.html" with field=application_form.day col="col-md-4" %}
+          {% include "property/_field.html" with field=application_form.deposit_paid_at col="col-md-4" %}
+          <div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit">Зарегистрировать</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-7">{% include "property/_case_log.html" %}</div>
+</div>
+{% endblock %}

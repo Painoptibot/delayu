@@ -1,0 +1,155 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}Реестр в МФЦ{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block header_actions %}
+{% if mfc_classifier %}<a href="{% url 'platform-nsi-detail' mfc_classifier.pk %}" class="btn btn-outline-primary btn-sm">Отделения в НСИ</a>{% endif %}
+<a href="{% url 'uzhv-contracts' %}" class="btn btn-outline-secondary btn-sm">Договоры</a>
+{% endblock %}
+{% block card_body %}
+<div class="uzhv-mfc">
+  <section class="uzhv-mfc-hero">
+    <div>
+      <p class="uzhv-mfc-kicker">Передача пакетов</p>
+      <h2>Расписка на {{ transfer_on|date:"d.m.Y" }}</h2>
+      <p>В расписку попадают дела на рассмотрении, у которых номер МФЦ заканчивается на код отделения. Красный срок — сегодня или раньше, жёлтый — со следующего дня по седьмой.</p>
+    </div>
+    <div class="uzhv-mfc-stats">
+      <div class="uzhv-mfc-stat">
+        <b>{{ desk.packets }}</b>
+        <span>дел на рассмотрении</span>
+      </div>
+      <div class="uzhv-mfc-stat is-danger">
+        <b>{{ desk.danger }}</b>
+        <span>срок сегодня или прошёл</span>
+      </div>
+      <div class="uzhv-mfc-stat is-warning">
+        <b>{{ desk.warning }}</b>
+        <span>срок в ближайшие 7 дней</span>
+      </div>
+      <div class="uzhv-mfc-stat">
+        <b>{{ desk.busy }}<small>/{{ desk.offices }}</small></b>
+        <span>отделений с делами</span>
+      </div>
+    </div>
+  </section>
+
+  <form method="get" id="uzhvMfcForm">
+    <div class="uzhv-mfc-tools">
+      <button type="button" class="btn btn-sm btn-outline-primary" id="uzhvMfcBusy">Отделения с делами</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="uzhvMfcClear">Снять выбор</button>
+      <span class="uzhv-mfc-legend"><i class="is-danger"></i> срок сегодня или раньше <i class="is-warning"></i> ближайшая неделя</span>
+    </div>
+    <div class="uzhv-mfc-offices">
+      {% for office, count, tones, word in offices %}
+      <label class="uzhv-mfc-office{% if not count %} is-empty{% endif %}" data-count="{{ count }}">
+        <input type="checkbox" name="office" value="{{ office.code }}"{% if office.code in selected %} checked{% endif %}>
+        <span class="uzhv-mfc-code">{{ office.code }}</span>
+        <span class="uzhv-mfc-name">{% if office.name and office.name != office.code %}{{ office.name }}{% else %}МФЦ {{ office.code }}{% endif %}</span>
+        <span class="uzhv-mfc-count">{% if count %}{{ count }} {{ word }}{% else %}нет дел{% endif %}</span>
+        {% if tones.danger or tones.warning %}
+        <span class="uzhv-mfc-flags">
+          {% if tones.danger %}<span class="uzhv-mfc-flag is-danger">{{ tones.danger }} красн.</span>{% endif %}
+          {% if tones.warning %}<span class="uzhv-mfc-flag is-warning">{{ tones.warning }} жёлт.</span>{% endif %}
+        </span>
+        {% endif %}
+      </label>
+      {% empty %}
+      <p class="text-muted mb-0">В номерах дел нет кодов МФЦ.</p>
+      {% endfor %}
+    </div>
+    <div class="uzhv-mfc-bar">
+      <label class="uzhv-mfc-date">
+        <span>Дата передачи</span>
+        <input type="date" name="date" value="{{ transfer_on|date:'Y-m-d' }}" class="form-control form-control-sm">
+      </label>
+      <button class="btn btn-sm btn-primary" type="submit">Сформировать</button>
+      {% if selected %}
+      <button class="btn btn-sm btn-outline-primary" type="submit" name="fmt" value="docx">Word</button>
+      <button class="btn btn-sm btn-outline-primary" type="submit" name="fmt" value="pdf">PDF</button>
+      <button class="btn btn-sm btn-outline-primary" type="submit" name="fmt" value="xlsx">Excel</button>
+      <button class="btn btn-sm btn-outline-primary" type="submit" name="fmt" value="txt">Текст</button>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if receipt %}
+  <section class="uzhv-mfc-sheet">
+    <header class="uzhv-mfc-sheet-head">
+      <div>
+        <p class="uzhv-mfc-kicker">Расписка</p>
+        <strong>{{ row_count }} {{ packet_word }} · {{ receipt.offices }} {{ receipt.office_word }}</strong>
+      </div>
+      <div class="uzhv-mfc-sheet-pills">
+        <span class="uzhv-mfc-pill is-danger">{{ receipt.danger }} {{ receipt.danger_word }}</span>
+        <span class="uzhv-mfc-pill is-warning">{{ receipt.warning }} {{ receipt.warning_word }}</span>
+        <span class="uzhv-mfc-pill">{{ receipt.calm }} в срок</span>
+      </div>
+    </header>
+    {% if row_count > rows|length %}
+    <p class="uzhv-mfc-note">В таблице первые {{ rows|length }}. В файл уйдут все {{ row_count }}.</p>
+    {% endif %}
+    <div class="table-responsive uzhv-table-wrap">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr><th>№</th><th>Отделение</th><th>Номер МФЦ</th><th>Заявитель</th><th>Приложение</th><th>Срок</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr class="uzhv-mfc-row{% if row.tone == 'danger' %} is-danger{% elif row.tone == 'warning' %} is-warning{% endif %}">
+            <td class="text-muted">{{ forloop.counter }}</td>
+            <td><span class="uzhv-mfc-office-pill">{{ row.office }}</span> {{ row.office_name }}</td>
+            <td class="uzhv-mfc-reg">{{ row.registration }}</td>
+            <td>{{ row.applicant }}</td>
+            <td class="uzhv-mfc-note-cell">{{ row.appendix }}</td>
+            <td>
+              {% if row.due %}
+              <span class="uzhv-mfc-due{% if row.tone == 'danger' %} is-danger{% elif row.tone == 'warning' %} is-warning{% endif %}">
+                {{ row.due|date:"d.m.Y" }}
+                {% if row.tone == 'danger' %}{% if row.due == today %} · сегодня{% else %} · срок прошёл{% endif %}{% elif row.tone == 'warning' %} · на неделе{% endif %}
+              </span>
+              {% else %}<span class="text-muted">—</span>{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-muted text-center py-4">По выбранным отделениям пакетов нет</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}
+  <p class="uzhv-mfc-hint">Отметьте отделения и нажмите «Сформировать». Кнопка «Отделения с делами» собирает все, где очередь не пустая.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block page_js %}
+{{ block.super }}
+<script>
+(function () {
+  var form = document.getElementById("uzhvMfcForm");
+  if (!form) return;
+  function boxes() {
+    return form.querySelectorAll(".uzhv-mfc-office input");
+  }
+  function submitPlain() {
+    if (form.requestSubmit) form.requestSubmit();
+    else form.submit();
+  }
+  var busy = document.getElementById("uzhvMfcBusy");
+  var clear = document.getElementById("uzhvMfcClear");
+  if (busy) busy.addEventListener("click", function () {
+    boxes().forEach(function (input) {
+      input.checked = Number(input.closest(".uzhv-mfc-office").getAttribute("data-count") || "0") > 0;
+    });
+    submitPlain();
+  });
+  if (clear) clear.addEventListener("click", function () {
+    boxes().forEach(function (input) { input.checked = false; });
+    submitPlain();
+  });
+})();
+</script>
+{% endblock %}

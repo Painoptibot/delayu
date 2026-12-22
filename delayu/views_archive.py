@@ -163,17 +163,32 @@ class ArchiveCaseExportView(ModulePermissionMixin, View):
         case = get_object_or_404(
             CaseFile, pk=pk, subsystem=m.subsystem, is_archived=True
         )
+        documents = case.documents.filter(is_current=True).order_by("title")
+        lines = [
+            f"Опись архивного дела {case.number}",
+            case.title,
+            f"В архиве: {case.archived_at:%d.%m.%Y %H:%M}" if case.archived_at else "В архиве",
+            f"Срок хранения: {case.retention_until:%d.%m.%Y}" if case.retention_until else "Срок хранения не задан",
+            "",
+            "Документы текущих версий:",
+        ]
+        if documents:
+            for doc in documents:
+                signed = "подписан" if doc.is_signed else "без подписи"
+                lines.append(f"- {doc.title} · версия {doc.version} · {signed}")
+        else:
+            lines.append("- документов нет")
+        lines.append("")
+        lines.append("Это опись. Файлы скачиваются из карточки документа.")
         audit.log_action(
             request.user,
             m.subsystem,
-            "archive.export_stub",
+            "archive.export",
             "CaseFile",
             case.pk,
-            request=request,
+            {"documents": documents.count()},
+            request,
         )
-        body = (
-            f"Экспорт комплекта архивного дела {case.number}\n"
-            f"{case.title}\n\n"
-            "Формирование ZIP/PDF и передача во внешние системы — этап 2 ТЗ (M06).\n"
-        )
-        return HttpResponse(body, content_type="text/plain; charset=utf-8")
+        response = HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="archive-{case.number}.txt"'
+        return response

@@ -8,7 +8,7 @@
     <div class="d-flex col-12 col-lg-6 align-items-center authentication-bg position-relative py-sm-12 px-12 py-6 mx-auto">
       <div class="w-px-500 mx-auto">
         <h4 class="mb-2">Подключение 2FA (TOTP)</h4>
-        {% if requires_2fa %}<div class="alert alert-warning small">Для вашей роли двухфакторная аутентификация обязательна.</div>{% endif %}
+        {% if requires_2fa %}<div class="alert alert-warning small">{{ two_factor_reason|default:"Для вашей роли двухфакторная аутентификация обязательна." }} Сохраните секрет: без него код не восстановить.</div>{% endif %}
         {% if totp_unavailable %}
         <div class="alert alert-danger">Модуль pyotp не установлен. Выполните: pip install pyotp</div>
         {% else %}

@@ -1,0 +1,35 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div><h4 class="mb-1">{{ page_title }}</h4><p class="text-muted mb-0">Выгрузка снимка реестра и договоров в эмулятор ЕСУОНД.</p></div>
+  {% if can_change %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="export"><button class="btn btn-primary" type="submit"><i class="icon-base ri ri-upload-cloud-2-line icon-18px me-1"></i>Сформировать пакет</button></form>
+  {% endif %}
+</div>
+{% include "property/_messages.html" %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>№</th><th>Направление</th><th>Период</th><th>Статус</th><th>Счётчики</th><th>Создан</th>{% if can_change %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for b in batches %}
+        <tr>
+          <td>{{ b.pk }}</td>
+          <td>{{ b.get_direction_display }}</td>
+          <td>{{ b.period|default:"—" }}</td>
+          <td>{{ b.get_status_display }}</td>
+          <td class="small text-muted">{{ b.counts }}</td>
+          <td class="text-nowrap">{{ b.created_at|date:'d.m.Y H:i' }}</td>
+          {% if can_change %}
+          <td class="text-end">{% if b.status == 'draft' %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="send"><input type="hidden" name="batch" value="{{ b.pk }}"><button class="btn btn-sm btn-outline-primary" type="submit">Отправить</button></form>{% endif %}</td>
+          {% endif %}
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Пакетов нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

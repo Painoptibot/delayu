@@ -1,24 +1,19 @@
 {% if module_hint %}
-<div class="delayu-module-hint toast show align-items-stretch border-0 shadow-lg" role="dialog" aria-labelledby="delayuModuleHintTitle" id="delayuModuleHint" data-hint-code="{{ module_hint_code }}">
-  <div class="delayu-module-hint__header d-flex align-items-center justify-content-between gap-2">
-    <span class="badge bg-label-primary">{{ module_hint_code }}</span>
+<div class="delayu-module-hint" role="note" id="delayuModuleHint" data-hint-code="{{ module_hint_code }}">
+  <div class="delayu-module-hint__header d-flex align-items-start justify-content-between gap-2">
+    <strong id="delayuModuleHintTitle">{{ module_hint.title }}</strong>
     <button type="button" class="delayu-module-hint-close" aria-label="Закрыть подсказку">
-      <i class="ri ri-close-line"></i>
+      <i class="icon-base ri ri-close-line" aria-hidden="true"></i>
     </button>
   </div>
-  <div class="toast-body flex-grow-1 pt-2 pb-0">
-    <h6 class="mb-2 fw-semibold" id="delayuModuleHintTitle">{{ module_hint.title }}</h6>
-    <p class="mb-0 small text-body-secondary">{{ module_hint.body }}</p>
+  <div class="toast-body">
+    <p class="mb-1 small">{{ module_hint.body }}</p>
     {% if module_hint.tips %}
-    <ul class="small text-body-secondary mb-0 mt-2 ps-3 delayu-module-hint__tips">
-      {% for tip in module_hint.tips %}
-      <li>{{ tip }}</li>
-      {% endfor %}
+    <ul class="delayu-module-hint__tips mb-1 ps-3 small">
+      {% for tip in module_hint.tips %}<li>{{ tip }}</li>{% endfor %}
     </ul>
     {% endif %}
-  </div>
-  <div class="delayu-module-hint__footer small text-muted px-3 py-2 border-top">
-    Закройте крестиком — подсказка скроется до конца сессии. Отключить все подсказки можно в «Настройке интерфейса».
+    {% if module_hint_edit_url %}<a class="small" href="{{ module_hint_edit_url }}">Изменить подсказку</a>{% endif %}
   </div>
 </div>
 {% endif %}

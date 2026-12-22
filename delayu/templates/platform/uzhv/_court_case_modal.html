@@ -96,6 +96,17 @@
   </div>
   {% endif %}
 
+  {% if court_case.premise_id or court_case.building_id %}
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Объект жилфонда</div>
+    {% if court_case.premise_id %}
+    <a href="{% url 'uzhv-premise-detail' court_case.premise_id %}">Открыть карточку квартиры</a>
+    {% elif court_case.building_id %}
+    <a href="{% url 'uzhv-building-detail' court_case.building_id %}">Открыть карточку дома</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
   {% if court_case.notes %}
   <div class="uzhv-modal-section">
     <div class="uzhv-modal-section-title"><i class="ri-sticky-note-line"></i> Примечание</div>

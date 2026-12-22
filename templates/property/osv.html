@@ -1,0 +1,60 @@
+{% extends layout_path %}
+
+{% block title %}ОСВ — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Оборотно-сальдовая ведомость</h4>
+    <p class="text-muted mb-0">По договорам и КБК. Начисления — по сроку оплаты, оплаты — по дате учёта разноски.{% if closed_to %} Период закрыт по {{ closed_to|date:'d.m.Y' }}.{% endif %}</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="?{{ export_query }}">Выгрузить XLSX</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-2"><label class="form-label" for="o-start">С</label><input class="form-control" id="o-start" type="date" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+      <div class="col-md-2"><label class="form-label" for="o-end">По</label><input class="form-control" id="o-end" type="date" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+      <div class="col-md-3"><label class="form-label" for="o-group">Группа</label>
+        <select class="form-select" id="o-group" name="group"><option value="">Все договоры</option>{% for v, l in groups %}<option value="{{ v }}" {% if group == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-3"><label class="form-label" for="o-kbk">КБК</label><input class="form-control" id="o-kbk" name="kbk" value="{{ kbk }}"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Сформировать</button></div>
+    </form>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead>
+        <tr><th rowspan="2">Договор</th><th rowspan="2">КБК</th><th colspan="4" class="text-center">Основной долг</th><th colspan="4" class="text-center">Пени</th></tr>
+        <tr><th class="text-end">Сальдо на начало</th><th class="text-end">Начислено</th><th class="text-end">Оплачено</th><th class="text-end">Сальдо на конец</th>
+            <th class="text-end">На начало</th><th class="text-end">Начислено</th><th class="text-end">Оплачено</th><th class="text-end">На конец</th></tr>
+      </thead>
+      <tbody>
+        {% for r in data.rows %}
+        <tr>
+          <td class="small"><a href="{% url 'property-contract-detail' r.contract.pk %}?tab=payments">{{ r.contract.number }}</a><div class="text-muted">{{ r.contract.tenant.name }}</div></td>
+          <td class="small">{{ r.kbk|default:"—" }}</td>
+          <td class="text-end text-nowrap">{{ r.open_debt|floatformat:2 }}</td><td class="text-end text-nowrap">{{ r.accrued|floatformat:2 }}</td>
+          <td class="text-end text-nowrap">{{ r.paid|floatformat:2 }}</td><td class="text-end text-nowrap {% if r.close_debt > 0 %}text-danger{% endif %}">{{ r.close_debt|floatformat:2 }}</td>
+          <td class="text-end text-nowrap">{{ r.open_pen|floatformat:2 }}</td><td class="text-end text-nowrap">{{ r.pen_accrued|floatformat:2 }}</td>
+          <td class="text-end text-nowrap">{{ r.pen_paid|floatformat:2 }}</td><td class="text-end text-nowrap">{{ r.close_pen|floatformat:2 }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="10" class="text-muted">Оборотов и остатков за период нет.</td></tr>{% endfor %}
+      </tbody>
+      {% if data.rows %}
+      <tfoot>
+        <tr class="fw-semibold"><td colspan="2">Итого</td>
+          <td class="text-end text-nowrap">{{ data.totals.open_debt|floatformat:2 }}</td><td class="text-end text-nowrap">{{ data.totals.accrued|floatformat:2 }}</td>
+          <td class="text-end text-nowrap">{{ data.totals.paid|floatformat:2 }}</td><td class="text-end text-nowrap">{{ data.totals.close_debt|floatformat:2 }}</td>
+          <td class="text-end text-nowrap">{{ data.totals.open_pen|floatformat:2 }}</td><td class="text-end text-nowrap">{{ data.totals.pen_accrued|floatformat:2 }}</td>
+          <td class="text-end text-nowrap">{{ data.totals.pen_paid|floatformat:2 }}</td><td class="text-end text-nowrap">{{ data.totals.close_pen|floatformat:2 }}</td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+{% endblock %}

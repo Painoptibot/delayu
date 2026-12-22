@@ -1,0 +1,125 @@
+{% extends layout_path %}
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="mb-1">{{ page_title }}</h4>
+    <p class="text-muted small mb-0">Эту настройку делает администратор контура. Сотрудник в личном кабинете видит только отмеченные поля.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'platform-cabinet' %}">Открыть кабинет</a>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  <div class="card mb-4">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Группа</th>
+            <th>Название</th>
+            <th>Тип</th>
+            <th>Показ</th>
+            <th>Обязательное</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in fields %}
+          <tr>
+            <td>{{ row.group_title }}</td>
+            <td>{{ row.label }}{% if row.is_builtin %} <span class="text-muted small">встроенное</span>{% endif %}</td>
+            <td>{{ row.get_field_type_display }}</td>
+            <td><input class="form-check-input" type="checkbox" name="visible" value="{{ row.pk }}" {% if row.is_visible %}checked{% endif %}></td>
+            <td><input class="form-check-input" type="checkbox" name="required" value="{{ row.pk }}" {% if row.is_required %}checked{% endif %}></td>
+            <td class="text-end text-nowrap">
+              <div class="d-inline-flex gap-1">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'platform-cabinet-field-edit' row.pk %}">Изменить</a>
+                <button class="btn btn-sm btn-outline-danger" type="submit" form="delete-field-{{ row.pk }}">Удалить</button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-muted">Полей пока нет</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-body border-top">
+      <button class="btn btn-primary" type="submit" name="action" value="flags">Сохранить показ и обязательность</button>
+    </div>
+  </div>
+</form>
+
+{% for row in fields %}
+<form id="delete-field-{{ row.pk }}" method="post" action="{% url 'platform-cabinet-field-delete' row.pk %}" onsubmit="return confirm('Удалить поле «{{ row.label|escapejs }}»?');">
+  {% csrf_token %}
+</form>
+{% endfor %}
+
+<div class="card">
+  <div class="card-body" style="max-width: 36rem">
+    <h5 class="mb-3">Новое поле</h5>
+    <form method="post">
+      {% csrf_token %}
+      {% for field in create_form %}
+      <div class="mb-3">
+        {% if field.field.widget.input_type == "checkbox" %}
+        <div class="form-check">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+        {% else %}
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% endif %}
+        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+      <button class="btn btn-primary" type="submit" name="action" value="create">Добавить поле</button>
+    </form>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-body">
+    <h5 class="mb-3">Сотрудники</h5>
+    <form method="get" class="d-flex gap-2 mb-3">
+      <input class="form-control" name="staff" value="{{ staff_query }}" placeholder="Имя, телефон или своё поле">
+      <button class="btn btn-outline-primary" type="submit">Найти</button>
+    </form>
+    {% if staff_hits %}
+    <ul>{% for user in staff_hits %}<li>{{ user.get_full_name|default:user.username }}</li>{% endfor %}</ul>
+    {% endif %}
+    <h6>Не заполнили обязательные поля</h6>
+    {% if incomplete_staff %}
+    <ul class="mb-0">{% for row in incomplete_staff %}<li>{{ row.user.get_full_name|default:row.user.username }}: {{ row.missing|join:", " }}</li>{% endfor %}</ul>
+    {% else %}
+    <p class="text-muted small mb-0">Обязательных пустых полей нет. Обязательность включается галочкой в таблице выше.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-body">
+    <h5 class="mb-3">Другой контур и удалённые поля</h5>
+    <form method="post" class="d-flex gap-2 flex-wrap mb-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="copy">
+      <select class="form-select" name="target" style="max-width:20rem" required>
+        <option value="">Куда скопировать набор</option>
+        {% for item in other_subsystems %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-outline-primary" type="submit">Скопировать</button>
+    </form>
+    {% for row in removed_fields %}
+    <form method="post" class="d-inline me-2 mb-2">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="restore">
+      <input type="hidden" name="field_id" value="{{ row.pk }}">
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Вернуть «{{ row.label }}»</button>
+    </form>
+    {% empty %}
+    <p class="text-muted small mb-0">Удалённых встроенных полей нет.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

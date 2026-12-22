@@ -1,0 +1,53 @@
+{% extends layout_path %}
+
+{% block title %}Сверка выписки ЕГРН — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Сверка выписки ЕГРН с карточкой</h4>
+    <p class="text-muted mb-0">{{ obj.reg_number }} {{ obj.name }}{% if obj.cadastral_number %}, кадастровый № {{ obj.cadastral_number }}{% endif %}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    {% include "property/_ai_status.html" %}
+    <a class="btn btn-outline-secondary" href="{% url 'property-object-detail' obj.pk %}">← К карточке</a>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-end" id="egrn-pdf-form">
+      {% csrf_token %}
+      <div class="flex-grow-1"><label class="form-label" for="egrn-file">Выписка из ЕГРН (PDF с текстовым слоем)</label>
+        <input class="form-control" type="file" id="egrn-file" name="file" accept=".pdf,.txt" required></div>
+      <button class="btn btn-primary" type="submit">Сверить</button>
+    </form>
+    <p class="small text-muted mt-2 mb-0">Сравнение — по тем же правилам, что для выписки, полученной через СМЭВ. Изменения в карточку вносятся через запрос выписки в журнале обмена (P10) с документом-основанием.</p>
+  </div>
+</div>
+
+{% if result %}
+<div class="card" id="egrn-pdf-result">
+  <div class="card-header">
+    <h6 class="mb-1">{{ file_name }}</h6>
+    <div class="small text-muted">{% if result.model %}Недостающие поля извлекла модель {{ result.model }}; остальное — правила.{% else %}Разобрано правилами{% if result.offline %} ({{ result.offline }}){% endif %}.{% endif %}</div>
+  </div>
+  {% if not result.recognized %}
+  <div class="card-body"><div class="alert alert-warning mb-0">Сведения не распознаны: в PDF нет текстового слоя или это не выписка ЕГРН.</div></div>
+  {% else %}
+  <div class="card-body pb-0">
+    <div class="small">Распознано: кадастровый № {{ result.data.cad_number|default:"—" }}; площадь {{ result.data.area|default:"—" }}; кадастровая стоимость {{ result.data.cadastral_value|default:"—" }}; прав в выписке: {{ result.data.rights|length }}.</div>
+  </div>
+  <div class="table-responsive mt-3">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Сведения</th><th>В карточке</th><th>В выписке</th></tr></thead>
+      <tbody>
+        {% for d in result.diff %}<tr><td>{{ d.label }}</td><td class="small">{{ d.card }}</td><td class="small text-danger">{{ d.egrn }}</td></tr>
+        {% empty %}<tr><td colspan="3" class="text-success">Расхождений с карточкой нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

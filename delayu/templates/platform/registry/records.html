@@ -23,6 +23,9 @@
     <button class="btn btn-primary" type="submit">Найти</button>
   </div>
 </form>
+{% if records_total > records|length %}
+<p class="small text-muted">Показаны первые {{ records|length }} из {{ records_total }}.</p>
+{% endif %}
 <div class="card">
   <div class="table-responsive">
     <table class="table table-sm table-hover mb-0">

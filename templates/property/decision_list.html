@@ -1,0 +1,68 @@
+{% extends layout_path %}
+{% load property_ui %}
+
+{% block title %}Решения по имуществу — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Решения по имуществу</h4>
+    <p class="text-muted mb-0">Закрепление, изъятие, списание, передача, перечень МСП и земельные вопросы — от проекта до исполнения в реестре.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}export=xlsx">Выгрузить XLSX</a>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'property-decision-create' %}">Новое решение</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  {% for s in summary.statuses %}
+  <div class="col-6 col-md-4 col-xl">
+    <a class="card h-100 text-reset {% if filters.status == s.code %}border-primary{% endif %}" href="?status={{ s.code }}">
+      <div class="card-body py-3"><div class="text-muted small">{{ s.label }}</div><h5 class="mb-0">{{ s.count }}</h5></div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% if summary.overdue %}<div class="alert alert-warning">Просрочена подготовка: <a href="?filter=overdue">{{ summary.overdue }}</a>.</div>{% endif %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-4"><label class="form-label" for="d-q">Поиск</label><input class="form-control" id="d-q" name="q" value="{{ filters.q }}" placeholder="Номер, заголовок, акт, объект, получатель"></div>
+      <div class="col-md-3"><label class="form-label" for="d-kind">Вид решения</label>
+        <select class="form-select" id="d-kind" name="kind"><option value="">Все</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2"><label class="form-label" for="d-status">Статус</label>
+        <select class="form-select" id="d-status" name="status"><option value="">Все</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2"><label class="form-label" for="d-filter">Отбор</label>
+        <select class="form-select" id="d-filter" name="filter"><option value="">—</option><option value="overdue" {% if filters.filter == 'overdue' %}selected{% endif %}>Просрочены</option><option value="mine" {% if filters.filter == 'mine' %}selected{% endif %}>Мои</option></select>
+      </div>
+      <div class="col-md-1"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Номер</th><th>Вид и заголовок</th><th>Получатель</th><th>Акт</th><th>Статус</th><th>Срок</th></tr></thead>
+      <tbody>
+        {% for d in decisions %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-decision-detail' d.pk %}">{{ d.number }}</a></td>
+          <td class="small">{{ d.get_kind_display }}<div class="text-muted">{{ d.title }}</div></td>
+          <td class="small">{{ d.recipient|default:"—" }}</td>
+          <td class="small text-nowrap">{% if d.act_number %}№ {{ d.act_number }} от {{ d.act_date|date:'d.m.Y' }}{% else %}—{% endif %}</td>
+          <td><span class="badge bg-label-primary">{{ d.get_status_display }}</span></td>
+          <td class="text-nowrap">{% deadline_badge d.due_date d.status "draft approval" %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Решений нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

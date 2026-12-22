@@ -1,0 +1,36 @@
+{% extends layout_path %}
+{% load property_ui %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div><h4 class="mb-1">{{ page_title }}</h4><p class="text-muted mb-0">Сроки обязательных публикаций по торгам и извещениям.</p></div>
+</div>
+{% include "property/_messages.html" %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Наименование</th><th>Вид</th><th>Срок</th><th>Статус</th><th>Опубликовано</th>{% if can_change %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for p in publications %}
+        <tr>
+          <td class="small">{{ p.title }}{% if p.url %}<div><a href="{{ p.url }}" target="_blank" rel="noopener">Ссылка</a></div>{% endif %}</td>
+          <td class="small">{{ p.get_kind_display }}</td>
+          <td class="text-nowrap">{% deadline_badge p.due_date p.status "planned" %}</td>
+          <td>{{ p.get_status_display }}</td>
+          <td class="text-nowrap">{% if p.published_at %}{{ p.published_at|date:'d.m.Y' }}{% else %}—{% endif %}</td>
+          {% if can_change %}
+          <td class="text-end">
+            {% if p.status == 'planned' or p.status == 'overdue' %}
+            <form method="post" class="d-inline-flex gap-1">{% csrf_token %}<input type="hidden" name="pub" value="{{ p.pk }}"><input class="form-control form-control-sm" type="date" name="published_at" value="{{ today|date:'Y-m-d' }}"><input class="form-control form-control-sm" name="url" placeholder="URL"><button class="btn btn-sm btn-success" type="submit">Опубликовано</button></form>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Записей нет — обновите очередь или создайте торги.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

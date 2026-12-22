@@ -296,7 +296,15 @@ def export_deadlines_csv(subsystem, *, days: int = 30) -> HttpResponse:
     )
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=";")
-    writer.writerow(["Дата", "Тип", "Событие", "Просрочено"])
+    from delayu.services.uzhv_file_templates import table_labels
+
+    _, header = table_labels(
+        subsystem,
+        "uzhv_export_deadlines",
+        "Сроки",
+        ["Дата", "Тип", "Событие", "Просрочено"],
+    )
+    writer.writerow(header)
     for item in items:
         writer.writerow(
             [

@@ -1,0 +1,28 @@
+{% extends "platform/_page.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block header_actions %}
+<form method="get" class="d-flex gap-2">
+  <input class="form-control form-control-sm" name="year" value="{{ year }}" style="width:6rem">
+  <button class="btn btn-sm btn-outline-primary" type="submit">Показать</button>
+  <a class="btn btn-sm btn-outline-secondary" href="?year={{ year }}&amp;fmt=docx">Печать</a>
+</form>
+{% endblock %}
+{% block card_body %}
+<table class="table table-sm">
+  <thead><tr><th>Дата</th><th>Номер</th><th>Вид</th><th>Гражданин</th><th>Адрес</th><th>Исполнитель</th></tr></thead>
+  <tbody>
+    {% for contract in contracts %}
+    <tr>
+      <td>{{ contract.signed_at|date:"d.m.Y" }}</td>
+      <td><a href="{% url 'uzhv-contract-edit' contract.pk %}">{{ contract.contract_number }}</a></td>
+      <td>{{ contract.get_contract_type_display }}</td>
+      <td>{{ contract.citizen.full_name }}</td>
+      <td>{% if contract.premise %}{{ contract.premise }}{% else %}—{% endif %}</td>
+      <td>{% if contract.executor %}{{ contract.executor.get_full_name|default:contract.executor.username }}{% else %}—{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" class="text-muted">За этот год договоров нет.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ page_title }}</h4>
+    <p class="text-muted mb-0">Строк: {{ batch.total }} · без ошибок: {{ batch.valid }} · загружено: {{ batch.applied }} · {{ batch.get_status_display }}</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-import' %}">← К загрузкам</a>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="btn-group mb-3">
+  <a class="btn btn-sm {% if not only %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?">Все</a>
+  <a class="btn btn-sm {% if only == 'ok' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?only=ok">Без ошибок</a>
+  <a class="btn btn-sm {% if only == 'errors' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?only=errors">С ошибками</a>
+</div>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th style="width:1%"></th><th>Строка</th><th>Вид</th><th>Наименование</th><th>Кадастровый номер</th><th>Правообладатель</th><th>Проверка</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="{% if r.errors %}table-danger{% elif r.object_id %}table-success{% endif %}">
+          <td>{% if is_preview and not r.errors %}<input class="form-check-input" type="checkbox" name="rows" value="{{ r.row }}" checked aria-label="Строка {{ r.row }}">{% endif %}</td>
+          <td>{{ r.row }}</td>
+          <td class="small">{{ r.data.kind|default:"—" }}</td>
+          <td>{{ r.data.name|default:"—" }}{% if r.object_id %} · <a href="{% url 'property-object-detail' r.object_id %}">в реестре</a>{% endif %}</td>
+          <td class="small">{{ r.data.cadastral_number|default:"—" }}</td>
+          <td class="small">{{ r.data.holder_name|default:r.data.holder_inn|default:"—" }}</td>
+          <td class="small">
+            {% for e in r.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+            {% for w in r.warnings %}<div class="text-warning">{{ w }}</div>{% endfor %}
+            {% if not r.errors and not r.warnings %}<span class="text-success">OK</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Строк нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if truncated %}<div class="card-body text-muted small">Показаны первые 2000 строк; загрузка применяется ко всем отмеченным.</div>{% endif %}
+  {% if is_preview %}
+  <div class="card-footer d-flex gap-2">
+    <button class="btn btn-primary" type="submit" name="action" value="apply">Включить отмеченные в реестр</button>
+    <button class="btn btn-outline-secondary" type="submit" name="action" value="cancel" formnovalidate>Отменить импорт</button>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

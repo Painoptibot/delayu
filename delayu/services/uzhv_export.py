@@ -36,7 +36,11 @@ def build_report_rows(
         csv_content = builder(subsystem, period_start, period_end)
     else:
         csv_content = builder(subsystem)
-    return title, csv_string_to_rows(csv_content)
+    rows = csv_string_to_rows(csv_content)
+    from delayu.services.uzhv_file_templates import apply_headers
+
+    title = apply_headers(subsystem, f"uzhv_report_{code}", title, rows)
+    return title, rows
 
 
 def _col_letter(index: int) -> str:
@@ -345,6 +349,24 @@ th {{ background: #1e88e5; color: #fff; }}
     return html.encode("utf-8")
 
 
+def rows_to_docx_bytes(title: str, rows: list[list]) -> bytes:
+    import io
+
+    from docx import Document
+
+    document = Document()
+    document.add_heading(title or "Отчёт", level=1)
+    width = max((len(row) for row in rows), default=1)
+    table = document.add_table(rows=max(len(rows), 1), cols=width)
+    table.style = "Table Grid"
+    for i, row in enumerate(rows):
+        for j in range(width):
+            table.rows[i].cells[j].text = "" if j >= len(row) or row[j] is None else str(row[j])
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
 def http_export_report(
     *,
     code: str,
@@ -352,10 +374,14 @@ def http_export_report(
     fmt: str,
     period_start: date | None = None,
     period_end: date | None = None,
+    user=None,
 ) -> HttpResponse:
     title, rows = build_report_rows(
         code, subsystem, period_start=period_start, period_end=period_end
     )
+    from delayu.services.privacy import mask_export_table, user_may_view_pii
+
+    rows = mask_export_table(rows, allow_pii=user_may_view_pii(user) if user else False)
     stamp = timezone.now().strftime("%Y%m%d")
     safe_code = code.replace("/", "-")
 
@@ -369,6 +395,15 @@ def http_export_report(
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
         resp["Content-Disposition"] = f'attachment; filename="uzhv-{safe_code}-{stamp}.xlsx"'
+        return resp
+
+    if fmt == "docx":
+        content = rows_to_docx_bytes(title, rows)
+        resp = HttpResponse(
+            content,
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        resp["Content-Disposition"] = f'attachment; filename="uzhv-{safe_code}-{stamp}.docx"'
         return resp
 
     if fmt == "pdf":

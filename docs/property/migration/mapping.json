@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "note": "Структура таблиц SAUMI условная (по описанию альбома форм и анкете ДМСиГЗ). После получения структуры базы правятся имена таблиц, столбцов и значения справочников; код загрузчика не меняется.",
+  "encoding": "cp1251",
+  "delimiter": ";",
+  "dictionaries": {
+    "subject_kind": {"ЮЛ": "legal", "ИП": "entrepreneur", "ФЛ": "person", "МО": "public", "ОГВ": "public"},
+    "object_kind": {
+      "ЗУ": "land", "ЗД": "building", "СООР": "structure", "ОНС": "unfinished", "ЕНК": "enk", "ПОМ": "premise",
+      "ММ": "parking", "СУД": "vessel", "АКЦ": "shares", "ДОЛЯ_УК": "stake", "ДВИЖ": "movable", "ТС": "vehicle",
+      "ДОЛЯ_ОДС": "common_share"
+    },
+    "right_kind": {"СОБ": "ownership", "ОУ": "operative", "ХВ": "economic", "ПБП": "permanent_use", "ОДС": "common_share"},
+    "value_kind": {"БАЛ": "balance", "ОСТ": "residual", "КАД": "cadastral", "РЫН": "market"},
+    "contract_kind": {
+      "АР_КАЗНА": "lease_treasury", "АР_ПО": "lease_holder", "АР_ЗУ": "lease_land_mo", "АР_ЗУ_НР": "lease_land_undiv",
+      "БП": "free_use", "СЕРВ": "servitude", "КП": "sale_installment", "НТО": "nto", "ФП": "actual_use"
+    },
+    "contract_status": {"ПРОЕКТ": "draft", "ДЕЙСТВ": "active", "РАСТ": "terminated", "ИСТЕК": "expired", "ЗАКРЫТ": "archive"},
+    "periodicity": {"М": "month", "К": "quarter", "П": "half", "Г": "year"},
+    "obligation_kind": {
+      "lease_treasury": "rent", "lease_holder": "rent", "lease_land_mo": "rent", "lease_land_undiv": "rent",
+      "free_use": "rent", "servitude": "servitude", "sale_installment": "sale", "nto": "nto", "actual_use": "unjust"
+    },
+    "land_category": {
+      "НП": "settlements", "СХ": "agricultural", "ПРОМ": "industry", "ООПТ": "protected", "ЛЕС": "forest",
+      "ВОД": "water", "ЗАП": "reserve"
+    },
+    "attachment_kind": {"СКАН": "scan", "ФОТО": "photo", "ТП": "tech_passport", "ПЛАН": "plan"}
+  },
+  "entities": [
+    {
+      "entity": "subject",
+      "table": "SUBJECTS",
+      "key": "SUBJ_ID",
+      "fields": {
+        "kind": {"column": "SUBJ_TYPE", "dict": "subject_kind"},
+        "name": {"column": "FULL_NAME"},
+        "short_name": {"column": "SHORT_NAME"},
+        "inn": {"column": "INN", "transform": "digits"},
+        "kpp": {"column": "KPP", "transform": "digits"},
+        "ogrn": {"column": "OGRN", "transform": "digits"},
+        "legal_address": {"column": "ADDR_LEGAL"},
+        "postal_address": {"column": "ADDR_POST"},
+        "phone": {"column": "PHONE"},
+        "is_balance_holder": {"column": "IS_HOLDER", "transform": "bool"}
+      },
+      "required": ["kind", "name"]
+    },
+    {
+      "entity": "object",
+      "table": "OBJECTS",
+      "key": "OBJ_ID",
+      "fields": {
+        "reg_number": {"column": "REG_NUM"},
+        "kind": {"column": "OBJ_TYPE", "dict": "object_kind"},
+        "name": {"column": "NAME"},
+        "address": {"column": "ADDRESS"},
+        "cadastral_number": {"column": "CAD_NUM"},
+        "oktmo": {"column": "OKTMO", "transform": "digits"},
+        "okof": {"column": "OKOF"},
+        "purpose": {"column": "PURPOSE"},
+        "area": {"column": "AREA", "transform": "decimal"},
+        "length_m": {"column": "LEN_M", "transform": "decimal"},
+        "in_treasury": {"column": "IN_KAZNA", "transform": "bool"},
+        "included_at": {"column": "DATE_IN", "transform": "date"},
+        "excluded_at": {"column": "DATE_OUT", "transform": "date"},
+        "changed_at": {"column": "DATE_CHANGE", "transform": "date"},
+        "holder": {"column": "HOLDER_ID", "ref": "subject"},
+        "parent": {"column": "PARENT_ID", "ref": "object"},
+        "attrs.year_built": {"column": "YEAR_BUILT", "transform": "int"},
+        "attrs.floors": {"column": "FLOORS", "transform": "int"},
+        "attrs.category": {"column": "LAND_CAT", "dict": "land_category"},
+        "attrs.inventory_number": {"column": "INV_NUM"}
+      },
+      "required": ["kind", "name", "included_at"]
+    },
+    {
+      "entity": "version",
+      "table": "OBJECT_HISTORY",
+      "key": "HIST_ID",
+      "fields": {
+        "object": {"column": "OBJ_ID", "ref": "object"},
+        "valid_from": {"column": "DATE_FROM", "transform": "date"},
+        "name": {"column": "NAME"},
+        "address": {"column": "ADDRESS"},
+        "cadastral_number": {"column": "CAD_NUM"},
+        "purpose": {"column": "PURPOSE"},
+        "area": {"column": "AREA", "transform": "decimal"},
+        "note": {"column": "REASON"}
+      },
+      "required": ["object", "valid_from"]
+    },
+    {
+      "entity": "right",
+      "table": "RIGHTS",
+      "key": "RIGHT_ID",
+      "fields": {
+        "object": {"column": "OBJ_ID", "ref": "object"},
+        "holder": {"column": "SUBJ_ID", "ref": "subject"},
+        "kind": {"column": "RIGHT_TYPE", "dict": "right_kind"},
+        "share": {"column": "SHARE"},
+        "egrn_number": {"column": "EGRN_NUM"},
+        "egrn_date": {"column": "EGRN_DATE", "transform": "date"},
+        "date_from": {"column": "DATE_FROM", "transform": "date"},
+        "date_to": {"column": "DATE_TO", "transform": "date"}
+      },
+      "required": ["object", "holder", "kind", "date_from"]
+    },
+    {
+      "entity": "value",
+      "table": "OBJECT_VALUES",
+      "key": "VAL_ID",
+      "fields": {
+        "object": {"column": "OBJ_ID", "ref": "object"},
+        "kind": {"column": "VAL_TYPE", "dict": "value_kind"},
+        "amount": {"column": "AMOUNT", "transform": "decimal"},
+        "depreciation": {"column": "DEPREC", "transform": "decimal"},
+        "date": {"column": "VAL_DATE", "transform": "date"}
+      },
+      "required": ["object", "kind", "amount", "date"]
+    },
+    {
+      "entity": "contract",
+      "table": "CONTRACTS",
+      "key": "DOG_ID",
+      "fields": {
+        "number": {"column": "DOG_NUM"},
+        "signed_at": {"column": "DOG_DATE", "transform": "date"},
+        "kind": {"column": "DOG_TYPE", "dict": "contract_kind"},
+        "status": {"column": "STATUS", "dict": "contract_status"},
+        "lessor": {"column": "LESSOR_ID", "ref": "subject"},
+        "tenant": {"column": "TENANT_ID", "ref": "subject"},
+        "date_from": {"column": "DATE_FROM", "transform": "date"},
+        "date_to": {"column": "DATE_TO", "transform": "date"},
+        "terminated_at": {"column": "DATE_TERM", "transform": "date"},
+        "purpose": {"column": "PURPOSE"},
+        "egrn_number": {"column": "EGRN_NUM"},
+        "annual_amount": {"column": "YEAR_SUM", "transform": "decimal"},
+        "periodicity": {"column": "PAY_PERIOD", "dict": "periodicity", "default": "month"},
+        "due_day": {"column": "PAY_DAY", "transform": "int", "default": 10},
+        "kbk": {"column": "KBK", "transform": "digits"},
+        "oktmo": {"column": "OKTMO", "transform": "digits"}
+      },
+      "required": ["number", "signed_at", "kind", "status", "tenant", "date_from"]
+    },
+    {
+      "entity": "contract_object",
+      "table": "CONTRACT_OBJECTS",
+      "key": "DO_ID",
+      "fields": {
+        "contract": {"column": "DOG_ID", "ref": "contract"},
+        "object": {"column": "OBJ_ID", "ref": "object"},
+        "area": {"column": "AREA", "transform": "decimal"}
+      },
+      "required": ["contract", "object"]
+    },
+    {
+      "entity": "balance",
+      "table": "SALDO",
+      "key": "SALDO_ID",
+      "fields": {
+        "contract": {"column": "DOG_ID", "ref": "contract"},
+        "kbk": {"column": "KBK", "transform": "digits"},
+        "debt": {"column": "DEBT", "transform": "decimal", "default": "0"},
+        "penalty": {"column": "PENI", "transform": "decimal", "default": "0"}
+      },
+      "required": ["contract"]
+    },
+    {
+      "entity": "file",
+      "table": "FILES",
+      "key": "FILE_ID",
+      "fields": {
+        "object": {"column": "OBJ_ID", "ref": "object"},
+        "path": {"column": "FILE_PATH"},
+        "title": {"column": "TITLE"},
+        "kind": {"column": "FILE_TYPE", "dict": "attachment_kind", "default": "scan"},
+        "sha256": {"column": "SHA256"}
+      },
+      "required": ["object", "path"]
+    }
+  ]
+}

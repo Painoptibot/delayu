@@ -28,7 +28,19 @@
         <td>{{ c.name }}{% if not c.is_active %} <span class="badge bg-label-secondary">выкл</span>{% endif %}</td>
         <td class="small text-muted">{{ c.description|truncatechars:48|default:"—" }}</td>
         <td>{{ c.value_count }}</td>
-        <td><a href="{% url 'platform-nsi-detail' c.pk %}" class="btn btn-sm btn-outline-primary">Открыть</a></td>
+        <td class="text-end text-nowrap">
+          <div class="d-inline-flex gap-1">
+            <a href="{% url 'platform-nsi-detail' c.pk %}" class="btn btn-sm btn-outline-secondary">Открыть</a>
+            {% if can_change %}<a href="{% url 'platform-nsi-edit' c.pk %}" class="btn btn-sm btn-outline-primary">Изменить</a>{% endif %}
+            {% if can_delete %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить справочник «{{ c.name }}» и все его значения?');">{% csrf_token %}
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="pk" value="{{ c.pk }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
       </tr>
       {% empty %}<tr><td colspan="5" class="text-muted text-center py-4">Справочники не созданы. Запустите: <code>python manage.py seed_nsi_classifiers</code></td></tr>{% endfor %}
     </tbody>

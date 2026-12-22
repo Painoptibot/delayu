@@ -1,0 +1,79 @@
+{% extends layout_path %}
+
+{% block title %}Бюджетный учёт — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Бюджетный учёт</h4>
+    <p class="text-muted mb-0">Проводки администратора доходов и имущества казны (Инструкции 157н, 162н), выгрузка в 1С, уведомления об уточнении платежей.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}&export=xlsx">Проводки (XLSX)</a>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="b-start">Период с</label><input class="form-control" type="date" id="b-start" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+      <div class="col-md-3"><label class="form-label" for="b-end">по</label><input class="form-control" type="date" id="b-end" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Показать</button></div>
+    </form>
+    {% if can_change %}
+    <div class="d-flex gap-2 flex-wrap mt-3">
+      <form method="post">{% csrf_token %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}"><input type="hidden" name="action" value="build"><button class="btn btn-primary" type="submit">Сформировать проводки</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}"><input type="hidden" name="action" value="onec"><button class="btn btn-outline-primary" type="submit" {% if not not_exported %}disabled{% endif %}>Справка ф. 0504833 для 1С ({{ not_exported }})</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}"><input type="hidden" name="action" value="uuvp"><button class="btn btn-outline-primary" type="submit" {% if not clarifications %}disabled{% endif %}>Уведомления ф. 0531852 ({{ clarifications }})</button></form>
+    </div>
+    <div class="form-text">Корреспонденции счетов типовые; перед первой выгрузкой сверьте их с учётной политикой департамента.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Проводки за период</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Дата</th><th>Дебет</th><th>Кредит</th><th class="text-end">Сумма</th><th>Содержание</th></tr></thead>
+          <tbody>
+            {% for p in postings %}
+            <tr>
+              <td class="small text-nowrap">{{ p.date|date:'d.m.Y' }}</td>
+              <td class="small text-nowrap">{{ p.debit }}</td>
+              <td class="small text-nowrap">{{ p.credit }}</td>
+              <td class="text-end text-nowrap">{{ p.amount|floatformat:"2g" }}</td>
+              <td class="small">{{ p.get_operation_display }}<div class="text-muted">{{ p.description }}{% if p.kbk %} · КБК {{ p.kbk }}{% endif %}{% if p.export %} · выгружено № {{ p.export.number }}{% endif %}</div></td>
+            </tr>
+            {% empty %}<tr><td colspan="5" class="text-muted">Проводок за период нет — нажмите «Сформировать проводки».</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include "property/_pagination.html" %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Обороты по счетам</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Счёт</th><th class="text-end">Дебет</th><th class="text-end">Кредит</th></tr></thead>
+          <tbody>
+            {% for t in turnover %}<tr><td class="small text-nowrap">{{ t.account }}</td><td class="text-end small">{{ t.debit|floatformat:"2g" }}</td><td class="text-end small">{{ t.credit|floatformat:"2g" }}</td></tr>
+            {% empty %}<tr><td colspan="3" class="text-muted small">—</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Выгрузки</h6></div>
+      <ul class="list-group list-group-flush">
+        {% for e in exports %}
+        <li class="list-group-item small"><a href="?download={{ e.pk }}">№ {{ e.number }}</a> · {{ e.get_kind_display }}<div class="text-muted">{{ e.period_from|date:'d.m.Y' }}–{{ e.period_to|date:'d.m.Y' }}, записей {{ e.count }}, {{ e.total|floatformat:"2g" }} ₽</div></li>
+        {% empty %}<li class="list-group-item small text-muted">Выгрузок не было.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

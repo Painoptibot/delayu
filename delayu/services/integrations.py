@@ -141,6 +141,11 @@ def process_outbound(message: IntegrationMessage):
 
         return process_smev_message(message)
 
+    if (ep.config or {}).get("protocol") == "gost-r-53898-2013":
+        from delayu.services.property_sed import process_message
+
+        return process_message(message)
+
     if message.retry_count >= ep.max_retries:
         message.status = IntegrationMessage.Status.DEAD_LETTER
         message.error_text = "Превышено число повторов"

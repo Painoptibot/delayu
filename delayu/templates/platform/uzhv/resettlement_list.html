@@ -3,12 +3,13 @@
 {% block title %}Расселение{% endblock %}
 {% block header_actions %}
 <a href="{% url 'uzhv-fund' %}" class="btn btn-outline-secondary btn-sm">← Жилфонд</a>
+<a href="{% url 'uzhv-resettlement-decrees' %}" class="btn btn-outline-primary btn-sm">Постановления</a>
 <a href="{% url 'uzhv-report-export' 'otch-9' %}" class="btn btn-outline-primary btn-sm">ОТЧ-9 CSV</a>
 <a href="{% url 'uzhv-report-export-xlsx' 'otch-9' %}" class="btn btn-outline-success btn-sm">ОТЧ-9 XLSX</a>
 {% endblock %}
 {% block card_body %}
-<p class="text-muted small">МКД в программе расселения, аварийные и на расселении (ТЗ ОТЧ-9).</p>
-<div class="table-responsive uzhv-table-wrap">
+<p class="text-muted small">МКД в программе расселения, аварийные и на расселении (ТЗ ОТЧ-9).{% if filter_act %} Фильтр по акту № {{ filter_act }}. <a href="{% url 'uzhv-resettlement' %}">Сбросить</a>{% endif %}</p>
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle">
     <thead>
       <tr>
@@ -16,6 +17,7 @@
         <th>Площадь, м²</th>
         <th>Жители</th>
         <th>Состояние</th>
+        <th>Постановление</th>
         <th>4779</th>
         <th></th>
       </tr>
@@ -26,20 +28,26 @@
         <td><strong>{{ b.address }}</strong></td>
         <td>{{ b.total_area_sqm|default:"—" }}</td>
         <td>{{ b.residents_count|default:"—" }}</td>
-        <td>{{ b.get_condition_display }}</td>
+        <td>
+          {% if b.condition == "emergency" %}<span class="badge bg-label-danger rounded-pill">{{ b.get_condition_display }}</span>
+          {% elif b.condition == "renovation" %}<span class="badge bg-label-warning rounded-pill">{{ b.get_condition_display }}</span>
+          {% else %}<span class="badge bg-label-secondary rounded-pill">{{ b.get_condition_display }}</span>{% endif %}
+        </td>
+        <td class="small">{{ b.reconstruction_program|default:"—"|truncatechars:60 }}</td>
         <td>{% if b.in_resettlement_program %}<span class="badge bg-label-warning">Да</span>{% else %}—{% endif %}</td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-building-modal' b.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-building-edit' b.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-building-modal' b.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-building-edit' b.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="6" class="text-muted text-center py-4">Объекты расселения не найдены</td></tr>
+      <tr><td colspan="7" class="text-muted text-center py-4">Объекты расселения не найдены</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 {% include "platform/uzhv/_pagination.html" %}
+{% include "platform/uzhv/_section_map.html" with map_title="Расселение на карте" map_link_url="/uzhv/fund/map/" map_height=280 %}
 {% include "platform/uzhv/_list_modal.html" with modal_title="МКД" %}
 {% endblock %}
 {% block page_js %}{{ block.super }}{% include "platform/uzhv/_list_modal_js.html" %}{% endblock %}

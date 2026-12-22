@@ -16,4 +16,10 @@
     </form>
   </div>
 </div>
+{% if premise_contracts %}
+<div class="card mt-3"><div class="card-body">
+  <h6>Кто жил и по какому договору</h6>
+  <ul class="mb-0">{% for contract in premise_contracts %}<li>{{ contract.signed_at|date:"d.m.Y" }} — <a href="{% url 'uzhv-contract-edit' contract.pk %}">{{ contract.contract_number }}</a>, {{ contract.get_contract_type_display }}, {{ contract.citizen.full_name }}</li>{% endfor %}</ul>
+</div></div>
+{% endif %}
 {% endblock %}

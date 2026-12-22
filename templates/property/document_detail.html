@@ -1,0 +1,308 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ doc.get_direction_display }} · {{ doc.get_category_display }}{% if doc.reg_number %} · № {{ doc.reg_number }} от {{ doc.reg_date|date:'d.m.Y' }}{% endif %}</div>
+    <h4 class="mb-1">{{ doc.title }}</h4>
+    <span class="badge {% if doc.status == 'executed' or doc.status == 'sent' or doc.status == 'approved' %}bg-label-success{% elif doc.status == 'rejected' %}bg-label-warning{% elif doc.status == 'cancelled' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ doc.get_status_display }}</span>
+    {% if doc.sed_status %}<span class="badge {% if doc.sed_status == 'error' or doc.sed_status == 'refused' %}bg-label-danger{% elif doc.sed_status == 'registered' %}bg-label-success{% else %}bg-label-info{% endif %}">СЭД: {{ doc.get_sed_status_display }}</span>{% endif %}
+    {% if valid_signatures %}<span class="badge bg-label-success">Подписан ЭП</span>{% endif %}
+    {% if overdue %}<span class="badge bg-label-danger">Срок исполнения истёк</span>{% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-documents' %}">← К документам</a>
+    {% if doc.file %}<a class="btn btn-outline-primary" href="?download=file">Файл</a>{% endif %}
+    {% if valid_signatures %}<a class="btn btn-outline-primary" href="?download=stamp">Копия со штампом ЭП</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Реквизиты</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Регистрация</th><td>{% if doc.correspondence %}№ {{ doc.reg_number }} от {{ doc.reg_date|date:'d.m.Y' }}{% else %}не зарегистрирован{% endif %}</td></tr>
+            {% if doc.ext_number or doc.ext_date %}<tr><th class="fw-normal text-muted">У отправителя</th><td>№ {{ doc.ext_number|default:"—" }}{% if doc.ext_date %} от {{ doc.ext_date|date:'d.m.Y' }}{% endif %}</td></tr>{% endif %}
+            <tr><th class="fw-normal text-muted">Корреспондент</th><td>{{ doc.counterparty|default:"—" }}</td></tr>
+            {% if doc.contract %}<tr><th class="fw-normal text-muted">Договор</th><td><a href="{% url 'property-contract-detail' doc.contract_id %}?tab=documents">{{ doc.contract.number }}</a> от {{ doc.contract.signed_at|date:'d.m.Y' }}</td></tr>{% endif %}
+            {% if doc.property_object %}<tr><th class="fw-normal text-muted">Объект</th><td><a href="{% url 'property-object-detail' doc.property_object_id %}">{{ doc.property_object.reg_number }}</a> {{ doc.property_object.name|truncatechars:60 }}</td></tr>{% endif %}
+            {% if doc.subject %}<tr><th class="fw-normal text-muted">Контрагент</th><td>{{ doc.subject.name }}<div class="small text-muted">ИНН {{ doc.subject.inn|default:"—" }}</div></td></tr>{% endif %}
+            {% if doc.claim %}<tr><th class="fw-normal text-muted">Претензия</th><td><a href="{% url 'property-claim-detail' doc.claim_id %}">{{ doc.claim }}</a></td></tr>{% endif %}
+            {% if doc.lawsuit %}<tr><th class="fw-normal text-muted">Иск</th><td><a href="{% url 'property-lawsuit-detail' doc.lawsuit_id %}">{{ doc.lawsuit }}</a></td></tr>{% endif %}
+            {% if doc.summary %}<tr><th class="fw-normal text-muted">Содержание</th><td class="small">{{ doc.summary|linebreaksbr }}</td></tr>{% endif %}
+            <tr><th class="fw-normal text-muted">Исполнитель</th><td>{% if doc.assignee %}{{ doc.assignee.get_full_name|default:doc.assignee.username }}{% else %}—{% endif %}{% if doc.due_date %}<div class="small {% if overdue %}text-danger{% else %}text-muted{% endif %}">срок {{ doc.due_date|date:'d.m.Y' }}</div>{% endif %}{% if doc.task %}<div class="small text-muted">задача № {{ doc.task_id }} в Канбане</div>{% endif %}</td></tr>
+            {% if doc.sed_status %}<tr><th class="fw-normal text-muted">СЭД</th><td>{{ doc.get_sed_status_display }}{% if doc.sed_number %}<div>№ {{ doc.sed_number }}{% if doc.sed_date %} от {{ doc.sed_date|date:'d.m.Y' }}{% endif %}</div>{% endif %}{% if doc.sed_note %}<div class="small text-muted">{{ doc.sed_note }}</div>{% endif %}</td></tr>{% endif %}
+            {% if doc.execution_note %}<tr><th class="fw-normal text-muted">{% if doc.status == 'cancelled' %}Аннулирование{% else %}Исполнение{% endif %}</th><td class="small">{{ doc.execution_note|linebreaksbr }}{% if doc.executed_at %}<div class="text-muted">{{ doc.executed_at|date:'d.m.Y H:i' }}</div>{% endif %}</td></tr>{% endif %}
+            <tr><th class="fw-normal text-muted">Создал</th><td class="small">{{ doc.author|default:"—" }}, {{ doc.created_at|date:'d.m.Y H:i' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Файлы</h6></div>
+      <div class="card-body">
+        {% if doc.file %}
+        <div class="mb-2"><a href="?download=file">{{ file_name|truncatechars:70 }}</a> <span class="badge bg-label-secondary">версия {{ doc.file.version }}</span>{% if doc.file.is_signed %} <span class="badge bg-label-success">подписан</span>{% endif %}<div class="small text-muted">SHA-256 {{ doc.file.content_sha256|truncatechars:20 }}</div></div>
+        {% if versions|length > 1 %}<div class="small text-muted mb-2">Версии: {% for v in versions %}{% if v.pk != doc.file_id %}<a href="?download=version:{{ v.pk }}">{{ v.version }}</a> ({{ v.created_at|date:'d.m.Y' }}){% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</div>{% endif %}
+        {% else %}<p class="text-muted">Файл не приложен.</p>{% endif %}
+        {% if attachments %}<div class="small mb-2">Приложения:<ul class="mb-0">{% for a in attachments %}<li><a href="?download=att:{{ a.pk }}">{{ a.title|cut:"Приложение: " }}</a></li>{% endfor %}</ul></div>{% endif %}
+        {% if can_edit %}
+        <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 mt-3">{% csrf_token %}<input type="hidden" name="action" value="file">
+          <input class="form-control form-control-sm flex-grow-1 w-auto" type="file" name="file" required aria-label="Новая версия файла">
+          <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit">{% if doc.file %}Новая версия{% else %}Загрузить{% endif %}</button>
+        </form>
+        {% endif %}
+        {% if can_change and doc.status != 'cancelled' %}
+        <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="attach">
+          <input class="form-control form-control-sm flex-grow-1 w-auto" type="file" name="file" required aria-label="Приложение">
+          <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit">Добавить приложение</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if my_step %}
+    <div class="card mb-4 border-primary">
+      <div class="card-header"><h6 class="mb-0">Ваше согласование: {{ current.name }}</h6></div>
+      <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="decide">
+          <div class="col-md-8"><label class="form-label" for="dc-comment">Комментарий (обязателен при возврате)</label><input class="form-control" id="dc-comment" name="comment"></div>
+          <div class="col-md-4 d-flex gap-2"><button class="btn btn-primary" name="decision" value="approve" type="submit">Согласовать</button><button class="btn btn-outline-warning" name="decision" value="reject" type="submit">Вернуть</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if can_create and doc.direction != 'in' and doc.status == 'draft' or can_create and doc.direction != 'in' and doc.status == 'rejected' %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Согласование</h6></div>
+      <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="approval">
+          <div class="col-md-5"><label class="form-label" for="ap-route">Маршрут</label>
+            <select class="form-select" id="ap-route" name="route"><option value="">—</option>{% for r in routes %}<option value="{{ r.pk }}" {% if doc.route_id == r.pk %}selected{% endif %}>{{ r.name }} ({{ r.steps|length }} эт.)</option>{% endfor %}</select></div>
+          <div class="col-md-5"><label class="form-label" for="ap-users">или согласующие по порядку</label>
+            <select class="form-select" id="ap-users" name="approvers" multiple size="3">{% for u in users %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
+          <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Направить</button></div>
+        </form>
+        {% if doc.status == 'draft' and not steps %}
+        <form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="action" value="register"><button class="btn btn-outline-primary" type="submit">Зарегистрировать без согласования</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if can_create and doc.status == 'approved' and not doc.correspondence %}
+    <div class="card mb-4"><div class="card-body d-flex align-items-center gap-3">
+      <span class="text-muted">Документ согласован.</span>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="register"><button class="btn btn-primary" type="submit">Зарегистрировать</button></form>
+    </div></div>
+    {% endif %}
+    {% if can_create and doc.direction == 'in' and doc.status == 'draft' %}
+    <div class="card mb-4"><div class="card-body d-flex align-items-center gap-3">
+      <span class="text-muted">Входящий не зарегистрирован.</span>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="register"><button class="btn btn-primary" type="submit">Зарегистрировать</button></form>
+    </div></div>
+    {% endif %}
+
+    {% if can_sed %}
+    <div class="card mb-4"><div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <div class="text-muted small flex-grow-1">Пакет «Документ» по ГОСТ Р 53898-2013: файл{% if attachments %}, приложения{% endif %}{% if valid_signatures %}, подписи{% endif %}. Получатель — {{ sed_endpoint.config.peer_name }}.{% if not sed_endpoint.is_active %} <span class="text-danger">Обмен отключён.</span>{% endif %}</div>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sed"><button class="btn btn-primary" type="submit" {% if not sed_endpoint.is_active %}disabled{% endif %}>{% if doc.sed_status %}Передать повторно{% else %}Передать в СЭД{% endif %}</button></form>
+    </div></div>
+    {% endif %}
+
+    {% if can_execute %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Исполнение</h6></div>
+      <div class="card-body">
+        {% if can_change %}
+        <form method="post" class="row g-3 align-items-end mb-3">{% csrf_token %}<input type="hidden" name="action" value="assign">
+          <div class="col-md-4"><label class="form-label" for="as-user">Исполнитель</label>
+            <select class="form-select" id="as-user" name="assignee" required>{% for u in users %}<option value="{{ u.pk }}" {% if doc.assignee_id == u.pk %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
+          <div class="col-md-3"><label class="form-label" for="as-due">Срок</label><input class="form-control" id="as-due" type="date" name="due_date" value="{{ doc.due_date|date:'Y-m-d' }}"></div>
+          <div class="col-md-3"><label class="form-label" for="as-comment">Резолюция</label><input class="form-control" id="as-comment" name="comment"></div>
+          <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Поручить</button></div>
+        </form>
+        {% endif %}
+        <form method="post" class="row g-3 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="execute">
+          <div class="col-md-10"><label class="form-label" for="ex-note">Отметка об исполнении</label><input class="form-control" id="ex-note" name="note" required placeholder="Например: ответ направлен исх. № … от …"></div>
+          <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Исполнен</button></div>
+        </form>
+        {% if doc.sed_status %}<div class="small text-muted mt-2">Отметка будет направлена в СЭД уведомлением «Доклад направлен».</div>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if steps %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Лист согласования{% if doc.route %} — {{ doc.route.name }}{% endif %}</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>#</th><th>Этап</th><th>Согласующий</th><th>Решение</th><th>Комментарий</th></tr></thead>
+          <tbody>{% for s in steps %}<tr><td>{{ s.order }}</td><td>{{ s.name }}</td><td>{{ s.approver.get_full_name|default:s.approver.username }}</td>
+            <td><span class="badge {% if s.status == 'approved' %}bg-label-success{% elif s.status == 'rejected' %}bg-label-warning{% elif s.status == 'pending' %}bg-label-primary{% else %}bg-label-secondary{% endif %}">{{ s.get_status_display }}</span>{% if s.decided_at %}<div class="small text-muted">{{ s.decided_at|date:'d.m.Y H:i' }}</div>{% endif %}</td>
+            <td class="small">{{ s.comment|default:"" }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center"><h6 class="mb-0">Электронные подписи</h6><span class="small text-muted">CAdES-BES / CAdES-T, открепленная</span></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Подписант</th><th>Сертификат</th><th>Подписан</th><th>Проверка</th><th></th></tr></thead>
+          <tbody>
+            {% for s in signatures %}
+            <tr>
+              <td class="small">{{ s.signer_name|default:"—" }}{% if s.signer_title %}<div class="text-muted">{{ s.signer_title }}</div>{% endif %}{% if s.signer_org %}<div class="text-muted">{{ s.signer_org|truncatechars:50 }}</div>{% endif %}{% if s.signer_inn %}<div class="text-muted">ИНН {{ s.signer_inn }}</div>{% endif %}</td>
+              <td class="small">№ {{ s.cert_serial|truncatechars:24 }}<div class="text-muted">{{ s.cert_issuer|truncatechars:40 }}</div><div class="text-muted">{{ s.cert_valid_from|date:'d.m.Y' }} — {{ s.cert_valid_to|date:'d.m.Y' }}</div></td>
+              <td class="small text-nowrap">{{ s.signing_time|date:'d.m.Y H:i'|default:"—" }}<div class="text-muted">{{ s.format }}</div>{% if s.file_id != doc.file_id %}<div class="text-warning">к прежней версии</div>{% endif %}</td>
+              <td class="small"><span class="badge {% if s.status == 'valid' %}bg-label-success{% elif s.status == 'invalid' %}bg-label-danger{% else %}bg-label-warning{% endif %}">{{ s.get_status_display }}</span>
+                <details class="mt-1"><summary class="text-muted">протокол</summary><div class="text-muted" style="white-space: pre-line">{{ s.message }}</div><div class="text-muted">{{ s.algorithm }}{% if s.backend %}, {{ s.backend }}{% endif %}, {{ s.checked_at|date:'d.m.Y H:i' }}</div></details></td>
+              <td class="text-end text-nowrap"><a class="btn btn-sm btn-outline-secondary" href="?download=sig:{{ s.pk }}">.sig</a>
+                {% if can_change %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="recheck"><input type="hidden" name="signature" value="{{ s.pk }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Проверить</button></form>{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="5" class="text-muted">Подписей нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if can_change and doc.file and doc.status != 'cancelled' %}
+      <div class="card-body border-top">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="fw-medium mb-2">Подписать в браузере</div>
+            <div id="cades-box" data-file-url="?download=file" data-tsa="{{ tsa_url }}">
+              <div class="small text-muted mb-2" id="cades-status">Нужен КриптоПро CSP и КриптоПро ЭЦП Browser plug-in.</div>
+              <select class="form-select form-select-sm mb-2 d-none" id="cades-cert" aria-label="Сертификат"></select>
+              <div class="d-flex gap-2">
+                <select class="form-select form-select-sm w-auto" id="cades-format" aria-label="Формат"><option value="bes">CAdES-BES</option>{% if tsa_url %}<option value="t">CAdES-T</option>{% endif %}</select>
+                <button class="btn btn-sm btn-primary" type="button" id="cades-sign" disabled>Подписать</button>
+              </div>
+            </div>
+            <form method="post" id="cades-form" class="d-none">{% csrf_token %}<input type="hidden" name="action" value="sign_browser"><input type="hidden" name="signature" id="cades-signature"></form>
+          </div>
+          <div class="col-md-6">
+            <div class="fw-medium mb-2">Загрузить файл подписи</div>
+            <form method="post" enctype="multipart/form-data" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="action" value="sign">
+              <input class="form-control form-control-sm" type="file" name="signature" accept=".sig,.sgn,.p7s" required aria-label="Файл подписи">
+              <button class="btn btn-sm btn-outline-primary" type="submit">Проверить</button>
+            </form>
+            <div class="small text-muted mt-2">Подпись, созданная в КриптоАРМ или другой программе, к текущей версии файла.</div>
+          </div>
+          <div class="col-12 small text-muted">{{ policy_note }}</div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if sed_messages %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Обмен с СЭД</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Время</th><th></th><th>Пакет</th><th>Статус</th><th></th></tr></thead>
+          <tbody>{% for m in sed_messages %}<tr>
+            <td class="small text-nowrap">{{ m.created_at|date:'d.m.Y H:i:s' }}</td>
+            <td class="small">{% if m.direction == 'out' %}→ СЭД{% else %}← СЭД{% endif %}</td>
+            <td class="small">{{ m.payload.packet }}{% if m.payload.note %} «{{ m.payload.note }}»{% endif %}{% if m.payload.ack %}<div class="text-muted">квитанция: {% if m.payload.ack.accepted %}принят{% else %}не принят — {{ m.payload.ack.comment }}{% endif %}</div>{% endif %}</td>
+            <td class="small"><span class="{% if m.status == 'failed' or m.status == 'dead_letter' %}text-danger{% endif %}">{{ m.get_status_display }}</span>{% if m.error_text %}<div class="text-danger">{{ m.error_text|truncatechars:120 }}</div>{% endif %}</td>
+            <td class="text-end">{% if m.payload.xml %}<a class="small" href="?xml={{ m.pk }}" target="_blank" rel="noopener">XML</a>{% endif %}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if can_change and doc.status != 'cancelled' and doc.status != 'sent' and doc.status != 'executed' %}
+    <div class="card mb-4"><div class="card-body">
+      <form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="action" value="cancel">
+        <input class="form-control" name="reason" placeholder="Причина аннулирования" required aria-label="Причина аннулирования">
+        <button class="btn btn-outline-danger text-nowrap" type="submit">Аннулировать</button>
+      </form>
+    </div></div>
+    {% endif %}
+  </div>
+</div>
+
+{% if can_change and doc.file and doc.status != 'cancelled' %}
+<script src="{{ cades_api_url }}" onerror="window.__cadesMissing = true"></script>
+<script>
+(function () {
+  const status = document.getElementById("cades-status");
+  const select = document.getElementById("cades-cert");
+  const button = document.getElementById("cades-sign");
+  const box = document.getElementById("cades-box");
+  const say = (text, cls) => { status.textContent = text; status.className = "small mb-2 " + (cls || "text-muted"); };
+  if (window.__cadesMissing || typeof window.cadesplugin === "undefined") {
+    say("Плагин КриптоПро не обнаружен. Подпишите файл в КриптоАРМ и загрузите подпись справа.", "text-warning");
+    return;
+  }
+  const toBase64 = (buf) => {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+  let certs = [];
+  window.cadesplugin.then(async function () {
+    const p = window.cadesplugin;
+    const store = await p.CreateObjectAsync("CAdESCOM.Store");
+    await store.Open(p.CAPICOM_CURRENT_USER_STORE, p.CAPICOM_MY_STORE, p.CAPICOM_STORE_OPEN_MAXIMUM_ALLOWED);
+    const all = await store.Certificates;
+    const count = await all.Count;
+    const now = new Date();
+    for (let i = 1; i <= count; i++) {
+      const cert = await all.Item(i);
+      const to = new Date(await cert.ValidToDate);
+      if (to < now || !(await cert.HasPrivateKey())) continue;
+      const subject = await cert.SubjectName;
+      const cn = (subject.match(/CN=([^,]+)/) || [null, subject])[1];
+      certs.push(cert);
+      select.add(new Option(cn + " — до " + to.toLocaleDateString("ru-RU"), String(certs.length - 1)));
+    }
+    await store.Close();
+    if (!certs.length) { say("Нет действующих сертификатов с закрытым ключом.", "text-warning"); return; }
+    select.classList.remove("d-none");
+    button.disabled = false;
+    say("Выберите сертификат.");
+  }, function (err) { say("Плагин КриптоПро недоступен: " + err, "text-warning"); });
+
+  button.addEventListener("click", function () {
+    button.disabled = true;
+    say("Подписание…");
+    window.cadesplugin.async_spawn(function* () {
+      try {
+        const p = window.cadesplugin;
+        const resp = yield fetch(box.dataset.fileUrl, { credentials: "same-origin" });
+        const content = toBase64(yield resp.arrayBuffer());
+        const signer = yield p.CreateObjectAsync("CAdESCOM.CPSigner");
+        yield signer.propset_Certificate(certs[Number(select.value)]);
+        yield signer.propset_CheckCertificate(true);
+        const fmt = document.getElementById("cades-format").value;
+        if (fmt === "t") yield signer.propset_TSAAddress(box.dataset.tsa);
+        const data = yield p.CreateObjectAsync("CAdESCOM.CadesSignedData");
+        yield data.propset_ContentEncoding(p.CADESCOM_BASE64_TO_BINARY);
+        yield data.propset_Content(content);
+        const sig = yield data.SignCades(signer, fmt === "t" ? p.CADESCOM_CADES_T : p.CADESCOM_CADES_BES, true);
+        document.getElementById("cades-signature").value = sig;
+        document.getElementById("cades-form").submit();
+      } catch (e) {
+        say("Ошибка подписания: " + (window.cadesplugin.getLastError ? window.cadesplugin.getLastError(e) : e), "text-danger");
+        button.disabled = false;
+      }
+    });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

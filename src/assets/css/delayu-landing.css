@@ -3,7 +3,7 @@
 .delayu-landing {
   --dl-primary: #696cff;
   --dl-accent: #9055fd;
-  --dl-glow: rgba(105, 108, 255, 0.45);
+  --dl-glow: transparent;
   color: #2f3349;
   background: #f8f7fa;
   overflow-x: hidden;
@@ -20,7 +20,7 @@
   inset: 0 0 auto 0;
   z-index: 100;
   padding: 1rem 0;
-  backdrop-filter: blur(12px);
+  backdrop-filter: none;
   background: rgba(248, 247, 250, 0.82);
   border-bottom: 1px solid rgba(38, 43, 67, 0.06);
 }

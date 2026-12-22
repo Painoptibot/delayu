@@ -31,7 +31,7 @@ from delayu.models_service import (
     ServiceTask,
     ServiceVisit,
 )
-from delayu.services.access import get_membership_or_403
+from delayu.services.access import get_membership_or_403, user_can
 from delayu.services.service_agent import ask_and_record, queue_notice
 from delayu.services.service_channels import CHANNEL_CODES, ensure_channels
 from delayu.services.service_deals import create_deal, ensure_deal, move_deal, push_customer_stage
@@ -108,6 +108,8 @@ def _next_number(model, subsystem, prefix: str) -> str:
 
 
 class ServiceContourMixin(ModulePermissionMixin):
+    """Чтение требует просмотр. Запись требует изменение."""
+
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
             return self.handle_no_permission()
@@ -115,7 +117,15 @@ class ServiceContourMixin(ModulePermissionMixin):
         if membership.subsystem.industry_template != "service":
             raise PermissionDenied("Раздел доступен только в сервисном контуре")
         self.service_membership = membership
-        return super().dispatch(request, *args, **kwargs)
+        action = "change" if request.method in {"POST", "PUT", "PATCH", "DELETE"} else self.required_action
+        if not user_can(request.user, self.module_code, action):
+            raise PermissionDenied(f"Нет доступа к {self.module_code}")
+        return super(ModulePermissionMixin, self).dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["can_change"] = user_can(self.request.user, self.module_code, "change")
+        return context
 
     def subsystem(self):
         return self.service_membership.subsystem

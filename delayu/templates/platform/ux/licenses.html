@@ -14,6 +14,13 @@
 </div>
 
 {% if issued %}
+<div class="alert {% if enforcement_on %}alert-warning{% else %}alert-info{% endif %} py-2">
+  {% if enforcement_on %}
+  Допуск по местам включён: сотрудник работает в модулях, только если ему выдано действующее место.
+  {% else %}
+  Места на бланке есть, но ни одно не выдано. Допуск по лицензии ещё не включён, сотрудники входят по роли. Первое выданное место включит проверку.
+  {% endif %}
+</div>
 <div class="lic-board mb-4">
   {% for row in issued %}
   <a class="lic-cert-link" href="{% url 'platform-license-detail' row.license.pk %}">

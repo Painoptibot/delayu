@@ -14,38 +14,54 @@
     <button type="submit" class="btn btn-outline-primary btn-sm" title="PY-05"><i class="ri-sort-asc"></i> Пересчитать очередь</button>
   </form>
   {% endif %}
-  <form method="get" class="d-flex gap-2 uzhv-filter-form flex-wrap">
-    <input type="search" name="q" value="{{ request.GET.q }}" class="form-control form-control-sm" placeholder="Поиск…">
-    <select name="registry" class="form-select form-select-sm" onchange="this.form.submit()">
+</div>
+{% endblock %}
+{% block card_body %}
+<form method="get" class="uzhv-filter-form uzhv-cases-filter">
+  <div class="uzhv-filter-field">
+    <label class="form-label" for="case-q">Поиск</label>
+    <input id="case-q" type="search" name="q" value="{{ request.GET.q }}" class="form-control form-control-sm" placeholder="Номер или фамилия">
+  </div>
+  <div class="uzhv-filter-field is-registry">
+    <label class="form-label" for="case-registry">Реестр</label>
+    <select id="case-registry" name="registry" class="form-select form-select-sm" onchange="this.form.submit()">
       <option value="">Все реестры</option>
       <option value="municipal"{% if filter_registry == "municipal" %} selected{% endif %}>Муниципальная подведомственность</option>
       <option value="special"{% if filter_registry == "special" %} selected{% endif %}>Отдельная категория</option>
     </select>
-    <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+  </div>
+  <div class="uzhv-filter-field">
+    <label class="form-label" for="case-category">Категория</label>
+    <select id="case-category" name="category" class="form-select form-select-sm" onchange="this.form.submit()">
       <option value="">Все категории</option>
       {% for val, label in category_choices %}
       <option value="{{ val }}"{% if filter_category == val %} selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+  </div>
+  <div class="uzhv-filter-field">
+    <label class="form-label" for="case-status">Статус</label>
+    <select id="case-status" name="status" class="form-select form-select-sm" onchange="this.form.submit()">
       <option value="">Все статусы</option>
       {% for val, label in status_choices %}
       <option value="{{ val }}"{% if request.GET.status == val %} selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <select name="assignee" class="form-select form-select-sm" onchange="this.form.submit()">
+  </div>
+  <div class="uzhv-filter-field">
+    <label class="form-label" for="case-assignee">Исполнитель</label>
+    <select id="case-assignee" name="assignee" class="form-select form-select-sm" onchange="this.form.submit()">
       <option value="">Все исполнители</option>
       <option value="me"{% if filter_assignee == "me" %} selected{% endif %}>Мои</option>
       {% for u in case_assignee_users %}
       <option value="{{ u.pk }}"{% if filter_assignee == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
       {% endfor %}
     </select>
-  </form>
-</div>
-{% endblock %}
-{% block card_body %}
+  </div>
+</form>
+<p class="text-muted small">Очередь нуждающихся в этот список ещё не загружена. Здесь только дела, которые сотрудники завели сами.</p>
 {% include "platform/uzhv/_bulk_toolbar.html" %}
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle uzhv-bulk-table">
     <thead>
       <tr>
@@ -72,8 +88,8 @@
         <td>{{ c.queue_position|default:"—" }}</td>
         <td>{% if c.assignee %}{{ c.assignee.get_full_name|default:c.assignee.username }}{% else %}—{% endif %}</td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-case-modal' c.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-case-edit' c.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-case-modal' c.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-case-edit' c.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}

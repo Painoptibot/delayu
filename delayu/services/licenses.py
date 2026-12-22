@@ -47,10 +47,13 @@ CONTOUR_LICENSE_ALIAS = {
     "U02": "M24",
     "U03": "M15",
     "U04": "M12",
+    "U05": "U01",
     "I01": "M22",
     "I02": "M15",
     "F01": "M22",
     "F02": "M15",
+    "S01": "M37",
+    "S02": "M22",
 }
 
 
@@ -96,6 +99,11 @@ def license_is_usable(lic: CustomerLicense, today=None) -> bool:
 
 def seats_used(lic: CustomerLicense) -> int:
     return lic.seat_assignments.count()
+
+
+def subsystem_license_enforcement(subsystem_id) -> bool:
+    """Допуск по местам включается с первой выдачей места в контуре."""
+    return LicenseSeat.objects.filter(license__subsystem_id=subsystem_id).exists()
 
 
 def organization_users(lic: CustomerLicense):

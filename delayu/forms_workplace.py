@@ -64,7 +64,7 @@ class CabinetProfileForm(BootstrapFormMixin, forms.Form):
     )
     timezone = forms.ChoiceField(
         label="Часовой пояс",
-        choices=[("Europe/Moscow", "Москва (UTC+3)")],
+        choices=[("Europe/Moscow", "Москва (МСК)")],
         required=False,
         widget=forms.Select(attrs={"class": SELECT}),
     )
@@ -80,7 +80,7 @@ class CabinetProfileForm(BootstrapFormMixin, forms.Form):
         widget=forms.Textarea(attrs={"class": BOOTSTRAP, "rows": 2}),
     )
 
-    def __init__(self, *args, subsystem=None, **kwargs):
+    def __init__(self, *args, subsystem=None, profile=None, **kwargs):
         super().__init__(*args, **kwargs)
         from delayu.services.nsi_choices import apply_field
 
@@ -92,7 +92,7 @@ class CabinetProfileForm(BootstrapFormMixin, forms.Form):
             "employment_type",
             UserProfile.EmploymentType.choices,
         )
-        apply_field(self, "timezone", subsystem, "timezone", [("Europe/Moscow", "Москва")])
+        apply_field(self, "timezone", subsystem, "timezone", [("Europe/Moscow", "Москва (МСК)")])
         apply_field(self, "locale", subsystem, "locale", [("ru", "Русский"), ("en", "English")])
         pii_fields = (
             "first_name",
@@ -123,53 +123,15 @@ class CabinetProfileForm(BootstrapFormMixin, forms.Form):
         for fname in pii_fields:
             if fname in self.fields:
                 self.fields[fname].widget.attrs["data-pii"] = "1"
+        from delayu.services.cabinet_fields import bind_cabinet_fields
+
+        bind_cabinet_fields(self, subsystem, profile)
 
     def save(self, user):
+        from delayu.services.cabinet_fields import apply_profile_save
+
         profile, _ = UserProfile.objects.get_or_create(user=user)
-        user.first_name = self.cleaned_data["first_name"]
-        user.last_name = self.cleaned_data["last_name"]
-        user.email = self.cleaned_data["email"]
-        user.save(update_fields=["first_name", "last_name", "email"])
-        for field in (
-            "middle_name",
-            "phone",
-            "phone_mobile",
-            "phone_work",
-            "phone_internal",
-            "email_personal",
-            "telegram",
-            "telegram_chat_id",
-            "position_title",
-            "employee_number",
-            "department_text",
-            "manager_name",
-            "gender",
-            "birth_date",
-            "hire_date",
-            "dismissal_date",
-            "snils",
-            "inn",
-            "passport_series",
-            "passport_number",
-            "passport_issued_by",
-            "passport_issued_date",
-            "address_registration",
-            "address_residence",
-            "tab_number",
-            "employment_type",
-            "timezone",
-            "locale",
-            "comment",
-        ):
-            val = self.cleaned_data.get(field)
-            if val is None:
-                continue
-            if val == "" and field.endswith("_date"):
-                setattr(profile, field, None)
-            else:
-                setattr(profile, field, val)
-        profile.save()
-        return profile
+        return apply_profile_save(self, user, profile)
 
     @classmethod
     def initial_from_user(cls, user, profile):
@@ -203,7 +165,7 @@ class CabinetProfileForm(BootstrapFormMixin, forms.Form):
             "address_residence": profile.address_residence,
             "tab_number": profile.tab_number,
             "employment_type": profile.employment_type,
-            "timezone": profile.timezone,
+            "timezone": profile.timezone or "Europe/Moscow",
             "locale": profile.locale,
             "comment": profile.comment,
         }

@@ -35,6 +35,11 @@ def user_card_context(user, membership):
                     val = profile.get_gender_display()
                 elif key == "employment_type":
                     val = profile.get_employment_type_display()
+                elif key == "timezone":
+                    from delayu.forms_users import TIMEZONE_CHOICES
+
+                    labels = dict(TIMEZONE_CHOICES)
+                    val = labels.get(raw) or raw or "Москва (МСК)"
                 elif isinstance(raw, bool):
                     val = "Да" if raw else "Нет"
                 elif hasattr(raw, "strftime"):
@@ -84,6 +89,9 @@ def create_user_with_membership(
         role=role,
         is_default=True,
     )
+    from delayu.services.staff_registration_mail import schedule_staff_registration, sections_for_role
+
+    schedule_staff_registration(user, password=password, sections=sections_for_role(role))
     return user
 
 

@@ -8,7 +8,7 @@ from django.views.generic import ListView, TemplateView
 
 from delayu.forms_m01 import SubsystemCloneForm, SubsystemEditForm, SubsystemWizardForm
 from delayu.mixins import CriticalReauthMixin, ModulePermissionMixin
-from delayu.models import ModuleCatalog, Subsystem, SubsystemModule
+from delayu.models import ModuleCatalog, Subsystem, SubsystemMembership, SubsystemModule
 from delayu.models_business import AuditLog
 from delayu.services import audit
 from delayu.services.access import user_can
@@ -37,10 +37,32 @@ class SubsystemsListView(ModulePermissionMixin, ListView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        subsystems = list(ctx["subsystems"])
+        memberships = {
+            membership.subsystem_id: membership
+            for membership in SubsystemMembership.objects.filter(
+                user=self.request.user,
+                subsystem_id__in=[item.pk for item in subsystems],
+            )
+        }
+        active = None
+        if self.request.user.is_authenticated:
+            from delayu.menu import get_active_membership
+
+            active = get_active_membership(self.request.user)
+        active_id = active.subsystem_id if active else None
+        for item in subsystems:
+            item.board_membership = memberships.get(item.pk)
+            item.board_is_active = item.pk == active_id
+        ctx["subsystems"] = subsystems
         ctx["page_title"] = "Подсистемы"
         ctx["can_create"] = user_can(self.request.user, "M01", "create")
         ctx["can_change"] = user_can(self.request.user, "M01", "change")
         ctx["can_delete"] = user_can(self.request.user, "M01", "delete")
+        ctx["status_active"] = sum(item.status == Subsystem.Status.ACTIVE for item in subsystems)
+        ctx["status_draft"] = sum(item.status == Subsystem.Status.DRAFT for item in subsystems)
+        ctx["status_archived"] = sum(item.status == Subsystem.Status.ARCHIVED for item in subsystems)
+        ctx["status_studio_draft"] = sum(item.studio_has_draft for item in subsystems)
         return ctx
 
 
@@ -94,6 +116,66 @@ class SubsystemModalView(ModulePermissionMixin, View):
             ctx["edit_form"] = SubsystemEditForm(instance=subsystem)
             ctx["module_groups"] = grouped_modules()
         return render(request, "platform/admin/subsystems/_modal_body.html", ctx)
+
+
+class SubsystemPackageView(ModulePermissionMixin, View):
+    module_code = "M01"
+
+    def get(self, request, pk):
+        import json
+
+        from django.http import HttpResponse
+
+        from delayu.services.studio_admin import export_config_package
+
+        subsystem = get_object_or_404(Subsystem, pk=pk)
+        package = export_config_package(subsystem)
+        package["delivery"] = {
+            "kind": "contour-config",
+            "note": "Конфигурация одного контура. Учётные данные в пакет не входят.",
+        }
+        package.setdefault("subsystem", {})
+        package["subsystem"]["industry_template"] = subsystem.industry_template
+        audit.log_action(
+            request.user,
+            subsystem,
+            "contour.package_download",
+            "Subsystem",
+            subsystem.pk,
+            {"kind": "config"},
+            request,
+        )
+        body = json.dumps(package, ensure_ascii=False, indent=2)
+        resp = HttpResponse(body, content_type="application/json; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="delayu-{subsystem.code}-contour.json"'
+        return resp
+
+
+class SubsystemDataPackageView(ModulePermissionMixin, View):
+    module_code = "M01"
+
+    def get(self, request, pk):
+        import json
+
+        from django.http import HttpResponse
+
+        from delayu.services.contour_data import export_contour_data
+
+        subsystem = get_object_or_404(Subsystem, pk=pk)
+        package = export_contour_data(subsystem)
+        audit.log_action(
+            request.user,
+            subsystem,
+            "contour.data_download",
+            "Subsystem",
+            subsystem.pk,
+            {"cases": len(package["cases"]), "sha256": package["sha256"]},
+            request,
+        )
+        body = json.dumps(package, ensure_ascii=False, indent=2)
+        resp = HttpResponse(body, content_type="application/json; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="delayu-{subsystem.code}-data.json"'
+        return resp
 
 
 class SubsystemUpdateView(ModulePermissionMixin, View):

@@ -174,6 +174,9 @@ def _overdue_export_rows(subsystem, *, assignee_id: int | None = None) -> list[l
                 item.assignee_label,
             ]
         )
+    from delayu.services.uzhv_file_templates import apply_headers
+
+    apply_headers(subsystem, "uzhv_export_overdue", "Просрочки", rows)
     return rows
 
 

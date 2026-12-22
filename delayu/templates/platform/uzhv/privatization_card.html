@@ -1,0 +1,1536 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/select2/select2.css' %}">
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block vendor_js %}{{ block.super }}
+<script src="{% static 'vendor/libs/select2/select2.js' %}"></script>
+{% endblock %}
+{% block header_actions %}
+<a href="{% url 'uzhv-contract-privatization' %}" class="btn btn-outline-secondary btn-sm">К списку</a>
+{% if contract %}
+<a href="{% url 'uzhv-privatization-view' contract.pk %}" class="btn btn-outline-secondary btn-sm">Карточка</a>
+<a href="{% url 'uzhv-privatization-view' contract.pk %}?print=1" class="btn btn-outline-secondary btn-sm">Печать</a>
+{% endif %}
+{% endblock %}
+{% block card_body %}
+<article class="uzhv-journal">
+  {% if saved %}<div class="alert alert-success">Заявление сохранено. Номер на экране — номер бумажного дела.</div>{% endif %}
+  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+  <form id="journalForm" method="post" enctype="multipart/form-data" action="{% if contract %}{% url 'uzhv-privatization-card' contract.pk %}{% else %}{% url 'uzhv-privatization-new' %}{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save">
+    <input type="hidden" name="return_to" value="">
+
+    <section class="uzhv-journal-section" id="registration" data-reception-url="{% url 'uzhv-privatization-reception' %}">
+      <h3>Регистрация</h3>
+      <div class="uzhv-journal-grid">
+        <div class="is-date">
+          <label class="form-label" for="id_received_on">Дата регистрации <span class="uzhv-journal-req">*</span></label>
+          <input class="form-control" type="date" id="id_received_on" name="received_on" value="{{ values.received_on }}" required>
+        </div>
+        <div class="is-date">
+          <label class="form-label" for="id_execution_on">Дата исполнения</label>
+          <input class="form-control" type="date" id="id_execution_on" name="execution_on" value="{{ values.execution_on }}">
+          <div class="form-text" id="execution-hint">59 дней от даты регистрации</div>
+        </div>
+        <div class="is-date">
+          <label class="form-label" for="id_assigned_on">Закреплено</label>
+          <input class="form-control" type="date" id="id_assigned_on" name="assigned_on" value="{{ values.assigned_on }}">
+        </div>
+        <div class="is-time">
+          <label class="form-label" for="id_registered_time">Время регистрации</label>
+          <input class="form-control" type="time" id="id_registered_time" name="registered_time" value="{{ values.registered_time }}">
+        </div>
+        <div class="is-mid">
+          <label class="form-label" for="id_universal_number">Универсальный номер <span class="uzhv-journal-req">*</span></label>
+          <input class="form-control" id="id_universal_number" name="universal_number" value="{{ values.universal_number }}" required autocomplete="off" data-check-url="{% url 'uzhv-privatization-number' %}" data-exclude="{% if contract %}{{ contract.pk }}{% endif %}" {% if creating %}data-suggest="1"{% endif %}>
+          <div class="form-text" id="number-hint">Номер подставлен по порядку. Его можно поправить.</div>
+        </div>
+        <div class="is-rk">
+          <label class="form-label" for="id_delo_number">Номер РК в ДЕЛО</label>
+          <div class="uzhv-journal-rk {% if values.delo_checked %}is-found{% endif %}" id="delo-box" data-delo-checked="{% if values.delo_checked %}1{% else %}0{% endif %}">
+            <input class="form-control" id="id_delo_number" name="delo_number" value="{{ values.delo_number }}" placeholder="22/2865-у" autocomplete="off">
+            <span class="uzhv-journal-rk-date" id="delo-date" hidden></span>
+            <span class="uzhv-journal-rk-mark" id="delo-mark" {% if not values.delo_number %}hidden{% endif %}></span>
+          </div>
+          <div class="form-text{% if values.delo_checked %} is-found{% endif %}" id="delo-hint">{% if values.delo_checked %}найдено в СЭД Дело{% endif %}</div>
+        </div>
+        <div class="is-mid">
+          <label class="form-label" for="id_mfc_number">Номер МФЦ</label>
+          <input class="form-control" id="id_mfc_number" name="mfc_number" value="{{ values.mfc_number }}">
+        </div>
+      </div>
+    </section>
+
+    <section class="uzhv-journal-section" id="address" data-premise-url="{% url 'uzhv-privatization-premise' %}" data-address-url="{% url 'uzhv-privatization-address' %}" data-can-change="{% if can_change or creating %}1{% else %}0{% endif %}">
+    <h3>Адрес</h3>
+    <div class="is-wide">
+      <label class="form-label" for="{{ form.premise.id_for_label }}">Помещение</label>
+      {{ form.premise }}
+      {% if contract.premise_id %}
+      <div class="form-text"><a href="{% url 'uzhv-premise-detail' contract.premise_id %}">Открыть карточку квартиры</a></div>
+      {% endif %}
+      <div class="form-text">Улица подсказывает адреса из жилфонда. Выбор заполняет дом, округ, квартиру и площади. Правка улицы, дома или квартиры меняет поля, которые от неё зависят.</div>
+      <div id="premise-history" class="uzhv-history" hidden data-history-url="{% url 'uzhv-privatization-history' %}"></div>
+      {% if can_change or creating %}
+      <div class="uzhv-premise-add-open">
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="premise-add-open">Добавить квартиру</button>
+        <p class="form-text" id="premise-add-note"></p>
+      </div>
+      {% endif %}
+    </div>
+    <div class="uzhv-journal-facts">
+      <div class="uzhv-address-field">
+        <label class="form-label" for="addr-street">Улица</label>
+        <input class="form-control form-control-sm" id="addr-street" name="case_street" value="{{ address.street }}" autocomplete="off" {% if not can_change and not creating %}readonly{% endif %}>
+        <div class="uzhv-address-list" id="street-list" hidden></div>
+      </div>
+      <div class="uzhv-address-field">
+        <label class="form-label" for="addr-house">Дом</label>
+        <input class="form-control form-control-sm" id="addr-house" name="case_house" value="{{ address.house }}" autocomplete="off" {% if not can_change and not creating %}readonly{% endif %}>
+        <div class="uzhv-address-list" id="house-list" hidden></div>
+      </div>
+      <div>
+        <label class="form-label" for="addr-okrug">Округ</label>
+        <input class="form-control form-control-sm" id="addr-okrug" name="case_okrug" value="{{ address.okrug }}" {% if not can_change and not creating %}readonly{% endif %}>
+      </div>
+      <div class="uzhv-address-field">
+        <label class="form-label" for="addr-flat">Квартира</label>
+        <input class="form-control form-control-sm" id="addr-flat" name="case_flat" value="{{ address.flat }}" autocomplete="off" {% if not can_change and not creating %}readonly{% endif %}>
+        <div class="uzhv-address-list" id="flat-list" hidden></div>
+      </div>
+    </div>
+    <div class="uzhv-journal-grid">
+      <div class="is-area">
+        <label class="form-label" for="id_case_total_area">Общая площадь, м²</label>
+        <input class="form-control" id="id_case_total_area" name="case_total_area" value="{{ values.case_total_area }}" inputmode="decimal" {% if not can_change and not creating %}readonly{% endif %}>
+      </div>
+      <div class="is-area">
+        <label class="form-label" for="id_case_living_area">Жилая площадь, м²</label>
+        <input class="form-control" id="id_case_living_area" name="case_living_area" value="{{ values.case_living_area }}" inputmode="decimal" {% if not can_change and not creating %}readonly{% endif %}>
+      </div>
+      <div class="is-cadastral">
+        <label class="form-label" for="id_case_cadastral">Кадастровый номер квартиры</label>
+        <input class="form-control" id="id_case_cadastral" name="case_cadastral" value="{{ values.case_cadastral }}" {% if not can_change and not creating %}readonly{% endif %}>
+        <button type="button" class="uzhv-cadastral-hint" id="addr-cadastral" data-cadastral="{{ building_cadastral }}" {% if not building_cadastral %}hidden{% endif %}>{% if building_cadastral %}КН дома {{ building_cadastral }}{% endif %}</button>
+      </div>
+    </div>
+    </section>
+
+    <section class="uzhv-journal-section" id="family">
+    <h3>Заявители</h3>
+    <div class="uzhv-applicant-line">
+      <div class="uzhv-journal-applicant">
+        <label class="form-label" for="{{ form.citizen.id_for_label }}">Заявитель из реестра</label>
+        {{ form.citizen }}
+        {% if form.citizen.errors %}<div class="invalid-feedback d-block">{{ form.citizen.errors.0 }}</div>{% endif %}
+      </div>
+      {% if can_change or creating %}
+      <div class="uzhv-journal-reg-open">
+        <label class="form-label" aria-hidden="true">&nbsp;</label>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-uzhv-add-person>Добавить заявителя</button>
+      </div>
+      {% endif %}
+    </div>
+    <div id="citizen-history" class="uzhv-history" hidden data-history-url="{% url 'uzhv-privatization-history' %}"></div>
+    <div class="uzhv-journal-people-list" data-people>
+      {% for row in family %}
+      <article class="uzhv-journal-person" data-saved-person>
+        {% if can_change or creating %}
+        <button class="uzhv-person-x" type="submit" name="remove_member" value="{{ row.member.pk }}" formnovalidate aria-label="Удалить" onclick="return confirm('Убрать этого человека из семьи адреса?');">×</button>
+        {% endif %}
+        <div class="uzhv-person-fields">
+          <label class="uzhv-journal-service-flag">
+            <input class="form-check-input" type="checkbox" name="participant" value="{{ row.member.pk }}" {% if row.chosen %}checked{% endif %} {% if not can_change and not creating %}disabled{% endif %}>
+            В услуге
+          </label>
+            <div><label class="form-label">Фамилия</label><input class="form-control form-control-sm" name="last_{{ row.member.pk }}" value="{{ row.member.last_name }}" autocomplete="off" data-dadata="fio" data-dadata-parts="SURNAME" data-dadata-fill='{"first_{{ row.member.pk }}":"name","middle_{{ row.member.pk }}":"patronymic"}' {% if not can_change and not creating %}readonly{% endif %}></div>
+            <div><label class="form-label">Имя</label><input class="form-control form-control-sm" name="first_{{ row.member.pk }}" value="{{ row.member.first_name }}" autocomplete="off" data-dadata="fio" data-dadata-parts="NAME" {% if not can_change and not creating %}readonly{% endif %}></div>
+            <div><label class="form-label">Отчество</label><input class="form-control form-control-sm" name="middle_{{ row.member.pk }}" value="{{ row.member.middle_name }}" autocomplete="off" data-dadata="fio" data-dadata-parts="PATRONYMIC" {% if not can_change and not creating %}readonly{% endif %}></div>
+            <div><label class="form-label">Родство</label><input class="form-control form-control-sm" name="kinship_{{ row.member.pk }}" value="{{ row.member.kinship }}" {% if not can_change and not creating %}readonly{% endif %}></div>
+            <div><label class="form-label">Дата рождения</label><input class="form-control form-control-sm" type="date" name="birth_{{ row.member.pk }}" value="{% if row.member.birth_date %}{{ row.member.birth_date|date:'Y-m-d' }}{% endif %}" {% if not can_change and not creating %}readonly{% endif %}></div>
+          {% if can_change or creating %}
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-show-registration {% if row.member.registration %}hidden{% endif %}>Регистрация</button>
+          {% endif %}
+          </div>
+        <div class="uzhv-address-field" data-registration {% if not row.member.registration %}hidden{% endif %}>
+          <div class="uzhv-reg-head">
+            <label class="form-label">Регистрация</label>
+            {% if can_change or creating %}<button class="btn btn-sm btn-link uzhv-reg-hide" type="button" data-hide-registration>Скрыть</button>{% endif %}
+          </div>
+          <input class="form-control form-control-sm" name="registration_{{ row.member.pk }}" value="{{ row.member.registration }}" data-registration-input autocomplete="off" {% if not can_change and not creating %}readonly{% endif %}>
+          <div class="uzhv-address-list" data-registration-list hidden></div>
+        </div>
+      </article>
+      {% empty %}
+      {% if not can_change and not creating %}<p class="uzhv-journal-note">В семье этого адреса пока никого нет.</p>{% endif %}
+      {% endfor %}
+      {% for person in new_people %}
+      <article class="uzhv-journal-person uzhv-journal-new" data-uzhv-new-person>
+        <button class="uzhv-person-x" type="button" data-remove-draft aria-label="Удалить">×</button>
+        <div class="uzhv-person-fields">
+          <label class="uzhv-journal-service-flag">
+            <input type="hidden" name="extra_participant_{{ forloop.counter }}" value="0">
+            <input class="form-check-input" type="checkbox" name="extra_participant_{{ forloop.counter }}" value="1" {% if person.participant %}checked{% endif %}>
+            В услуге
+          </label>
+            <div><label class="form-label">Фамилия</label><input class="form-control form-control-sm" name="extra_last_{{ forloop.counter }}" value="{{ person.last_name }}" autocomplete="off" data-dadata="fio" data-dadata-parts="SURNAME" data-dadata-fill='{"extra_first_{{ forloop.counter }}":"name","extra_middle_{{ forloop.counter }}":"patronymic"}'></div>
+            <div><label class="form-label">Имя</label><input class="form-control form-control-sm" name="extra_first_{{ forloop.counter }}" value="{{ person.first_name }}" autocomplete="off" data-dadata="fio" data-dadata-parts="NAME"></div>
+            <div><label class="form-label">Отчество</label><input class="form-control form-control-sm" name="extra_middle_{{ forloop.counter }}" value="{{ person.middle_name }}" autocomplete="off" data-dadata="fio" data-dadata-parts="PATRONYMIC"></div>
+            <div><label class="form-label">Родство</label><input class="form-control form-control-sm" name="extra_kinship_{{ forloop.counter }}" value="{{ person.kinship }}"></div>
+            <div><label class="form-label">Дата рождения</label><input class="form-control form-control-sm" type="date" name="extra_birth_{{ forloop.counter }}" value="{% if person.birth_date %}{{ person.birth_date|date:'Y-m-d' }}{% endif %}"></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-show-registration {% if person.registration %}hidden{% endif %}>Регистрация</button>
+          </div>
+        <div class="uzhv-address-field" data-registration {% if not person.registration %}hidden{% endif %}>
+          <div class="uzhv-reg-head">
+            <label class="form-label">Регистрация</label>
+            <button class="btn btn-sm btn-link uzhv-reg-hide" type="button" data-hide-registration>Скрыть</button>
+          </div>
+          <input class="form-control form-control-sm" name="extra_registration_{{ forloop.counter }}" value="{{ person.registration }}" data-registration-input autocomplete="off">
+          <div class="uzhv-address-list" data-registration-list hidden></div>
+        </div>
+        <input type="hidden" name="extra_index" value="{{ forloop.counter }}">
+      </article>
+      {% endfor %}
+    </div>
+    {% if can_change or creating %}
+    <template id="new-person-template">
+      <article class="uzhv-journal-person uzhv-journal-new" data-uzhv-new-person>
+        <button class="uzhv-person-x" type="button" data-remove-draft aria-label="Удалить">×</button>
+        <div class="uzhv-person-fields">
+          <label class="uzhv-journal-service-flag">
+            <input type="hidden" name="extra_participant_@@" value="0">
+            <input class="form-check-input" type="checkbox" name="extra_participant_@@" value="1" checked>
+            В услуге
+          </label>
+            <div><label class="form-label">Фамилия</label><input class="form-control form-control-sm" name="extra_last_@@" value="" autocomplete="off" data-dadata="fio" data-dadata-parts="SURNAME" data-dadata-fill='{"extra_first_@@":"name","extra_middle_@@":"patronymic"}'></div>
+            <div><label class="form-label">Имя</label><input class="form-control form-control-sm" name="extra_first_@@" value="" autocomplete="off" data-dadata="fio" data-dadata-parts="NAME"></div>
+            <div><label class="form-label">Отчество</label><input class="form-control form-control-sm" name="extra_middle_@@" value="" autocomplete="off" data-dadata="fio" data-dadata-parts="PATRONYMIC"></div>
+            <div><label class="form-label">Родство</label><input class="form-control form-control-sm" name="extra_kinship_@@" value=""></div>
+            <div><label class="form-label">Дата рождения</label><input class="form-control form-control-sm" type="date" name="extra_birth_@@" value=""></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-show-registration>Регистрация</button>
+          </div>
+        <div class="uzhv-address-field" data-registration hidden>
+          <div class="uzhv-reg-head">
+            <label class="form-label">Регистрация</label>
+            <button class="btn btn-sm btn-link uzhv-reg-hide" type="button" data-hide-registration>Скрыть</button>
+          </div>
+          <input class="form-control form-control-sm" name="extra_registration_@@" value="" data-registration-input autocomplete="off">
+          <div class="uzhv-address-list" data-registration-list hidden></div>
+        </div>
+        <input type="hidden" name="extra_index" value="@@">
+      </article>
+    </template>
+    {% endif %}
+    </section>
+
+    <section class="uzhv-journal-section" id="contract">
+      <h3>Договор</h3>
+      <div class="uzhv-journal-grid">
+        <div class="is-date">
+          <label class="form-label" for="id_contract_on">Дата договора</label>
+          <input class="form-control" type="date" id="id_contract_on" name="contract_on" value="{{ values.contract_on }}">
+        </div>
+        <div class="is-mid">
+          <label class="form-label" for="id_contract_requisites">Номер договора</label>
+          <input class="form-control" id="id_contract_requisites" name="contract_requisites" value="{{ values.contract_requisites }}">
+        </div>
+      </div>
+    </section>
+
+    <section class="uzhv-journal-section" id="result">
+      <h3>Результат</h3>
+      <div id="package">
+      {% for line in package %}
+      <input type="hidden" name="package_title" value="{{ line.title }}">
+      {% endfor %}
+      <div class="uzhv-result-grid">
+        <div>
+          <label class="form-label" for="id_application_status">Статус</label>
+          <select class="form-select" id="id_application_status" name="application_status">
+            <option value="">—</option>
+            {% for val, label in statuses %}
+            <option value="{{ val }}" {% if values.application_status == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="id_result_on">Дата результата</label>
+          <input class="form-control" type="date" id="id_result_on" name="result_on" value="{{ values.result_on }}">
+        </div>
+        <div>
+          <label class="form-label" for="id_issued_on">Дата выдачи</label>
+          <input class="form-control" type="date" id="id_issued_on" name="issued_on" value="{{ values.issued_on }}">
+        </div>
+        <div class="span-2">
+          <label class="form-label" for="id_archive_place">Архив</label>
+          <input class="form-control" id="id_archive_place" name="archive_place" value="{{ values.archive_place }}">
+        </div>
+        <div class="span-3">
+          <label class="form-label" for="id_result_comment">Комментарий</label>
+          <input class="form-control" id="id_result_comment" name="result_comment" value="{{ values.result_comment }}">
+        </div>
+      </div>
+      <div class="uzhv-result-flags">
+        <label class="uzhv-journal-service-flag">
+          <input class="form-check-input" type="checkbox" name="notary" value="1" {% if values.notary %}checked{% endif %}>
+          Нотариус
+        </label>
+        <label class="uzhv-journal-service-flag">
+          <input class="form-check-input" type="checkbox" name="in_deprivatization" value="1" {% if values.in_deprivatization %}checked{% endif %}>
+          Участвует в расприватизации
+        </label>
+      </div>
+    <div class="uzhv-journal-popup" id="package-popup" hidden>
+      <div class="uzhv-journal-popup-card is-form is-package" id="package-card">
+        <div class="uzhv-package-popup">
+          <div>
+            <h4>Пакет документов</h4>
+            <p class="form-text">МФЦ принимает полный комплект. Снимите отметку, если документа нет.</p>
+            <div class="uzhv-journal-package-list">
+    {% for group in package_groups %}
+    <div class="uzhv-journal-package-block">
+      <h4 class="uzhv-journal-package-title">{{ group.name }}</h4>
+      <ul class="uzhv-journal-package">
+        {% for line in group.lines %}
+        <li>
+          <label>
+            <input type="checkbox" name="package_on" value="{{ line.index }}" {% if line.present %}checked{% endif %}>
+            <span>{{ line.title }}</span>
+          </label>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+            </div>
+            <div class="uzhv-journal-package-extra">
+              <label class="form-label" for="id_package_extra">Ещё документ</label>
+              <input class="form-control form-control-sm" id="id_package_extra" name="package_extra" placeholder="Название, если его нет в списке">
+            </div>
+          </div>
+          <aside class="uzhv-clerk" id="brief" data-executor="{{ brief.executor }}"{% if contract %} data-memo-url="{% url 'uzhv-privatization-memo' contract.pk %}"{% endif %}>
+            <h3 class="uzhv-clerk-screen">Что сказать</h3>
+            <h3 class="uzhv-clerk-paper">Памятка заявителю</h3>
+            <p class="uzhv-clerk-say" id="clerk-say">{{ brief.say }}</p>
+            <dl class="uzhv-clerk-facts">
+              <div><dt>Номер дела</dt><dd id="clerk-number">{{ brief.number|default:"—" }}</dd></div>
+              <div><dt>Исполнение</dt><dd id="clerk-date">{{ brief.execution|default:"—" }}</dd></div>
+              <div><dt>Ведёт</dt><dd id="clerk-who">{{ brief.executor|default:"—" }}</dd></div>
+            </dl>
+            <ul class="uzhv-clerk-missing" id="clerk-missing">
+              {% for title in brief.missing %}<li>{{ title }}</li>{% endfor %}
+            </ul>
+            <div class="uzhv-clerk-actions">
+              <button class="btn btn-sm btn-outline-primary" type="button" id="clerk-print">Памятка заявителю</button>
+            </div>
+          </aside>
+        </div>
+        <div class="uzhv-journal-popup-actions">
+          <button class="btn btn-primary btn-sm" type="button" id="package-close">Закрыть</button>
+        </div>
+      </div>
+      </div>
+      </div>
+      {% if saumi_note %}<p class="form-text">{{ saumi_note }}</p>{% endif %}
+      <div id="refusal-wrap" {% if values.application_status != "refusal" %}hidden{% endif %}>
+        <label class="form-label">Причины отказа</label>
+        <div class="uzhv-refusal-list" id="id_refusal_reason">
+          {% for name, label in reasons %}
+          <label>
+            <input type="checkbox" name="refusal_reason" value="{{ name }}" {% if name in refusal_selected %}checked{% endif %}>
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    {% if creating %}
+    <section class="uzhv-journal-section" id="files">
+      <h3>Файлы пакета</h3>
+      <p class="uzhv-journal-note">Сюда кладут сами сканы. Отметки в «Пакете документов» — это состав пакета, не файлы. Можно выбрать несколько файлов сразу. Они сохранятся вместе с заявлением.</p>
+      <div class="uzhv-journal-upload">
+        <input type="file" name="file" class="form-control form-control-sm" multiple>
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="package-open">Пакет документов</button>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if can_change or creating %}
+    <div class="uzhv-journal-actions">
+      <button class="btn btn-primary" type="submit">Сохранить</button>
+      {% if can_delete %}
+      <button class="btn btn-outline-danger" type="submit" name="action" value="delete" form="deleteJournal" onclick="return confirm('Удалить это заявление?');">Удалить</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </form>
+  {% if can_delete %}
+  <form id="deleteJournal" method="post" action="{% url 'uzhv-privatization-card' contract.pk %}" class="d-none">{% csrf_token %}</form>
+  {% endif %}
+
+  {% if contract %}
+  <section class="uzhv-journal-section" id="files">
+    <h3>Файлы пакета</h3>
+    <p class="uzhv-journal-note">Сюда кладут сами сканы. Отметки в «Пакете документов» — это состав пакета, не файлы. Можно выбрать несколько файлов сразу.</p>
+    {% if can_change %}
+    <form method="post" enctype="multipart/form-data" class="uzhv-journal-upload">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_pdf">
+      <input type="file" name="file" class="form-control form-control-sm" multiple required>
+      <button class="btn btn-sm btn-outline-primary" type="submit">Приложить</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="package-open">Пакет документов</button>
+    </form>
+    {% else %}
+    <button class="btn btn-sm btn-outline-secondary" type="button" id="package-open">Пакет документов</button>
+    {% endif %}
+    {% if can_change %}
+    <form id="fileRemove" method="post" action="{% url 'uzhv-privatization-card' contract.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="remove_file">
+    </form>
+    {% endif %}
+    <ul class="uzhv-journal-files">
+      {% for item in attachments %}
+      <li>
+        <a href="{{ item.file.url }}">{{ item.title }}</a>
+        <span class="uzhv-journal-note">{{ item.uploaded_at|date:"d.m.Y H:i" }}</span>
+        {% if can_change %}
+        <button class="btn btn-sm btn-outline-danger" type="submit" name="attachment_id" value="{{ item.pk }}" form="fileRemove">Убрать</button>
+        {% endif %}
+      </li>
+      {% empty %}
+      <li class="uzhv-journal-note">Файлов пока нет.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</article>
+{% if can_change or creating %}
+<div class="uzhv-journal-popup" id="premise-add" data-url="{% url 'uzhv-privatization-premise-add' %}" hidden>
+  <div class="uzhv-journal-popup-card is-form" id="premise-add-card" role="dialog" aria-modal="true" aria-labelledby="premise-add-title">
+    <h4 id="premise-add-title">Добавить квартиру в дом</h4>
+    <div class="uzhv-journal-grid">
+      <div class="is-wide">
+        <label class="form-label" for="premise-building">Дом</label>
+        <select class="form-select uzhv-lookup" id="premise-building" data-lookup="building" data-lookup-url="{% url 'uzhv-lookup' %}" data-lookup-parent="#premise-add-card" data-placeholder="Адрес дома из жилфонда">
+          <option value=""></option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="premise-number">Квартира</label>
+        <input class="form-control" id="premise-number" inputmode="text" autocomplete="off">
+      </div>
+      <div>
+        <label class="form-label" for="premise-area">Общая площадь, м²</label>
+        <input class="form-control" id="premise-area" inputmode="decimal" autocomplete="off">
+      </div>
+      <div>
+        <label class="form-label" for="premise-rooms">Комнат</label>
+        <input class="form-control" id="premise-rooms" inputmode="numeric" autocomplete="off">
+      </div>
+    </div>
+    <p class="form-text">Дом берётся из жилфонда. Новая квартира записывается в этот дом и подставляется в заявление. Если номер уже есть, подставляется эта квартира, а пустая площадь заполняется.</p>
+    <p class="form-text" id="premise-add-error"></p>
+    <div class="uzhv-journal-popup-actions">
+      <button class="btn btn-primary btn-sm" type="button" id="premise-add-submit">Добавить квартиру</button>
+      <button class="btn btn-outline-secondary btn-sm" type="button" id="premise-add-close">Закрыть</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+<div class="uzhv-journal-popup" id="delo-popup" hidden>
+  <div class="uzhv-journal-popup-card" role="dialog" aria-modal="true" aria-labelledby="delo-popup-text">
+    <p id="delo-popup-text"></p>
+    <div class="uzhv-journal-popup-actions">
+      <button class="btn btn-primary btn-sm" type="button" id="delo-popup-save">Сохранить</button>
+      <button class="btn btn-outline-secondary btn-sm" type="button" id="delo-popup-back">Вернуться</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  function plus59(iso) {
+    var parts = iso.split("-");
+    if (parts.length < 3) return "";
+    var day = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(day.getTime())) return "";
+    day.setDate(day.getDate() + 59);
+    var month = String(day.getMonth() + 1).padStart(2, "0");
+    var date = String(day.getDate()).padStart(2, "0");
+    return day.getFullYear() + "-" + month + "-" + date;
+  }
+  var received = document.getElementById("id_received_on");
+  var execution = document.getElementById("id_execution_on");
+  var executionHint = document.getElementById("execution-hint");
+  function writeDate(input, iso) {
+    if (!input || !iso) return;
+    if (input._flatpickr) input._flatpickr.setDate(iso, false);
+    else input.value = iso;
+  }
+  function isoDay(value) {
+    var parts = (value || "").split("-");
+    if (parts.length < 3) return null;
+    var day = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(day.getTime())) return null;
+    day.setHours(0, 0, 0, 0);
+    return day;
+  }
+  function ruDays(count) {
+    var number = Math.abs(count);
+    var rest = number % 100;
+    var word = "дней";
+    if (rest < 11 || rest > 14) {
+      var last = number % 10;
+      if (last === 1) word = "день";
+      else if (last >= 2 && last <= 4) word = "дня";
+    }
+    return (count < 0 ? "−" : "") + number + " " + word + " от даты регистрации";
+  }
+  function paintExecution() {
+    var label = document.querySelector('label[for="id_execution_on"]');
+    var visible = execution && execution._flatpickr && execution._flatpickr.altInput ? execution._flatpickr.altInput : execution;
+    var from = received ? isoDay(received.value) : null;
+    var to = execution ? isoDay(execution.value) : null;
+    var days = from && to ? Math.round((to.getTime() - from.getTime()) / 86400000) : null;
+    var late = days !== null && days > 59;
+    [execution, visible, label, executionHint].forEach(function (node) {
+      if (!node) return;
+      node.classList.toggle("is-late", late);
+    });
+    if (!executionHint) return;
+    executionHint.textContent = days === null ? "59 дней от даты регистрации" : ruDays(days);
+  }
+  if (received && execution) {
+    if (received.value && !execution.value) writeDate(execution, plus59(received.value));
+    received.addEventListener("change", function () {
+      if (received.value) writeDate(execution, plus59(received.value));
+      paintExecution();
+      paintBrief();
+    });
+    execution.addEventListener("change", paintExecution);
+  }
+  paintExecution();
+  window.addEventListener("load", paintExecution);
+  function ruDocs(count) {
+    var rest = Math.abs(count) % 100;
+    if (rest >= 11 && rest <= 14) return "документов";
+    var last = rest % 10;
+    if (last === 1) return "документ";
+    if (last >= 2 && last <= 4) return "документа";
+    return "документов";
+  }
+  function ruDate(iso) {
+    var parts = (iso || "").split("-");
+    if (parts.length < 3 || !parts[0]) return "";
+    return parts[2] + "." + parts[1] + "." + parts[0];
+  }
+  function paintBrief() {
+    var sayNode = document.getElementById("clerk-say");
+    var list = document.getElementById("clerk-missing");
+    var brief = document.getElementById("brief");
+    if (!sayNode || !list || !brief) return;
+    var numberInput = document.getElementById("id_universal_number");
+    var number = numberInput ? numberInput.value.trim() : "";
+    var when = ruDate(execution ? execution.value : "");
+    var executor = (brief.getAttribute("data-executor") || "").trim();
+    var missing = [];
+    var any = false;
+    document.querySelectorAll("#package input[name='package_on']").forEach(function (box) {
+      var title = box.parentElement ? box.parentElement.querySelector("span") : null;
+      var name = title ? title.textContent.trim() : "";
+      if (box.checked) any = true;
+      else if (name) missing.push(name);
+    });
+    var say;
+    if (!any) {
+      missing = [];
+      say = "В пакете ещё ничего не отмечено.";
+    } else if (missing.length) {
+      say = "Не хватает " + missing.length + " " + ruDocs(missing.length) + ".";
+      if (number) say = "Дело " + number + ". " + say;
+    } else {
+      say = "Комплект документов полный.";
+      if (number) say = "Дело " + number + ". " + say;
+    }
+    if (when) say += " Плановая дата исполнения — " + when + ".";
+    if (executor) say += " Ведёт " + executor + ".";
+    sayNode.textContent = say;
+    var numberNode = document.getElementById("clerk-number");
+    var dateNode = document.getElementById("clerk-date");
+    var whoNode = document.getElementById("clerk-who");
+    if (numberNode) numberNode.textContent = number || "—";
+    if (dateNode) dateNode.textContent = when || "—";
+    if (whoNode) whoNode.textContent = executor || "—";
+    list.textContent = "";
+    missing.forEach(function (title) {
+      var item = document.createElement("li");
+      item.textContent = title;
+      list.appendChild(item);
+    });
+  }
+  paintBrief();
+  if (execution) execution.addEventListener("change", paintBrief);
+  var numberField = document.getElementById("id_universal_number");
+  if (numberField) numberField.addEventListener("input", paintBrief);
+  var numberHint = document.getElementById("number-hint");
+  var numberTimer = null;
+  function paintNumber() {
+    if (!numberField || !numberHint) return;
+    var value = numberField.value.trim();
+    numberField.classList.remove("is-valid", "is-invalid");
+    if (!value) {
+      numberHint.textContent = "Укажите номер.";
+      return;
+    }
+    var url = numberField.getAttribute("data-check-url");
+    var exclude = numberField.getAttribute("data-exclude") || "";
+    fetch(url + "?number=" + encodeURIComponent(value) + "&exclude=" + encodeURIComponent(exclude), {credentials: "same-origin"})
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (numberField.value.trim() !== value) return;
+        if (data.free) {
+          numberField.classList.add("is-valid");
+          numberHint.textContent = "Такой номер можно использовать.";
+        } else {
+          numberField.classList.add("is-invalid");
+          numberHint.textContent = "Такой номер уже есть.";
+        }
+      })
+      .catch(function () {});
+  }
+  if (numberField) {
+    numberField.addEventListener("input", function () {
+      clearTimeout(numberTimer);
+      numberTimer = setTimeout(paintNumber, 300);
+    });
+    paintNumber();
+    if (numberField.getAttribute("data-suggest") === "1" && received) {
+      var lastSuggested = numberField.value.trim();
+      received.addEventListener("change", function () {
+        var current = numberField.value.trim();
+        if (current && current !== lastSuggested) return;
+        var day = received.value || "";
+        if (!day) return;
+        var url = numberField.getAttribute("data-check-url");
+        var exclude = numberField.getAttribute("data-exclude") || "";
+        fetch(url + "?day=" + encodeURIComponent(day) + "&exclude=" + encodeURIComponent(exclude), {credentials: "same-origin"})
+          .then(function (response) { return response.json(); })
+          .then(function (data) {
+            if (!data || !data.suggested) return;
+            if (numberField.value.trim() && numberField.value.trim() !== lastSuggested) return;
+            numberField.value = data.suggested;
+            lastSuggested = data.suggested;
+            paintNumber();
+          })
+          .catch(function () {});
+      });
+    }
+  }
+  function showHistory(node, kind, id) {
+    if (!node) return;
+    var base = node.getAttribute("data-history-url");
+    if (!base || !id) {
+      node.hidden = true;
+      return;
+    }
+    fetch(base + "?kind=" + encodeURIComponent(kind) + "&id=" + encodeURIComponent(id), {credentials: "same-origin"})
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        node.textContent = "";
+        var items = (data && data.items) || [];
+        var caption = document.createElement("div");
+        caption.className = "uzhv-history-caption";
+        caption.textContent = kind === "citizen" ? "Заявления этого человека" : "Заявления по помещению";
+        node.appendChild(caption);
+        if (!items.length) {
+          var empty = document.createElement("p");
+          empty.className = "uzhv-history-empty";
+          empty.textContent = kind === "citizen" ? "По этому человеку заявлений пока нет." : "По этому помещению заявлений пока нет.";
+          node.appendChild(empty);
+          node.hidden = false;
+          return;
+        }
+        var list = document.createElement("ul");
+        list.className = "uzhv-history-rows";
+        items.forEach(function (item) {
+          var line = document.createElement("li");
+          var date = document.createElement("span");
+          date.className = "uzhv-history-date";
+          date.textContent = item.date || "—";
+          var link = document.createElement("a");
+          link.href = item.url || "#";
+          link.textContent = item.number || "Заявление";
+          line.appendChild(date);
+          line.appendChild(link);
+          if (item.status) {
+            var status = document.createElement("span");
+            status.className = "uzhv-history-status";
+            status.textContent = item.status;
+            line.appendChild(status);
+          }
+          list.appendChild(line);
+        });
+        node.appendChild(list);
+        node.hidden = false;
+      })
+      .catch(function () {});
+  }
+  window.addEventListener("load", function () {
+    if (!window.jQuery) return;
+    jQuery(document).on("select2:select", "[name=citizen]", function (event) {
+      var data = (event.params && event.params.data) || {};
+      var box = null;
+      document.querySelectorAll("[data-uzhv-new-person]").forEach(function (card) {
+        var last = card.querySelector("[name^='extra_last_']");
+        if (!box && last && !last.value.trim()) box = card;
+      });
+      if (!box) box = addPersonForm();
+      if (box) {
+        ["last", "first", "middle"].forEach(function (part) {
+          var input = box.querySelector("[name^='extra_" + part + "_']");
+          var value = data[part + "_name"] || "";
+          if (input && value && !input.value) input.value = value;
+        });
+      }
+      showHistory(document.getElementById("citizen-history"), "citizen", data.id);
+    });
+    jQuery(document).on("select2:select", "[name=premise]", function (event) {
+      var data = (event.params && event.params.data) || {};
+      showHistory(document.getElementById("premise-history"), "premise", data.id);
+    });
+  });
+  document.addEventListener("click", function (event) {
+    var hide = event.target.closest ? event.target.closest("[data-hide-registration]") : null;
+    if (hide) {
+      var person = hide.closest(".uzhv-journal-person");
+      var field = person ? person.querySelector("[data-registration]") : null;
+      var open = person ? person.querySelector("[data-show-registration]") : null;
+      if (field) field.hidden = true;
+      if (open) open.hidden = false;
+      return;
+    }
+    var draft = event.target.closest ? event.target.closest("[data-remove-draft]") : null;
+    if (draft) {
+      var card = draft.closest("[data-uzhv-new-person]");
+      if (card) card.remove();
+      return;
+    }
+    var button = event.target.closest ? event.target.closest("[data-show-registration]") : null;
+    if (!button) return;
+    var person = button.closest(".uzhv-journal-person");
+    var field = person ? person.querySelector("[data-registration]") : null;
+    if (field) field.hidden = false;
+    button.hidden = true;
+    var input = field ? field.querySelector("[data-registration-input]") : null;
+    if (input) {
+      input.focus();
+      showRegistrationList(input);
+    }
+  });
+  function caseAddressLine() {
+    function val(id) {
+      var node = document.getElementById(id);
+      return node ? node.value.trim() : "";
+    }
+    var flat = val("addr-flat");
+    if (flat && !/^кв\b/i.test(flat)) flat = "кв. " + flat;
+    return [val("addr-street"), val("addr-house"), val("addr-okrug"), flat].filter(Boolean).join(", ");
+  }
+  function registrationVariants(input) {
+    var seen = {};
+    var rows = [];
+    function add(text) {
+      var value = String(text || "").trim();
+      var key = value.toLowerCase().replace(/ё/g, "е");
+      if (!value || seen[key]) return;
+      seen[key] = true;
+      rows.push(value);
+    }
+    add(caseAddressLine());
+    document.querySelectorAll("[data-registration-input]").forEach(function (node) {
+      if (node !== input) add(node.value);
+    });
+    var query = input.value.trim().toLowerCase().replace(/ё/g, "е");
+    if (!query) return rows;
+    return rows.filter(function (row) {
+      return row.toLowerCase().replace(/ё/g, "е").indexOf(query) !== -1;
+    });
+  }
+  function hideRegistrationLists(except) {
+    document.querySelectorAll("[data-registration-list]").forEach(function (list) {
+      if (list !== except) list.hidden = true;
+    });
+  }
+  function showRegistrationList(input) {
+    if (!input || input.readOnly) return;
+    var wrap = input.closest(".uzhv-address-field");
+    var list = wrap ? wrap.querySelector("[data-registration-list]") : null;
+    if (!list) return;
+    var options = registrationVariants(input).filter(function (row) { return row !== input.value.trim(); });
+    list.innerHTML = "";
+    if (!options.length) {
+      list.hidden = true;
+      return;
+    }
+    options.forEach(function (option) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = option;
+      button.addEventListener("mousedown", function (event) { event.preventDefault(); });
+      button.addEventListener("click", function () {
+        input.value = option;
+        list.hidden = true;
+        input.focus();
+      });
+      list.appendChild(button);
+    });
+    hideRegistrationLists(list);
+    list.hidden = false;
+  }
+  document.addEventListener("focusin", function (event) {
+    if (!event.target.matches || !event.target.matches("[data-registration-input]")) return;
+    showRegistrationList(event.target);
+  });
+  document.addEventListener("input", function (event) {
+    if (!event.target.matches || !event.target.matches("[data-registration-input]")) return;
+    showRegistrationList(event.target);
+  });
+  document.addEventListener("focusout", function (event) {
+    if (!event.target.matches || !event.target.matches("[data-registration-input]")) return;
+    var input = event.target;
+    window.setTimeout(function () {
+      var wrap = input.closest(".uzhv-address-field");
+      var list = wrap ? wrap.querySelector("[data-registration-list]") : null;
+      if (list) list.hidden = true;
+    }, 150);
+  });
+  var packagePopup = document.getElementById("package-popup");
+  var packageOpen = document.getElementById("package-open");
+  function closePackage() {
+    if (!packagePopup) return;
+    packagePopup.hidden = true;
+    packagePopup.style.display = "none";
+  }
+  if (packageOpen && packagePopup) {
+    packageOpen.addEventListener("click", function () {
+      packagePopup.hidden = false;
+      packagePopup.style.display = "flex";
+    });
+    var packageClose = document.getElementById("package-close");
+    if (packageClose) packageClose.addEventListener("click", closePackage);
+    packagePopup.addEventListener("click", function (event) {
+      if (event.target === packagePopup) closePackage();
+    });
+  }
+  document.querySelectorAll("#package input[name='package_on']").forEach(function (box) {
+    box.addEventListener("change", paintBrief);
+  });
+  var memoButton = document.getElementById("clerk-print");
+  var briefBox = document.getElementById("brief");
+  var memoSource = document.getElementById("journalForm");
+  if (memoButton && briefBox && memoSource) {
+    memoButton.addEventListener("click", function () {
+      var url = briefBox.getAttribute("data-memo-url");
+      if (!url) return;
+      var form = document.createElement("form");
+      form.method = "post";
+      form.action = url;
+      function hidden(name, value) {
+        var input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+      }
+      var token = memoSource.querySelector("[name=csrfmiddlewaretoken]");
+      if (token) hidden("csrfmiddlewaretoken", token.value);
+      hidden("number", numberField ? numberField.value.trim() : "");
+      hidden("execution", execution ? execution.value : "");
+      document.querySelectorAll("#package input[name='package_title']").forEach(function (input) {
+        hidden("package_title", input.value);
+      });
+      document.querySelectorAll("#package input[name='package_on']:checked").forEach(function (box) {
+        hidden("package_on", box.value);
+      });
+      document.body.appendChild(form);
+      form.submit();
+    });
+  }
+  var status = document.getElementById("id_application_status");
+  var refusal = document.getElementById("refusal-wrap");
+  function syncRefusal() {
+    if (!status || !refusal) return;
+    refusal.hidden = status.value !== "refusal";
+  }
+  if (status) status.addEventListener("change", syncRefusal);
+  syncRefusal();
+  var personSeq = 1;
+  document.querySelectorAll("[name=extra_index]").forEach(function (input) {
+    var number = parseInt(input.value, 10);
+    if (number >= personSeq) personSeq = number + 1;
+  });
+  function addPersonForm() {
+    var list = document.querySelector("[data-people]");
+    var tpl = document.getElementById("new-person-template");
+    if (!list || !tpl) return null;
+    var index = String(personSeq++);
+    var holder = document.createElement("div");
+    holder.innerHTML = tpl.innerHTML.split("@@").join(index).trim();
+    var card = holder.firstElementChild;
+    if (!card) return null;
+    list.appendChild(card);
+    if (window.delayuInitDatePickers) window.delayuInitDatePickers(card);
+    if (window.delayuDadataInit) window.delayuDadataInit(card);
+    var focus = card.querySelector("[name^='extra_last_']");
+    if (focus) focus.focus();
+    return card;
+  }
+  document.querySelectorAll("[data-uzhv-add-person]").forEach(function (button) {
+    button.addEventListener("click", function () { addPersonForm(); });
+  });
+  var journalForm = document.querySelector(".uzhv-journal form");
+  var returnTo = journalForm ? journalForm.querySelector("[name=return_to]") : null;
+  if (journalForm && returnTo) {
+    journalForm.addEventListener("focusin", function (event) {
+      var section = event.target.closest ? event.target.closest("section[id]") : null;
+      if (section) returnTo.value = section.id;
+    });
+  }
+  function field(label, name, value, type, wide) {
+    var wrap = document.createElement("div");
+    if (wide) wrap.className = "is-wide";
+    var lab = document.createElement("label");
+    lab.className = "form-label";
+    lab.textContent = label;
+    var input = document.createElement("input");
+    input.className = "form-control form-control-sm";
+    input.name = name;
+    input.type = type || "text";
+    input.value = value || "";
+    if (name.indexOf("registration_") === 0) {
+      wrap.className = "is-wide uzhv-address-field";
+      wrap.setAttribute("data-registration", "");
+      input.setAttribute("data-registration-input", "");
+      input.autocomplete = "off";
+    }
+    wrap.appendChild(lab);
+    wrap.appendChild(input);
+    if (name.indexOf("registration_") === 0) {
+      var list = document.createElement("div");
+      list.className = "uzhv-address-list";
+      list.setAttribute("data-registration-list", "");
+      list.hidden = true;
+      wrap.appendChild(list);
+    }
+    return wrap;
+  }
+  function bindFio(wrap, parts, fill) {
+    var input = wrap.querySelector("input");
+    if (!input) return;
+    input.setAttribute("data-dadata", "fio");
+    input.setAttribute("data-dadata-parts", parts);
+    input.autocomplete = "off";
+    if (fill) input.setAttribute("data-dadata-fill", JSON.stringify(fill));
+  }
+  function personCard(member, canChange) {
+    var card = document.createElement("article");
+    card.className = "uzhv-journal-person";
+    card.dataset.savedPerson = "1";
+    if (canChange) {
+      var remove = document.createElement("button");
+      remove.type = "submit";
+      remove.className = "uzhv-person-x";
+      remove.name = "remove_member";
+      remove.value = String(member.id);
+      remove.setAttribute("formnovalidate", "");
+      remove.setAttribute("aria-label", "Удалить");
+      remove.textContent = "×";
+      remove.addEventListener("click", function (event) {
+        if (!window.confirm("Убрать этого человека из семьи адреса?")) event.preventDefault();
+      });
+      card.appendChild(remove);
+    }
+    var fields = document.createElement("div");
+    fields.className = "uzhv-person-fields";
+    var flag = document.createElement("label");
+    flag.className = "uzhv-journal-service-flag";
+    var box = document.createElement("input");
+    box.className = "form-check-input";
+    box.type = "checkbox";
+    box.name = "participant";
+    box.value = String(member.id);
+    box.checked = true;
+    if (!canChange) box.disabled = true;
+    flag.appendChild(box);
+    flag.appendChild(document.createTextNode(" В услуге"));
+    fields.appendChild(flag);
+    var lastName = field("Фамилия", "last_" + member.id, member.last_name);
+    var firstName = field("Имя", "first_" + member.id, member.first_name);
+    var middleName = field("Отчество", "middle_" + member.id, member.middle_name);
+    if (canChange) {
+      var fill = {};
+      fill["first_" + member.id] = "name";
+      fill["middle_" + member.id] = "patronymic";
+      bindFio(lastName, "SURNAME", fill);
+      bindFio(firstName, "NAME");
+      bindFio(middleName, "PATRONYMIC");
+    }
+    fields.appendChild(lastName);
+    fields.appendChild(firstName);
+    fields.appendChild(middleName);
+    fields.appendChild(field("Родство", "kinship_" + member.id, member.kinship));
+    fields.appendChild(field("Дата рождения", "birth_" + member.id, member.birth, "date"));
+    if (canChange) {
+      var open = document.createElement("button");
+      open.type = "button";
+      open.className = "btn btn-sm btn-outline-secondary";
+      open.setAttribute("data-show-registration", "");
+      open.textContent = "Регистрация";
+      if (member.registration) open.hidden = true;
+      fields.appendChild(open);
+    }
+    card.appendChild(fields);
+    var registration = field("Регистрация", "registration_" + member.id, member.registration, "text", true);
+    var head = document.createElement("div");
+    head.className = "uzhv-reg-head";
+    var title = registration.querySelector("label");
+    if (title) head.appendChild(title);
+    if (canChange) {
+      var hide = document.createElement("button");
+      hide.type = "button";
+      hide.className = "btn btn-sm btn-link uzhv-reg-hide";
+      hide.setAttribute("data-hide-registration", "");
+      hide.textContent = "Скрыть";
+      head.appendChild(hide);
+    }
+    registration.insertBefore(head, registration.firstChild);
+    if (!member.registration) registration.hidden = true;
+    if (!canChange) {
+      var locked = registration.querySelector("input");
+      if (locked) locked.readOnly = true;
+    }
+    card.appendChild(registration);
+    ["last_", "first_", "middle_", "kinship_", "birth_"].forEach(function (prefix) {
+      if (canChange) return;
+      var input = card.querySelector("[name^='" + prefix + "']");
+      if (input) input.readOnly = true;
+    });
+    return card;
+  }
+  function paintHouseCadastral(number) {
+    var note = document.getElementById("addr-cadastral");
+    if (!note) return;
+    var value = String(number || "").trim();
+    note.hidden = !value;
+    note.setAttribute("data-cadastral", value);
+    note.textContent = value ? "КН дома " + value : "";
+  }
+  var houseCadastral = document.getElementById("addr-cadastral");
+  if (houseCadastral) {
+    houseCadastral.addEventListener("click", function () {
+      var input = document.getElementById("id_case_cadastral");
+      var number = houseCadastral.getAttribute("data-cadastral") || "";
+      if (!input || input.readOnly || !number) return;
+      input.value = number;
+    });
+  }
+  function paintPremise(data) {
+    function text(id, value) {
+      var node = document.getElementById(id);
+      if (!node) return;
+      if (node.tagName === "INPUT" || node.tagName === "TEXTAREA") node.value = value || "";
+      else node.textContent = value || "—";
+    }
+    text("addr-street", data.street);
+    text("addr-house", data.house);
+    text("addr-okrug", data.okrug);
+    text("addr-flat", data.flat);
+    var total = document.getElementById("id_case_total_area");
+    var living = document.getElementById("id_case_living_area");
+    if (total) total.value = data.total || "";
+    if (living) living.value = data.living || "";
+    paintHouseCadastral(data.building_cadastral);
+    var list = document.querySelector("[data-people]");
+    var address = document.getElementById("address");
+    if (!list) return;
+    list.querySelectorAll("[data-saved-person]").forEach(function (node) { node.remove(); });
+    var fresh = list.querySelector("[data-uzhv-new-person]");
+    var canChange = address && address.getAttribute("data-can-change") === "1";
+    (data.family || []).forEach(function (member) {
+      var card = personCard(member, canChange);
+      if (fresh) list.insertBefore(card, fresh);
+      else list.appendChild(card);
+      if (window.delayuInitDatePickers) window.delayuInitDatePickers(card);
+      if (window.delayuDadataInit) window.delayuDadataInit(card);
+    });
+  }
+  var address = document.getElementById("address");
+  var premise = document.querySelector("[name=premise]");
+  var premiseReady = false;
+  var addressHold = false;
+  window.setTimeout(function () { premiseReady = true; }, 0);
+  function loadPremise() {
+    if (addressHold || !premiseReady) return;
+    if (!address || !premise) return;
+    var url = address.getAttribute("data-premise-url");
+    if (!url || !premise.value) {
+      paintPremise({family: []});
+      return;
+    }
+    fetch(url + "?id=" + encodeURIComponent(premise.value), {headers: {"X-Requested-With": "fetch"}})
+      .then(function (response) { return response.json(); })
+      .then(function (data) { if (data && data.ok) paintPremise(data); })
+      .catch(function () {});
+  }
+  if (premise) premise.addEventListener("change", loadPremise);
+  window.addEventListener("load", function () {
+    if (!window.jQuery || !premise) return;
+    window.jQuery(document).on("change select2:select", "[name=premise]", loadPremise);
+  });
+  var addBox = document.getElementById("premise-add");
+  var addOpen = document.getElementById("premise-add-open");
+  var addClose = document.getElementById("premise-add-close");
+  var addButton = document.getElementById("premise-add-submit");
+  function openPremiseAdd() {
+    if (!addBox) return;
+    addBox.hidden = false;
+    document.dispatchEvent(new Event("uzhv-lookup-refresh"));
+    var number = document.getElementById("premise-number");
+    if (number) number.focus();
+  }
+  function closePremiseAdd() {
+    if (addBox) addBox.hidden = true;
+  }
+  if (addOpen) addOpen.addEventListener("click", openPremiseAdd);
+  if (addClose) addClose.addEventListener("click", closePremiseAdd);
+  if (addBox) {
+    addBox.addEventListener("click", function (event) {
+      if (event.target === addBox) closePremiseAdd();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !addBox.hidden) closePremiseAdd();
+    });
+  }
+  function choosePremise(id, text, data) {
+    paintPremise(data || {});
+    if (!premise) return;
+    var found = false;
+    Array.prototype.forEach.call(premise.options, function (option) {
+      if (String(option.value) === String(id)) found = true;
+    });
+    if (!found) premise.appendChild(new Option(text, id, true, true));
+    premise.value = String(id);
+    if (window.jQuery) window.jQuery(premise).val(String(id)).trigger("change");
+  }
+  if (addButton && addBox) {
+    addButton.addEventListener("click", function () {
+      var note = document.getElementById("premise-add-error");
+      var done = document.getElementById("premise-add-note");
+      var building = document.getElementById("premise-building");
+      var number = document.getElementById("premise-number");
+      var area = document.getElementById("premise-area");
+      var rooms = document.getElementById("premise-rooms");
+      var token = document.querySelector("#journalForm [name=csrfmiddlewaretoken]");
+      if (note) note.textContent = "";
+      if (!building || !building.value) {
+        if (note) note.textContent = "Выберите дом из жилфонда. Новый дом отсюда не создаётся.";
+        return;
+      }
+      if (!number || !number.value.trim()) {
+        if (note) note.textContent = "Укажите номер квартиры.";
+        return;
+      }
+      var body = new FormData();
+      body.append("building", building.value);
+      body.append("number", number.value.trim());
+      body.append("area", area ? area.value : "");
+      body.append("rooms", rooms ? rooms.value : "");
+      if (token) body.append("csrfmiddlewaretoken", token.value);
+      addButton.disabled = true;
+      fetch(addBox.getAttribute("data-url"), {
+        method: "POST",
+        body: body,
+        credentials: "same-origin",
+        headers: {"X-Requested-With": "fetch"}
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) {
+            if (note) note.textContent = (data && data.error) || "Квартиру не удалось добавить.";
+            return;
+          }
+          choosePremise(data.id, data.text, data);
+          if (note) note.textContent = "";
+          if (done) done.textContent = data.note || "";
+          if (number) number.value = "";
+          if (area) area.value = "";
+          if (rooms) rooms.value = "";
+          closePremiseAdd();
+        })
+        .catch(function () {
+          if (note) note.textContent = "Квартиру не удалось добавить.";
+        })
+        .then(function () { addButton.disabled = false; });
+    });
+  }
+  var streetInput = document.getElementById("addr-street");
+  var houseInput = document.getElementById("addr-house");
+  var okrugInput = document.getElementById("addr-okrug");
+  var flatInput = document.getElementById("addr-flat");
+  var addressUrl = address ? address.getAttribute("data-address-url") : "";
+  var addressChain = {
+    street: streetInput ? streetInput.value : "",
+    house: houseInput ? houseInput.value : "",
+    flat: flatInput ? flatInput.value : ""
+  };
+  function clearPeople() {
+    document.querySelectorAll("[data-people] [data-saved-person]").forEach(function (node) { node.remove(); });
+  }
+  function clearAreas() {
+    var total = document.getElementById("id_case_total_area");
+    var living = document.getElementById("id_case_living_area");
+    if (total) total.value = "";
+    if (living) living.value = "";
+    paintHouseCadastral("");
+  }
+  function clearPremise() {
+    addressHold = true;
+    if (premise) {
+      premise.value = "";
+      if (window.jQuery) window.jQuery(premise).val(null).trigger("change");
+    }
+    addressHold = false;
+    clearPeople();
+  }
+  function clearFrom(field) {
+    if (field === "house" || field === "okrug" || field === "flat") {
+      if (houseInput && field === "house") houseInput.value = "";
+      if (okrugInput && (field === "house" || field === "okrug")) okrugInput.value = "";
+      if (flatInput) flatInput.value = "";
+      addressChain.house = houseInput ? houseInput.value : "";
+      addressChain.flat = "";
+      clearAreas();
+      clearPremise();
+    }
+  }
+  function hideAddressLists(except) {
+    ["street-list", "house-list", "flat-list"].forEach(function (id) {
+      if (id === except) return;
+      var node = document.getElementById(id);
+      if (node) node.hidden = true;
+    });
+  }
+  function showAddressList(id, options, onPick) {
+    var list = document.getElementById(id);
+    if (!list) return;
+    list.innerHTML = "";
+    if (!options.length) {
+      list.hidden = true;
+      return;
+    }
+    options.forEach(function (option, index) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = option.label || "";
+      if (index === 0) button.className = "is-active";
+      button.addEventListener("mousedown", function (event) { event.preventDefault(); });
+      button.addEventListener("click", function () { onPick(option); list.hidden = true; });
+      list.appendChild(button);
+    });
+    list.hidden = false;
+  }
+  function askAddress(params) {
+    if (!addressUrl) return Promise.resolve({options: [], single: false});
+    var query = Object.keys(params).map(function (key) {
+      return encodeURIComponent(key) + "=" + encodeURIComponent(params[key] || "");
+    }).join("&");
+    return fetch(addressUrl + "?" + query, {headers: {"X-Requested-With": "fetch"}})
+      .then(function (response) { return response.json(); })
+      .catch(function () { return {options: [], single: false}; });
+  }
+  function takeFlat(option) {
+    if (flatInput) flatInput.value = option.flat || "";
+    addressChain.flat = flatInput ? flatInput.value : "";
+    if (option.street && streetInput) streetInput.value = option.street;
+    if (option.house && houseInput) houseInput.value = option.house;
+    if (option.okrug && okrugInput) okrugInput.value = option.okrug;
+    addressChain.street = streetInput ? streetInput.value : "";
+    addressChain.house = houseInput ? houseInput.value : "";
+    hideAddressLists();
+    if (!option.premise || !premise) return;
+    var found = false;
+    Array.prototype.forEach.call(premise.options, function (item) {
+      if (String(item.value) === String(option.premise)) found = true;
+    });
+    if (!found) premise.appendChild(new Option(option.text || option.flat, option.premise, true, true));
+    premise.value = String(option.premise);
+    if (window.jQuery) window.jQuery(premise).val(String(option.premise)).trigger("change");
+    else loadPremise();
+  }
+  function takeHouse(option) {
+    if (houseInput) houseInput.value = option.house || "";
+    if (okrugInput) okrugInput.value = option.okrug || "";
+    addressChain.house = houseInput ? houseInput.value : "";
+    if (flatInput) flatInput.value = "";
+    addressChain.flat = "";
+    clearAreas();
+    clearPremise();
+    hideAddressLists();
+    askAddress({part: "flat", street: addressChain.street, house: addressChain.house, q: ""}).then(function (data) {
+      var options = (data && data.options) || [];
+      if (data && data.single && options.length === 1) takeFlat(options[0]);
+    });
+  }
+  function takeStreet(option) {
+    if (streetInput) streetInput.value = option.street || "";
+    addressChain.street = streetInput ? streetInput.value : "";
+    hideAddressLists();
+    if (option.house) {
+      takeHouse(option);
+      return;
+    }
+    clearFrom("house");
+  }
+  function bindAddressField(input, listId, load) {
+    if (!input || input.readOnly || !addressUrl) return;
+    var timer = 0;
+    input.addEventListener("input", function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () { load(false); }, 250);
+    });
+    input.addEventListener("focus", function () { load(false); });
+    input.addEventListener("blur", function () {
+      window.setTimeout(function () { load(true); }, 150);
+    });
+    input.addEventListener("keydown", function (event) {
+      var list = document.getElementById(listId);
+      if (!list || list.hidden) {
+        if (event.key === "Escape") return;
+        return;
+      }
+      var buttons = list.querySelectorAll("button");
+      var current = list.querySelector("button.is-active");
+      var index = Array.prototype.indexOf.call(buttons, current);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (!buttons.length) return;
+        if (current) current.classList.remove("is-active");
+        var next = event.key === "ArrowDown" ? index + 1 : index - 1;
+        if (next < 0) next = buttons.length - 1;
+        if (next >= buttons.length) next = 0;
+        buttons[next].classList.add("is-active");
+      } else if (event.key === "Enter" && current) {
+        event.preventDefault();
+        current.click();
+      } else if (event.key === "Escape") {
+        list.hidden = true;
+      }
+    });
+  }
+  bindAddressField(streetInput, "street-list", function (commit) {
+    var value = streetInput.value.trim();
+    if (value !== addressChain.street) {
+      addressChain.street = "";
+      clearFrom("house");
+    }
+    if (value.length < 2) {
+      hideAddressLists();
+      return;
+    }
+    askAddress({part: "street", q: value}).then(function (data) {
+      if (streetInput.value.trim() !== value) return;
+      var options = (data && data.options) || [];
+      if (commit && options.length === 1) {
+        takeStreet(options[0]);
+        return;
+      }
+      if (!commit) showAddressList("street-list", options, takeStreet);
+    });
+  });
+  bindAddressField(houseInput, "house-list", function (commit) {
+    var street = streetInput ? streetInput.value.trim() : "";
+    var value = houseInput.value.trim();
+    if (!street) {
+      hideAddressLists();
+      return;
+    }
+    if (value !== addressChain.house) {
+      addressChain.house = "";
+      if (okrugInput) okrugInput.value = "";
+      if (flatInput) flatInput.value = "";
+      addressChain.flat = "";
+      clearAreas();
+      clearPremise();
+    }
+    askAddress({part: "house", street: street, q: value}).then(function (data) {
+      if (houseInput.value.trim() !== value) return;
+      var options = (data && data.options) || [];
+      if (commit && options.length === 1) {
+        takeHouse(options[0]);
+        return;
+      }
+      if (!commit) showAddressList("house-list", options, takeHouse);
+    });
+  });
+  bindAddressField(flatInput, "flat-list", function (commit) {
+    var street = streetInput ? streetInput.value.trim() : "";
+    var house = houseInput ? houseInput.value.trim() : "";
+    var value = flatInput.value.trim();
+    if (!street || !house) {
+      hideAddressLists();
+      return;
+    }
+    if (value !== addressChain.flat) {
+      addressChain.flat = "";
+      clearAreas();
+      clearPremise();
+    }
+    askAddress({part: "flat", street: street, house: house, q: value}).then(function (data) {
+      if (flatInput.value.trim() !== value) return;
+      var options = (data && data.options) || [];
+      if (commit && data && data.single && options.length === 1) {
+        takeFlat(options[0]);
+        return;
+      }
+      if (!commit) showAddressList("flat-list", options, takeFlat);
+    });
+  });
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest || !event.target.closest(".uzhv-address-field")) hideAddressLists();
+  });
+  var deloBox = document.getElementById("delo-box");
+  var deloInput = document.getElementById("id_delo_number");
+  var deloMark = document.getElementById("delo-mark");
+  var deloHint = document.getElementById("delo-hint");
+  var deloDate = document.getElementById("delo-date");
+  var deloState = deloBox && deloBox.getAttribute("data-delo-checked") === "1" ? "found" : "empty";
+  var deloMessage = "";
+  var deloTicket = 0;
+  var deloTimer = 0;
+  function paintDeloHint(kind, text) {
+    if (!deloHint) return;
+    deloHint.textContent = text;
+    deloHint.classList.remove("is-found", "is-missing");
+    if (kind) deloHint.classList.add(kind);
+  }
+  function paintDeloDate(text) {
+    if (!deloDate || !deloBox) return;
+    var value = text || "";
+    deloDate.textContent = value;
+    deloDate.hidden = !value;
+    deloDate.title = value ? "Дата регистрации письма в СЭД Дело" : "";
+    deloBox.classList.toggle("has-date", !!value);
+  }
+  function paintDelo(next) {
+    if (!deloBox) return;
+    deloState = next.state || "empty";
+    deloMessage = next.message || "";
+    deloBox.classList.remove("is-found", "is-missing", "is-many", "is-down", "is-pending");
+    if (deloState === "empty") {
+      if (deloMark) deloMark.hidden = true;
+      paintDeloHint("", "");
+      paintDeloDate("");
+      return;
+    }
+    if (deloMark) deloMark.hidden = false;
+    if (deloState === "found") {
+      deloBox.classList.add("is-found");
+      if (next.number && deloInput.value !== next.number) deloInput.value = next.number;
+      if (deloMark) deloMark.title = "найдено в СЭД Дело";
+      paintDeloHint("is-found", "найдено в СЭД Дело");
+      paintDeloDate(next.registered_on || "");
+      return;
+    }
+    if (deloState === "pending") {
+      deloBox.classList.add("is-pending");
+      if (deloMark) deloMark.title = "Сверяем номер";
+      paintDeloHint("", "");
+      paintDeloDate("");
+      return;
+    }
+    if (deloState === "down") {
+      deloBox.classList.add("is-down");
+      if (deloMark) deloMark.title = "СЭД Дело сейчас не отвечает";
+      paintDeloHint("is-missing", "СЭД Дело сейчас не отвечает");
+      paintDeloDate("");
+      return;
+    }
+    deloBox.classList.add(deloState === "many" ? "is-many" : "is-missing");
+    if (deloMark) deloMark.title = "не найдено в СЭД Дело";
+    paintDeloHint("is-missing", "не найдено в СЭД Дело");
+    paintDeloDate("");
+  }
+  function runDelo() {
+    var section = document.getElementById("registration");
+    var url = section ? section.getAttribute("data-reception-url") : "";
+    var value = deloInput ? deloInput.value.trim() : "";
+    if (!value || !url) {
+      paintDelo({state: "empty"});
+      return;
+    }
+    var mine = ++deloTicket;
+    var day = received ? received.value : "";
+    fetch(url + "?number=" + encodeURIComponent(value) + "&day=" + encodeURIComponent(day), {headers: {"X-Requested-With": "fetch"}})
+      .then(function (response) { return response.json(); })
+      .then(function (data) { if (mine === deloTicket) paintDelo(data || {state: "down", message: "Приёмная сейчас не отвечает."}); })
+      .catch(function () { if (mine === deloTicket) paintDelo({state: "down", message: "Приёмная сейчас не отвечает."}); });
+  }
+  function scheduleDelo() {
+    window.clearTimeout(deloTimer);
+    var value = deloInput ? deloInput.value.trim() : "";
+    if (!value) {
+      paintDelo({state: "empty"});
+      return;
+    }
+    paintDelo({state: "pending"});
+    deloTimer = window.setTimeout(runDelo, 450);
+  }
+  if (deloInput) {
+    deloInput.addEventListener("input", scheduleDelo);
+    if (deloInput.value.trim()) {
+      if (deloState === "found") runDelo();
+      else scheduleDelo();
+    }
+  }
+  if (received) received.addEventListener("change", scheduleDelo);
+  var journalForm = document.getElementById("journalForm");
+  var popup = document.getElementById("delo-popup");
+  var popupText = document.getElementById("delo-popup-text");
+  var popupSave = document.getElementById("delo-popup-save");
+  var popupBack = document.getElementById("delo-popup-back");
+  if (journalForm && popup) {
+    journalForm.addEventListener("submit", function (event) {
+      if (journalForm.dataset.deloPass === "1") return;
+      var submitter = event.submitter;
+      if (submitter && submitter.name === "remove_member") return;
+      var value = deloInput ? deloInput.value.trim() : "";
+      if (!value || deloState === "found") return;
+      event.preventDefault();
+      var reason = deloState === "pending"
+        ? "Номер ещё не сверен с приёмной."
+        : (deloMessage || "В приёмной нет карточки с таким номером.");
+      popupText.textContent = reason + " Сохранить заявление с этим номером?";
+      popup.hidden = false;
+    });
+    popupSave.addEventListener("click", function () {
+      journalForm.dataset.deloPass = "1";
+      popup.hidden = true;
+      if (journalForm.requestSubmit) journalForm.requestSubmit();
+      else journalForm.submit();
+    });
+    popupBack.addEventListener("click", function () {
+      popup.hidden = true;
+      if (deloInput) deloInput.focus();
+    });
+  }
+})();
+</script>
+{% endblock %}
+{% block page_js %}{{ block.super }}
+<script src="{% static 'js/delayu-uzhv-lookup.js' %}?v=3"></script>
+{% endblock %}

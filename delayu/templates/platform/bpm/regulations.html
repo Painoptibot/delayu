@@ -8,7 +8,7 @@
 </div>
 <div class="card">
   <table class="table table-hover mb-0 align-middle">
-    <thead><tr><th>Код</th><th>Название</th><th>Раб. дней</th><th>Статус дела</th><th>Применить</th></tr></thead>
+    <thead><tr><th>Код</th><th>Название</th><th>Раб. дней</th><th>Статус дела</th><th>Применить</th><th></th></tr></thead>
     <tbody>
       {% for r in regulations %}
       <tr>
@@ -23,8 +23,20 @@
             <button type="submit" class="btn btn-sm btn-outline-primary">OK</button>
           </form>
         </td>
+        <td class="text-end text-nowrap">
+          <div class="d-inline-flex gap-1">
+            {% if can_change %}<a href="{% url 'platform-bpm-regulation-edit' r.pk %}" class="btn btn-sm btn-outline-primary">Изменить</a>{% endif %}
+            {% if can_delete %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить регламент «{{ r.name }}»?');">{% csrf_token %}
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="pk" value="{{ r.pk }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
       </tr>
-      {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Регламентов нет</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Регламентов нет</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

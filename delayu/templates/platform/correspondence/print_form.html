@@ -4,9 +4,24 @@
 <h4 class="mb-3">{{ page_title }}</h4>
 <div class="card col-lg-9">
   <div class="card-body">
-    <form method="post">{% csrf_token %}
-      {% for field in form %}<div class="mb-3"><label class="form-label">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      {% for field in form %}
+      <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+      {% if template_obj %}
+      <p class="small mb-3">
+        <a href="{% url 'platform-print-template-file' template_obj.pk %}">Скачать файл шаблона</a>
+        — откройте его в Word, поправьте текст и оформление и загрузите обратно в поле «Файл шаблона Word».
+        {% if template_obj.template_file %}Сейчас используется загруженный файл.{% else %}Сейчас файл собирается из текста выше.{% endif %}
+      </p>
+      {% endif %}
       <button type="submit" class="btn btn-primary">Сохранить</button>
+      <a href="{% url 'platform-print-templates' %}" class="btn btn-label-secondary">Отмена</a>
     </form>
   </div>
 </div>

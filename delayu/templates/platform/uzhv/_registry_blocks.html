@@ -1,0 +1,52 @@
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">ФИАС</h5>
+        {% if can_change %}
+        <form method="post" class="mb-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-primary" name="action" value="fias">Запросить сведения</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {% if fias_rows %}
+        <ul class="list-unstyled mb-0">
+          {% for row in fias_rows %}
+          <li class="mb-2"><span class="fw-medium text-heading me-2">{{ row.label }}:</span>{{ row.value }}</li>
+          {% endfor %}
+        </ul>
+        {% elif building.fias_id %}
+        <p class="mb-0 text-muted">На карточке есть только код. Запросите сведения, чтобы увидеть адрес ГАР, индекс, кадастр дома и другие поля.</p>
+        {% else %}
+        <p class="mb-0 text-muted">Сведения ФИАС ещё не получены.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Росреестр</h5>
+        {% if can_change %}
+        <form method="post" class="mb-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-primary" name="action" value="rosreestr_area">Запросить сведения</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {% if rosreestr_rows %}
+        <ul class="list-unstyled mb-0">
+          {% for row in rosreestr_rows %}
+          <li class="mb-2"><span class="fw-medium text-heading me-2">{{ row.label }}:</span>{{ row.value }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="mb-0 text-muted">Сведения Росреестра ещё не получены.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>

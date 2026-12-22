@@ -22,7 +22,7 @@
 {% endblock %}
 {% block card_body %}
 {% include "platform/uzhv/_bulk_toolbar.html" %}
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle uzhv-bulk-table">
     <thead>
       <tr>
@@ -53,12 +53,12 @@
           <span class="badge bg-label-{% if i.violations_found %}danger{% else %}primary{% endif %}">{{ i.get_status_display }}</span>
         </td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-inspection-modal' i.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-inspection-edit' i.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-inspection-modal' i.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-inspection-edit' i.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="9" class="text-muted text-center py-4">Проверок нет</td></tr>
+      <tr><td colspan="9" class="text-muted text-center py-4">Проверок пока нет. Раздел откроется, когда появятся свои записи. Договоры и жилфонд уже заполнены и открываются из меню.</td></tr>
       {% endfor %}
     </tbody>
   </table>

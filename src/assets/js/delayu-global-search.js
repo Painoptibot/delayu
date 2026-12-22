@@ -13,7 +13,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var activeIdx = -1;
 
   function render(list) {
-    items = list || [];
+    items = (list || []).filter(function (it) {
+      return it && it.url && it.url !== 'undefined' && it.url.charAt(0) === '/';
+    });
     activeIdx = -1;
     if (!resultsEl) return;
     if (!items.length) {
@@ -88,7 +90,7 @@ document.addEventListener('DOMContentLoaded', function () {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActive(activeIdx <= 0 ? 0 : activeIdx - 1);
-    } else if (e.key === 'Enter' && activeIdx >= 0 && items[activeIdx]) {
+    } else if (e.key === 'Enter' && activeIdx >= 0 && items[activeIdx] && items[activeIdx].url) {
       e.preventDefault();
       window.location.href = items[activeIdx].url;
     }

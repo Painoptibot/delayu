@@ -1,0 +1,64 @@
+{% extends layout_path %}
+
+{% block title %}Реструктуризация — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Реструктуризация и мировые соглашения</h4>
+    <p class="text-muted mb-0">График погашения задолженности, контроль соблюдения, приостановка пени на время исполнения.</p>
+  </div>
+  {% if can_create %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="check"><button class="btn btn-outline-primary" type="submit">Проверить графики</button></form>{% endif %}
+</div>
+{% include "property/_messages.html" %}
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h6 class="mb-0">Соглашения</h6>
+    <div class="d-flex gap-1">
+      <a class="btn btn-sm {% if not status %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?">Все</a>
+      {% for v, l in statuses %}<a class="btn btn-sm {% if status == v %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?status={{ v }}">{{ l }}</a>{% endfor %}
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Соглашение</th><th>Договор / должник</th><th class="text-end">Сумма</th><th class="text-end">Отказ от пени</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for r in items %}
+        <tr>
+          <td><a href="{% url 'property-restructuring-detail' r.pk %}">{{ r }}</a>{% if r.lawsuit %}<div class="small text-muted">{{ r.lawsuit }}</div>{% endif %}</td>
+          <td class="small">{{ r.contract.number }}<div class="text-muted">{{ r.contract.tenant.name }}</div></td>
+          <td class="text-end text-nowrap">{{ r.amount|floatformat:2 }}</td>
+          <td class="text-end text-nowrap">{{ r.penalty_waived|floatformat:2 }}</td>
+          <td><span class="badge {% if r.status == 'completed' %}bg-label-success{% elif r.status == 'violated' %}bg-label-danger{% elif r.status == 'cancelled' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ r.get_status_display }}</span></td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Соглашений нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if can_create %}
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Новое соглашение</h6></div>
+  <div class="card-body">
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      {% include "property/_field.html" with field=form.contract col="col-md-6" %}
+      {% include "property/_field.html" with field=form.kind col="col-md-3" %}
+      {% include "property/_field.html" with field=form.number col="col-md-3" %}
+      {% include "property/_field.html" with field=form.signed_at col="col-md-3" %}
+      {% include "property/_field.html" with field=form.amount col="col-md-3" %}
+      {% include "property/_field.html" with field=form.months col="col-md-3" %}
+      {% include "property/_field.html" with field=form.first_due col="col-md-3" %}
+      {% include "property/_field.html" with field=form.penalty_waived col="col-md-3" %}
+      {% include "property/_field.html" with field=form.grace_days col="col-md-3" %}
+      {% include "property/_field.html" with field=form.pause_penalty col="col-md-6" %}
+      {% include "property/_field.html" with field=form.lawsuit col="col-md-6" %}
+      {% include "property/_field.html" with field=form.note col="col-md-6" %}
+      <div class="col-12"><button class="btn btn-primary" type="submit">Зарегистрировать</button>
+        <span class="small text-muted ms-2">Сумма делится на равные ежемесячные платежи; копейки округления — в последнем платеже. Оплаты после даты соглашения закрывают платежи графика по порядку.</span></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -66,6 +66,7 @@ class Subsystem(models.Model):
             ("fuel", "Топливный пропуск"),
             ("invest", "Инвестконтур"),
             ("service", "Сервисный контур"),
+            ("property", "АИС Имущество"),
             ("arch", "Архитектура края"),
         ],
     )
@@ -153,6 +154,14 @@ class Role(models.Model):
     code = models.CharField("Код", max_length=64)
     name = models.CharField("Наименование", max_length=128)
     description = models.TextField("Описание", blank=True)
+    hide_privatization_contracts = models.BooleanField(
+        "Скрывать договоры приватизации",
+        default=False,
+        help_text=(
+            "В реестре договоров и в поле «Вид договора» приватизации не будет. "
+            "Журнал «Заявления на приватизацию» остаётся."
+        ),
+    )
     is_system = models.BooleanField("Системная", default=False)
     is_subsystem_admin = models.BooleanField(
         "Администратор подсистемы",
@@ -226,11 +235,75 @@ class SubsystemMembership(models.Model):
         return f"{self.user} @ {self.subsystem.code}"
 
 
+class BacklogVote(models.Model):
+    """Голос сотрудника по пункту доработки АИС УЖВ. Один человек — один выбор на пункт."""
+
+    class Choice(models.TextChoices):
+        YES = "yes", "За"
+        NO = "no", "Отказ"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="backlog_votes",
+    )
+    item_code = models.CharField("Пункт", max_length=32)
+    choice = models.CharField("Выбор", max_length=8, choices=Choice.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Голос по доработке"
+        verbose_name_plural = "Голоса по доработкам"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "item_code"], name="backlog_vote_user_item"),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id}:{self.item_code}:{self.choice}"
+
+
+class ModuleHint(models.Model):
+    """Текст всплывающей подсказки раздела. Правится в эксплуатации."""
+
+    code = models.SlugField("Код", max_length=80, unique=True)
+    title = models.CharField("Заголовок", max_length=255)
+    body = models.TextField("Текст")
+    tips = models.TextField("Пункты", blank=True, help_text="Каждый совет с новой строки")
+    is_active = models.BooleanField("Показывать", default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Подсказка модуля"
+        verbose_name_plural = "Подсказки модулей"
+        ordering = ["code"]
+
+    def __str__(self):
+        return self.title
+
+
 from delayu.models_business import *  # noqa: E402, F403
 from delayu.models_uzhv import *  # noqa: E402, F403
 from delayu.models_fuel import *  # noqa: E402, F403
 from delayu.models_fuel_ufo import *  # noqa: E402, F403
 from delayu.models_invest import *  # noqa: E402, F403
-from delayu.models_odysseus import *  # noqa: E402, F403
 from delayu.models_service import *  # noqa: E402, F403
+from delayu.models_odysseus import *  # noqa: E402, F403
+from delayu.models_property import *  # noqa: E402, F403
+from delayu.models_property_contracts import *  # noqa: E402, F403
+from delayu.models_property_payments import *  # noqa: E402, F403
+from delayu.models_property_migration import *  # noqa: E402, F403
+
+from delayu.models_property_claims import *  # noqa: E402, F403
+from delayu.models_property_docs import *  # noqa: E402, F403
+from delayu.models_property_holder import *  # noqa: E402, F403
+from delayu.models_property_reports import *  # noqa: E402, F403
+from delayu.models_property_integrations import *  # noqa: E402, F403
+from delayu.models_property_casework import *  # noqa: E402, F403
+from delayu.models_property_trades import *  # noqa: E402, F403
+from delayu.models_property_control import *  # noqa: E402, F403
+from delayu.models_property_requests import *  # noqa: E402, F403
+from delayu.models_property_budget import *  # noqa: E402, F403
+from delayu.models_property_special import *  # noqa: E402, F403
+from delayu.models_property_ops import *  # noqa: E402, F403
+from delayu.models_property_stock import *  # noqa: E402, F403
 from delayu.models_irgig import *  # noqa: E402, F403

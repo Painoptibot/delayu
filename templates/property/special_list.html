@@ -1,0 +1,58 @@
+{% extends layout_path %}
+
+{% block title %}Особый учёт имущества — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Особый учёт имущества</h4>
+    <p class="text-muted mb-0">Бесхозяйная недвижимость, выморочное и брошенное имущество, обращённое в собственность МО по решению суда.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}export=xlsx">Выгрузить XLSX</a>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'property-special-create' %}">Новое дело</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  {% for k in summary.kinds %}
+  <div class="col-6 col-md-3"><a class="card h-100 text-reset {% if filters.kind == k.code %}border-primary{% endif %}" href="?kind={{ k.code }}&filter=open"><div class="card-body py-3"><div class="text-muted small">{{ k.label }}</div><h5 class="mb-0">{{ k.count }}</h5></div></a></div>
+  {% endfor %}
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-6"><a class="card h-100 text-reset {% if summary.due_claims %}border-warning{% endif %}" href="?filter=due"><div class="card-body py-3"><div class="text-muted small">Истёк срок учёта — пора в суд</div><h5 class="mb-0">{{ summary.due_claims }}</h5></div></a></div>
+  <div class="col-md-6"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Включено в реестр в этом году</div><h5 class="mb-0">{{ summary.year_included }}</h5></div></div></div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-4"><label class="form-label" for="s-q">Поиск</label><input class="form-control" id="s-q" name="q" value="{{ filters.q }}" placeholder="Номер, объект, кадастровый номер, наследодатель"></div>
+      <div class="col-md-3"><label class="form-label" for="s-kind">Вид</label><select class="form-select" id="s-kind" name="kind"><option value="">Все</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label" for="s-st">Стадия</label><select class="form-select" id="s-st" name="status"><option value="">Все</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Номер</th><th>Объект</th><th>Вид</th><th>Выявлено</th><th>Стадия</th></tr></thead>
+      <tbody>
+        {% for c in cases %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-special-detail' c.pk %}">{{ c.number }}</a></td>
+          <td class="small">{{ c.name }}<div class="text-muted">{{ c.cadastral_number }} {{ c.address }}</div></td>
+          <td class="small">{{ c.get_kind_display }}{% if c.owner %}<div class="text-muted">{{ c.owner }}</div>{% endif %}</td>
+          <td class="small text-nowrap">{{ c.identified_at|date:'d.m.Y' }}</td>
+          <td><span class="badge bg-label-primary">{{ c.get_status_display }}</span>{% if c.object %}<div class="small text-muted">{{ c.object.reg_number }}</div>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Дел нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

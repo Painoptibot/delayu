@@ -42,7 +42,7 @@
     <div class="col-6 col-md-3">
       <div class="uzhv-modal-stat">
         <span class="uzhv-modal-stat-label">Исполнитель</span>
-        <span class="uzhv-modal-stat-value">{{ appeal.assignee.get_full_name|default:appeal.assignee.username|default:"—" }}</span>
+        <span class="uzhv-modal-stat-value">{% if appeal.assignee %}{{ appeal.assignee.get_full_name|default:appeal.assignee.username }}{% else %}—{% endif %}</span>
       </div>
     </div>
     <div class="col-6 col-md-3">
@@ -60,7 +60,8 @@
   <div class="uzhv-modal-actions">
     {% if can_change %}
     <a href="{% url 'uzhv-appeal-edit' appeal.pk %}" class="btn btn-sm btn-primary"><i class="ri-pencil-line"></i> Редактировать</a>
-    <a href="{% url 'uzhv-appeal-response-docx' appeal.pk %}" class="btn btn-sm btn-outline-secondary"><i class="ri-file-word-line"></i> Ответ docx</a>
+    {% url 'uzhv-appeal-response-docx' appeal.pk as doc_url %}
+    {% include "platform/uzhv/_doc_formats.html" with doc_url=doc_url doc_label="Ответ" %}
     {% endif %}
     {% if appeal.citizen %}
     <a href="#" class="btn btn-sm btn-outline-secondary uzhv-modal-link" data-modal-url="{% url 'uzhv-citizen-modal' appeal.citizen_id %}" data-modal-title="{{ appeal.citizen.full_name }}"><i class="ri-user-line"></i> Заявитель</a>
@@ -97,6 +98,17 @@
       </dl>
     </div>
   </div>
+
+  {% if appeal.premise_id or appeal.building_id %}
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Объект жилфонда</div>
+    {% if appeal.premise_id %}
+    <a href="{% url 'uzhv-premise-detail' appeal.premise_id %}">Открыть карточку квартиры</a>
+    {% elif appeal.building_id %}
+    <a href="{% url 'uzhv-building-detail' appeal.building_id %}">Открыть карточку дома</a>
+    {% endif %}
+  </div>
+  {% endif %}
 
   {% if appeal.body %}
   <div class="uzhv-modal-section">

@@ -1,27 +1,69 @@
 {% load query_utils %}
-{% if page_obj.has_other_pages %}
+{% if page_obj %}
 <nav class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" aria-label="Страницы">
-  <span class="small text-muted">
-    Показано {{ page_obj.start_index }}–{{ page_obj.end_index }} из {{ page_obj.paginator.count }}
-  </span>
-  <ul class="pagination pagination-sm mb-0">
+  <div class="d-flex align-items-center flex-wrap gap-3">
+    <span class="small text-muted">
+      Показано {{ page_obj.start_index }}–{{ page_obj.end_index }} из {{ page_obj.paginator.count }}
+    </span>
+    {% if page_size_options %}
+    <form method="get" class="d-flex align-items-center gap-2 mb-0">
+      {% for key, value in request.GET.items %}
+        {% if key != "per_page" and key != "page" %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endif %}
+      {% endfor %}
+      <label class="small text-muted mb-0" for="uzhvPageSize">Показывать</label>
+      <select id="uzhvPageSize" name="per_page" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+        {% for n in page_size_options %}
+        <option value="{{ n }}" {% if page_size == n %}selected{% endif %}>{{ n }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </div>
+  {% if page_obj.has_other_pages %}
+  {% pagination_plan page_obj as plan %}
+  <ul class="pagination pagination-sm mb-0 flex-wrap">
     {% if page_obj.has_previous %}
     <li class="page-item">
-      <a class="page-link" href="?{% url_replace request page=page_obj.previous_page_number %}">←</a>
+      <a class="page-link" href="?{% url_replace request page=page_obj.previous_page_number %}" aria-label="Предыдущая">←</a>
     </li>
     {% else %}
     <li class="page-item disabled"><span class="page-link">←</span></li>
     {% endif %}
-    <li class="page-item disabled">
-      <span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
-    </li>
+    {% for jump in plan.jumps %}
+      {% if not jump.forward %}
+      <li class="page-item">
+        <a class="page-link" href="?{% url_replace request page=jump.number %}" title="На {{ jump.number }} страницу">{{ jump.label }}</a>
+      </li>
+      {% endif %}
+    {% endfor %}
+    {% for item in plan.pages %}
+      {% if item.kind == "gap" %}
+      <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% elif item.current %}
+      <li class="page-item active" aria-current="page"><span class="page-link">{{ item.number }}</span></li>
+      {% else %}
+      <li class="page-item">
+        <a class="page-link" href="?{% url_replace request page=item.number %}">{{ item.number }}</a>
+      </li>
+      {% endif %}
+    {% endfor %}
+    {% for jump in plan.jumps %}
+      {% if jump.forward %}
+      <li class="page-item">
+        <a class="page-link" href="?{% url_replace request page=jump.number %}" title="На {{ jump.number }} страницу">{{ jump.label }}</a>
+      </li>
+      {% endif %}
+    {% endfor %}
     {% if page_obj.has_next %}
     <li class="page-item">
-      <a class="page-link" href="?{% url_replace request page=page_obj.next_page_number %}">→</a>
+      <a class="page-link" href="?{% url_replace request page=page_obj.next_page_number %}" aria-label="Следующая">→</a>
     </li>
     {% else %}
     <li class="page-item disabled"><span class="page-link">→</span></li>
     {% endif %}
   </ul>
+  {% endif %}
 </nav>
 {% endif %}

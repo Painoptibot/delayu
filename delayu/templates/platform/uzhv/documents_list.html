@@ -1,0 +1,57 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}Документы{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block header_actions %}
+<form method="get" class="d-flex gap-2 flex-wrap uzhv-filter-form">
+  <input type="search" name="q" value="{{ request.GET.q }}" class="form-control form-control-sm" placeholder="Номер, дата, название…">
+  <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value=""{% if not filter_status %} selected{% endif %}>Все статусы</option>
+    {% for val, label in status_choices %}
+    <option value="{{ val }}"{% if filter_status == val %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+</form>
+{% endblock %}
+{% block card_body %}
+<div class="table-responsive uzhv-table-wrap uzhv-doc-wrap">
+  <table class="table table-hover align-middle uzhv-doc-table">
+    <thead>
+      <tr>
+        <th>Документ</th>
+        <th class="uzhv-doc-num">Файлы</th>
+        <th class="uzhv-doc-num">Дома</th>
+        <th class="uzhv-doc-num">Договоры</th>
+        <th>Статус</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for doc in documents %}
+      <tr>
+        <td class="uzhv-doc-main">
+          <div class="uzhv-doc-head">
+            <a href="{% url 'uzhv-document-detail' doc.pk %}">№ {{ doc.act_number }}</a>
+            <span>от {{ doc.act_date|date:"d.m.Y" }}</span>
+            <span class="uzhv-doc-kind">{{ doc.kind_label }}</span>
+          </div>
+          {% if doc.title %}
+          <a class="uzhv-doc-title" href="{% url 'uzhv-document-detail' doc.pk %}">{{ doc.title }}</a>
+          {% else %}
+          <span class="uzhv-doc-title is-empty">Без названия</span>
+          {% endif %}
+        </td>
+        <td class="uzhv-doc-num" data-label="Файлы">{% if doc.list_file %}<a href="{{ doc.list_file.file.url }}" target="_blank" rel="noopener">{% if doc.file_count %}{{ doc.file_count }}{% else %}1{% endif %}</a>{% elif doc.file %}<a href="{{ doc.file.url }}" target="_blank" rel="noopener">1</a>{% else %}0{% endif %}</td>
+        <td class="uzhv-doc-num" data-label="Дома">{{ doc.building_count }}</td>
+        <td class="uzhv-doc-num" data-label="Договоры">{{ doc.contract_count }}</td>
+        <td class="uzhv-doc-status{% if doc.status == 'missing' %} is-missing{% elif doc.status == 'error' %} is-error{% endif %}" data-label="Статус"><span class="badge bg-label-{% if doc.status == 'missing' %}danger{% elif doc.status == 'error' %}warning{% else %}primary{% endif %} rounded-pill">{{ doc.get_status_display }}</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="text-muted text-center py-4">Документы не найдены</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "platform/uzhv/_pagination.html" %}
+{% endblock %}

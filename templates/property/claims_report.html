@@ -1,0 +1,62 @@
+{% extends layout_path %}
+
+{% block title %}Сводка по взысканию — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Претензионно-исковая работа</h4>
+    <p class="text-muted mb-0">Сводка за период {{ data.start|date:'d.m.Y' }} — {{ data.end|date:'d.m.Y' }}: претензии, иски, решения, исполнение, нагрузка юристов.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="?{{ export_query }}">Выгрузить XLSX</a>
+</div>
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="r-start">С</label><input class="form-control" id="r-start" type="date" name="start" value="{{ data.start|date:'Y-m-d' }}"></div>
+      <div class="col-md-3"><label class="form-label" for="r-end">По</label><input class="form-control" id="r-end" type="date" name="end" value="{{ data.end|date:'Y-m-d' }}"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Сформировать</button></div>
+    </form>
+  </div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Претензий</div><h5 class="mb-0">{{ data.claims.count }}</h5><div class="small text-muted">на {{ data.claims.sum|floatformat:2 }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Оплачено после претензий</div><h5 class="mb-0">{{ data.claims.paid_after|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Исков подготовлено</div><h5 class="mb-0">{{ data.lawsuits.count }}</h5><div class="small text-muted">на {{ data.lawsuits.price|floatformat:2 }}; в работе всего {{ data.lawsuits.active }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Присуждено</div><h5 class="mb-0">{{ data.decisions.awarded|floatformat:2 }}</h5><div class="small text-muted">решений {{ data.decisions.count }}</div></div></div></div>
+</div>
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h6 class="mb-0">Претензии по статусам</h6></div>
+      <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Статус</th><th class="text-end">Количество</th><th class="text-end">Сумма требований</th></tr></thead>
+        <tbody>{% for s in data.claims.by_status %}<tr><td>{{ s.label }}</td><td class="text-end">{{ s.count }}</td><td class="text-end">{{ s.sum|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3" class="text-muted">Претензий за период нет.</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h6 class="mb-0">Решения и исполнение</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% for r in data.decisions.results %}<tr><td>{{ r.label }}</td><td class="text-end">{{ r.count }}</td></tr>{% endfor %}
+            <tr><td>Присуждено основного долга</td><td class="text-end">{{ data.decisions.debt|floatformat:2 }}</td></tr>
+            <tr><td>Присуждено пени</td><td class="text-end">{{ data.decisions.penalty|floatformat:2 }}</td></tr>
+            <tr><td>Судебные расходы</td><td class="text-end">{{ data.decisions.costs|floatformat:2 }}</td></tr>
+            <tr><td>Госпошлина с ответчиков в бюджет</td><td class="text-end">{{ data.decisions.duty|floatformat:2 }}</td></tr>
+            <tr><td>Госпошлина по искам (справочно)</td><td class="text-end">{{ data.lawsuits.duty|floatformat:2 }}</td></tr>
+            <tr><td>Исполнительных производств в работе</td><td class="text-end">{{ data.enforcement.active }} на {{ data.enforcement.amount|floatformat:2 }}</td></tr>
+            <tr><td>Поступило в ходе исполнения</td><td class="text-end">{{ data.enforcement.collected|floatformat:2 }}</td></tr>
+            <tr><td>Соглашений исполняется / нарушено</td><td class="text-end">{{ data.restructurings.active }} / {{ data.restructurings.violated }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Нагрузка юристов</h6></div>
+  <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Юрист</th><th class="text-end">Дел в работе</th><th class="text-end">На подготовке</th><th class="text-end">Цена исков</th><th class="text-end">Заседаний за 30 дней</th><th class="text-end">Без результата</th></tr></thead>
+    <tbody>{% for r in load %}<tr><td>{{ r.lawyer.get_full_name|default:r.lawyer|default:"Не назначен" }}</td><td class="text-end">{{ r.active }}</td><td class="text-end">{{ r.preparing }}</td><td class="text-end">{{ r.price|floatformat:2 }}</td><td class="text-end">{{ r.hearings }}</td><td class="text-end {% if r.no_result %}text-danger{% endif %}">{{ r.no_result }}</td></tr>{% empty %}<tr><td colspan="6" class="text-muted">Дел в работе нет.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

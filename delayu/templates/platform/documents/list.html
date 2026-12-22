@@ -11,8 +11,8 @@
 {% block card_body %}
 <form method="get" class="row g-2 mb-3 align-items-end">
   <div class="col-md-3">
-    <label class="form-label">Поиск</label>
-    <input name="q" class="form-control form-control-sm" value="{{ search_q }}" placeholder="Название">
+    <label class="form-label">Фильтр списка</label>
+    <input name="q" class="form-control form-control-sm" value="{{ search_q }}" placeholder="Название документа">
   </div>
   <div class="col-md-2">
     <label class="form-label">Тип</label>
@@ -34,7 +34,8 @@
   <div class="col-md-2"><button type="submit" class="btn btn-sm btn-primary w-100">Найти</button></div>
 </form>
 
-<table class="table table-hover table-sm align-middle">
+{% if page_obj %}<p class="small text-body-secondary mb-2">Показано {{ page_obj.start_index }}–{{ page_obj.end_index }} из {{ page_obj.paginator.count }}</p>{% endif %}
+<table class="table table-hover table-sm align-middle delayu-stack-table">
   <thead>
     <tr>
       <th>Наименование</th>
@@ -42,32 +43,50 @@
       <th>Дело</th>
       <th>v.</th>
       <th>ЭП</th>
+      <th>Проверка</th>
       <th>Загружен</th>
       <th class="text-end"></th>
     </tr>
   </thead>
   <tbody>
     {% for d in documents %}
-    <tr{% if request.GET.open == d.pk|stringformat:"s" %} data-auto-open data-modal-url="{% url 'platform-document-modal' d.pk %}"{% endif %}>
-      <td>{{ d.title }}</td>
+    <tr class="{% if d.latest_scan and d.latest_scan.status == 'infected' %}delayu-row-alert{% endif %}"{% if request.GET.open == d.pk|stringformat:"s" %} data-auto-open data-modal-url="{% url 'platform-document-modal' d.pk %}"{% endif %}>
+      <td data-label="Наименование">{{ d.title }}</td>
       <td class="small">{{ d.get_doc_type_display }}</td>
       <td class="small">{% if d.case %}<a href="{% url 'platform-case-detail' d.case_id %}">{{ d.case.number }}</a>{% else %}—{% endif %}</td>
       <td>{{ d.version }}</td>
       <td>{% if d.is_signed %}<span class="badge bg-label-success">да</span>{% else %}—{% endif %}</td>
+      <td class="small">
+        {% if d.latest_scan %}
+        <span class="badge bg-label-{% if d.latest_scan.status == 'clean' %}success{% elif d.latest_scan.status == 'infected' %}danger{% else %}warning{% endif %}">{{ d.latest_scan.get_status_display }}</span>
+        {% else %}<span class="text-muted">не проверялся</span>{% endif %}
+      </td>
       <td class="small text-muted">{{ d.created_at|date:"d.m.Y" }}</td>
       <td class="text-end">
         <button type="button" class="btn btn-sm btn-icon btn-text-secondary doc-open"
                 data-modal-url="{% url 'platform-document-modal' d.pk %}"><i class="ri-eye-line"></i></button>
-        {% if d.file %}
-        <a href="{{ d.file.url }}" class="btn btn-sm btn-icon btn-text-secondary" target="_blank" rel="noopener"><i class="ri-download-line"></i></a>
+        {% if d.file and d.latest_scan and d.latest_scan.status == 'infected' %}
+        <span class="btn btn-sm btn-icon btn-text-danger disabled" title="Файл с угрозой не скачивается"><i class="ri-shield-cross-line"></i></span>
+        {% elif d.file %}
+        <a href="{% url 'platform-document-file' d.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Скачать"><i class="ri-download-line"></i></a>
         {% endif %}
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="7" class="text-center text-muted py-4">Документов нет</td></tr>
+    <tr>
+      <td colspan="8" class="text-center text-muted py-4">
+        {% if filters_on %}
+        По этому фильтру документов нет.
+        {% else %}
+        В этом контуре документов нет.
+        {% if can_create %}<a href="{% url 'platform-document-create' %}">Загрузить первый</a>{% endif %}
+        {% endif %}
+      </td>
+    </tr>
     {% endfor %}
   </tbody>
 </table>
+{% include "platform/uzhv/_pagination.html" %}
 
 <div class="modal fade" id="docModal" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">

@@ -56,6 +56,7 @@ class LicensesView(ModulePermissionMixin, TemplateView):
 
         ctx["releases"] = ProductRelease.objects.all()[:12]
         ctx["can_change"] = user_can(self.request.user, "M83", "change")
+        ctx["enforcement_on"] = license_svc.subsystem_license_enforcement(m.subsystem_id)
         return ctx
 
     def post(self, request, *args, **kwargs):
@@ -160,6 +161,7 @@ class CustomerLicenseDetailView(ModulePermissionMixin, TemplateView):
             releases = releases.filter(released_on__lte=lic.support_until)
         ctx["releases"] = releases[:12]
         ctx["installed_version"] = lic.subsystem.config_version
+        ctx["enforcement_on"] = license_svc.subsystem_license_enforcement(lic.subsystem_id)
         ctx["tickets"] = lic.support_tickets.all()[:20]
         return ctx
 

@@ -109,10 +109,65 @@ class CorrespondenceRouteForm(BootstrapFormMixin, forms.Form):
 
 
 class PrintTemplateForm(BootstrapFormMixin, forms.ModelForm):
+    remove_file = forms.BooleanField(
+        label="Убрать загруженный файл и собирать документ из текста",
+        required=False,
+    )
+
     class Meta:
         model = PrintTemplate
-        fields = ["code", "name", "body", "is_active"]
-        widgets = {"body": forms.Textarea(attrs={"class": BOOTSTRAP, "rows": 10})}
+        fields = ["code", "name", "body", "output_format", "template_file", "is_active"]
+        labels = {
+            "code": "Код",
+            "name": "Название",
+            "body": "Текст шаблона",
+            "output_format": "Формат готового файла",
+            "template_file": "Файл шаблона Word",
+            "is_active": "Действует",
+        }
+        widgets = {
+            "body": forms.Textarea(attrs={"class": BOOTSTRAP, "rows": 14}),
+            "output_format": forms.Select(attrs={"class": SELECT}),
+            "template_file": forms.ClearableFileInput(attrs={"class": BOOTSTRAP, "accept": ".docx"}),
+        }
+        help_texts = {
+            "body": "Подстановки пишутся в двойных фигурных скобках. Пустая строка — новый абзац.",
+            "output_format": "В этом формате файл скачивается из дела, отчёта и выгрузки, если на кнопке не выбран другой.",
+            "template_file": "Скачайте файл, поправьте его в Word и загрузите обратно. Метки в двойных фигурных скобках сохраняются.",
+        }
+
+    def __init__(self, *args, subsystem=None, **kwargs):
+        self.subsystem = subsystem
+        super().__init__(*args, **kwargs)
+
+    def clean_code(self):
+        code = (self.cleaned_data.get("code") or "").strip()
+        if self.subsystem:
+            taken = PrintTemplate.objects.filter(subsystem=self.subsystem, code=code)
+            if self.instance.pk:
+                taken = taken.exclude(pk=self.instance.pk)
+            if taken.exists():
+                raise forms.ValidationError("Шаблон с таким кодом уже есть.")
+        return code
+
+    def clean_template_file(self):
+        upload = self.cleaned_data.get("template_file")
+        if not upload or getattr(upload, "name", "") == getattr(self.instance, "template_file", None).name:
+            return upload
+        name = (getattr(upload, "name", "") or "").lower()
+        if name and not name.endswith(".docx"):
+            raise forms.ValidationError("Файл шаблона нужен в формате Word (.docx).")
+        return upload
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        if self.cleaned_data.get("remove_file") and not self.files.get("template_file"):
+            if obj.template_file:
+                obj.template_file.delete(save=False)
+            obj.template_file = ""
+        if commit:
+            obj.save()
+        return obj
 
 
 class ScanBatchForm(BootstrapFormMixin, forms.Form):

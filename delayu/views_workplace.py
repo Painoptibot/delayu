@@ -4,6 +4,8 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,7 +16,7 @@ from django.views.generic import CreateView, ListView, TemplateView, UpdateView
 
 from delayu.forms import TaskItemForm
 from delayu.forms_workplace import CabinetPrefsForm, CabinetProfileForm, FavoriteForm, SavedFilterForm
-from delayu.mixins import ModulePermissionMixin
+from delayu.mixins import ModulePermissionMixin, PlatformLayoutMixin
 from delayu.models import (
     ActivityEvent,
     BPMTask,
@@ -25,7 +27,7 @@ from delayu.models import (
     TaskItem,
     UserProfile,
 )
-from delayu.models_business import Correspondence, PROFILE_ATTRIBUTE_GROUPS
+from delayu.models_business import CabinetProfileField, Correspondence
 from delayu.services import studio
 from delayu.services.access import user_can
 from delayu.services.workplace import cabinet_stats, gantt_rows, log_activity, today_inbox_preview
@@ -47,32 +49,40 @@ class CabinetView(ModulePermissionMixin, TemplateView):
             messages.error(request, "Нет прав на изменение профиля.")
             return redirect("platform-cabinet")
         profile, _ = UserProfile.objects.get_or_create(user=request.user)
-        preset = request.POST.get("avatar_preset")
+        from delayu.services.cabinet_fields import ensure_cabinet_field_storage
+
+        ensure_cabinet_field_storage()
+        preset = (request.POST.get("avatar_preset") or "").strip()
         upload = request.FILES.get("avatar")
-        if preset and preset.startswith("img/avatars/"):
+        if upload:
+            from django.core.files.storage import default_storage
+            from django.utils import timezone
+
+            ext = upload.name.rsplit(".", 1)[-1].lower()[:8]
+            if ext not in ("png", "jpg", "jpeg", "webp", "gif"):
+                messages.error(request, "Допустимы изображения PNG, JPG или WebP.")
+            else:
+                prefs = dict(profile.theme_prefs or {})
+                stamp = timezone.now().strftime("%Y%m%d%H%M%S")
+                path = default_storage.save(
+                    f"avatars/user_{request.user.pk}_{stamp}.{ext}", upload
+                )
+                old = prefs.get("avatar_media") or ""
+                if old.startswith("avatars/") and old != path and default_storage.exists(old):
+                    default_storage.delete(old)
+                prefs["avatar_media"] = path
+                prefs.pop("avatar_static", None)
+                profile.theme_prefs = prefs
+                profile.save(update_fields=["theme_prefs", "updated_at"])
+                messages.success(request, "Фото профиля загружено.")
+        elif preset.startswith("img/avatars/"):
             prefs = dict(profile.theme_prefs or {})
             prefs["avatar_static"] = preset
             prefs.pop("avatar_media", None)
             profile.theme_prefs = prefs
             profile.save(update_fields=["theme_prefs", "updated_at"])
             messages.success(request, "Аватар обновлён.")
-        elif upload:
-            from django.core.files.storage import default_storage
-
-            ext = upload.name.rsplit(".", 1)[-1].lower()[:8]
-            if ext not in ("png", "jpg", "jpeg", "webp", "gif"):
-                messages.error(request, "Допустимы изображения PNG, JPG или WebP.")
-            else:
-                path = default_storage.save(
-                    f"avatars/user_{request.user.pk}.{ext}", upload
-                )
-                prefs = dict(profile.theme_prefs or {})
-                prefs["avatar_media"] = path
-                prefs.pop("avatar_static", None)
-                profile.theme_prefs = prefs
-                profile.save(update_fields=["theme_prefs", "updated_at"])
-                messages.success(request, "Фото профиля загружено.")
-        form = CabinetProfileForm(request.POST)
+        form = CabinetProfileForm(request.POST, subsystem=m.subsystem, profile=profile)
         if form.is_valid():
             form.save(request.user)
             log_activity(
@@ -83,9 +93,14 @@ class CabinetView(ModulePermissionMixin, TemplateView):
                 module_code="M07",
             )
             messages.success(request, "Данные профиля сохранены.")
-        else:
-            messages.error(request, "Проверьте поля формы.")
-        return redirect("platform-cabinet")
+            return redirect("platform-cabinet")
+        messages.error(request, "Проверьте поля формы.")
+        ctx = self.get_context_data()
+        ctx["profile_form"] = form
+        from delayu.services.cabinet_fields import profile_groups
+
+        ctx["profile_field_groups"] = profile_groups(form, request.user, profile, m.subsystem)
+        return self.render_to_response(ctx)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -108,24 +123,24 @@ class CabinetView(ModulePermissionMixin, TemplateView):
         profile, _ = UserProfile.objects.get_or_create(user=u)
         ctx["profile"] = profile
         prefs = profile.theme_prefs or {}
-        if prefs.get("avatar_media"):
-            from django.conf import settings
+        from delayu.services.user_avatar import avatar_url_for
 
-            ctx["avatar_url"] = settings.MEDIA_URL + prefs["avatar_media"]
-        elif prefs.get("avatar_static"):
-            from django.templatetags.static import static
-
-            ctx["avatar_url"] = static(prefs["avatar_static"])
-        else:
-            from django.templatetags.static import static
-
-            ctx["avatar_url"] = static("img/avatars/1.png")
+        ctx["avatar_url"] = avatar_url_for(u)
         ctx["avatar_presets"] = [f"img/avatars/{i}.png" for i in range(1, 9)]
-        ctx["avatar_preset_active"] = prefs.get("avatar_static", "img/avatars/1.png")
+        ctx["avatar_preset_active"] = "" if prefs.get("avatar_media") else (prefs.get("avatar_static") or "")
+        from delayu.services.cabinet_fields import (
+            ensure_cabinet_field_storage,
+            profile_groups,
+            user_configures_cabinet,
+        )
+
+        ensure_cabinet_field_storage()
         ctx["profile_form"] = CabinetProfileForm(
             initial=CabinetProfileForm.initial_from_user(u, profile),
             subsystem=m.subsystem,
+            profile=profile,
         )
+        ctx["can_configure_fields"] = user_configures_cabinet(u, m)
         ctx["memberships"] = SubsystemMembership.objects.filter(user=u).select_related(
             "subsystem", "role", "organization"
         )
@@ -143,41 +158,179 @@ class CabinetView(ModulePermissionMixin, TemplateView):
             assignee=u,
             is_deleted=False,
         ).order_by("-reg_date")[:6]
-        ctx["profile_field_groups"] = self._profile_field_groups(
-            ctx["profile_form"], u, profile
+        ctx["profile_field_groups"] = profile_groups(
+            ctx["profile_form"], u, profile, m.subsystem
         )
         return ctx
-
-    def _profile_field_groups(self, form, user, profile):
-        readonly = {
-            "username": user.username,
-            "is_active": "Да" if user.is_active else "Нет",
-            "last_login": (
-                timezone.localtime(user.last_login).strftime("%d.%m.%Y %H:%M")
-                if user.last_login
-                else "—"
-            ),
-            "must_change_password": "Да" if profile.must_change_password else "Нет",
-            "two_factor_enabled": "Да" if profile.two_factor_enabled else "Нет",
-        }
-        groups = []
-        for group in PROFILE_ATTRIBUTE_GROUPS:
-            items = []
-            for fname, label in group["fields"]:
-                if fname in readonly:
-                    items.append(
-                        {"label": label, "value": readonly[fname], "readonly": True}
-                    )
-                elif fname in form.fields:
-                    items.append({"field": form[fname]})
-            if items:
-                groups.append({"title": group["title"], "items": items})
-        return groups
 
 
 class CabinetAccountView(CabinetView):
     template_name = "platform/workplace/cabinet_account.html"
     cabinet_tab = "account"
+
+
+class _CabinetAdminMixin(LoginRequiredMixin, PlatformLayoutMixin):
+    def dispatch(self, request, *args, **kwargs):
+        from delayu.menu import get_active_membership
+        from delayu.services.cabinet_fields import (
+            ensure_cabinet_field_storage,
+            seed_cabinet_fields,
+            user_configures_cabinet,
+        )
+
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        ensure_cabinet_field_storage()
+        membership = get_active_membership(request.user)
+        if not user_configures_cabinet(request.user, membership):
+            raise PermissionDenied("Настройку полей личного кабинета выполняет администратор контура.")
+        seed_cabinet_fields(membership.subsystem)
+        self.membership = membership
+        return super().dispatch(request, *args, **kwargs)
+
+
+class CabinetFieldsView(_CabinetAdminMixin, TemplateView):
+    template_name = "platform/workplace/cabinet_fields.html"
+
+    def get_context_data(self, **kwargs):
+        from delayu.services.cabinet_fields import CabinetFieldConfigForm, cabinet_rows
+
+        self.page_title = "Поля личного кабинета"
+        ctx = super().get_context_data(**kwargs)
+        ctx["page_title"] = self.page_title
+        from delayu.models import Subsystem
+        from delayu.services.cabinet_fields import incomplete_cabinet_staff, removed_cabinet_fields, search_cabinet_staff
+
+        ctx["fields"] = cabinet_rows(self.membership.subsystem)
+        ctx["removed_fields"] = removed_cabinet_fields(self.membership.subsystem)
+        ctx["other_subsystems"] = Subsystem.objects.exclude(pk=self.membership.subsystem_id).order_by("name")
+        ctx["staff_query"] = (self.request.GET.get("staff") or "").strip()
+        ctx["staff_hits"] = search_cabinet_staff(self.membership.subsystem, ctx["staff_query"])
+        ctx["incomplete_staff"] = incomplete_cabinet_staff(self.membership.subsystem)
+        ctx["create_form"] = CabinetFieldConfigForm(initial={"group_title": "Дополнительно", "sort_order": 500})
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        from delayu.services.cabinet_fields import CabinetFieldConfigForm, cabinet_rows, next_field_code
+
+        if request.POST.get("action") == "restore":
+            from delayu.services.cabinet_fields import restore_cabinet_field
+
+            row = get_object_or_404(
+                CabinetProfileField,
+                pk=request.POST.get("field_id"),
+                subsystem=self.membership.subsystem,
+                is_removed=True,
+            )
+            restore_cabinet_field(row)
+            messages.success(request, f"Поле «{row.label}» снова в кабинете.")
+            return redirect("platform-cabinet-fields")
+        if request.POST.get("action") == "copy":
+            from delayu.models import Subsystem
+            from delayu.services.cabinet_fields import copy_cabinet_fields
+
+            target = get_object_or_404(Subsystem, pk=request.POST.get("target"))
+            copied = copy_cabinet_fields(self.membership.subsystem, target)
+            messages.success(request, f"В контур «{target.name}» скопировано полей: {copied}.")
+            return redirect("platform-cabinet-fields")
+        if request.POST.get("action") == "create":
+            form = CabinetFieldConfigForm(request.POST)
+            if not form.is_valid():
+                ctx = self.get_context_data()
+                ctx["create_form"] = form
+                messages.error(request, "Проверьте новое поле.")
+                return self.render_to_response(ctx)
+            data = form.cleaned_data
+            CabinetProfileField.objects.create(
+                subsystem=self.membership.subsystem,
+                code=next_field_code(self.membership.subsystem, data["label"]),
+                label=data["label"],
+                group_title=data["group_title"] or "Дополнительно",
+                field_type=data["field_type"],
+                is_builtin=False,
+                is_visible=bool(data["is_visible"]),
+                is_required=bool(data["is_required"]),
+                choices=data["choices"],
+                sort_order=data["sort_order"],
+            )
+            messages.success(request, "Поле добавлено в личный кабинет.")
+            return redirect("platform-cabinet-fields")
+        visible = {int(pk) for pk in request.POST.getlist("visible") if pk.isdigit()}
+        required = {int(pk) for pk in request.POST.getlist("required") if pk.isdigit()}
+        for row in cabinet_rows(self.membership.subsystem):
+            row.is_visible = row.pk in visible
+            row.is_required = row.pk in required and row.is_visible
+            row.save(update_fields=["is_visible", "is_required", "updated_at"])
+        messages.success(request, "Показ и обязательность сохранены.")
+        return redirect("platform-cabinet-fields")
+
+
+class CabinetFieldEditView(_CabinetAdminMixin, TemplateView):
+    template_name = "platform/workplace/cabinet_field_form.html"
+
+    def _row(self):
+        return get_object_or_404(
+            CabinetProfileField, pk=self.kwargs["pk"], subsystem=self.membership.subsystem
+        )
+
+    def get_context_data(self, **kwargs):
+        from delayu.services.cabinet_fields import CabinetFieldConfigForm
+
+        row = self._row()
+        self.page_title = f"Поле «{row.label}»"
+        ctx = super().get_context_data(**kwargs)
+        ctx["page_title"] = self.page_title
+        ctx["field_row"] = row
+        ctx["form"] = kwargs.get("form") or CabinetFieldConfigForm(
+            builtin=row.is_builtin,
+            initial={
+                "label": row.label,
+                "group_title": row.group_title,
+                "field_type": row.field_type,
+                "is_visible": row.is_visible,
+                "is_required": row.is_required,
+                "choices": row.choices,
+                "sort_order": row.sort_order,
+            },
+        )
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        from delayu.services.cabinet_fields import CabinetFieldConfigForm
+
+        row = self._row()
+        form = CabinetFieldConfigForm(request.POST, builtin=row.is_builtin, initial={"field_type": row.field_type})
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form=form))
+        data = form.cleaned_data
+        row.label = data["label"]
+        row.group_title = data["group_title"] or ("Профиль" if row.is_builtin else "Дополнительно")
+        if not row.is_builtin:
+            row.field_type = data["field_type"]
+            row.choices = data.get("choices") or ""
+        row.is_visible = bool(data.get("is_visible"))
+        row.is_required = bool(data.get("is_required")) and row.is_visible
+        row.sort_order = data["sort_order"]
+        row.save()
+        messages.success(request, "Поле сохранено.")
+        return redirect("platform-cabinet-fields")
+
+
+class CabinetFieldDeleteView(_CabinetAdminMixin, View):
+    def post(self, request, *args, **kwargs):
+        row = get_object_or_404(
+            CabinetProfileField, pk=kwargs["pk"], subsystem=self.membership.subsystem
+        )
+        label = row.label
+        if row.is_builtin:
+            row.is_removed = True
+            row.is_visible = False
+            row.is_required = False
+            row.save(update_fields=["is_removed", "is_visible", "is_required", "updated_at"])
+        else:
+            row.delete()
+        messages.success(request, f"Поле «{label}» удалено.")
+        return redirect("platform-cabinet-fields")
 
 
 class CabinetSecurityView(CabinetView):
@@ -198,6 +351,17 @@ class CabinetSessionRevokeView(CabinetView):
     def post(self, request, *args, **kwargs):
         from delayu.services.session_registry import revoke_session
 
+        if request.POST.get("others") == "1":
+            from delayu.services.session_registry import list_user_sessions, revoke_session
+
+            current = request.session.session_key or ""
+            closed = 0
+            for row in list_user_sessions(request.user, current_key=current):
+                if row["is_active"] and not row["is_current"]:
+                    if revoke_session(request.user, row["session_key"], current_key=current):
+                        closed += 1
+            messages.success(request, f"Завершено других сессий: {closed}.")
+            return redirect("platform-cabinet-security")
         key = request.POST.get("session_key", "")
         if revoke_session(request.user, key, current_key=request.session.session_key or ""):
             messages.success(request, "Сессия завершена.")
@@ -513,6 +677,7 @@ class TaskFormModalView(ModulePermissionMixin, View):
         if not pk:
             obj.assignee = obj.assignee or request.user
         obj.save()
+        _remember_task_dates(obj)
         log_activity(
             m.subsystem,
             request.user,
@@ -581,6 +746,20 @@ class TaskCreateView(ModulePermissionMixin, CreateView):
         kw["subsystem"] = _ctx_membership(self).subsystem
         return kw
 
+    def get_success_url(self):
+        nxt = self.request.POST.get("next") or self.request.GET.get("next")
+        if nxt == "kanban":
+            return reverse("platform-kanban")
+        if nxt == "gantt":
+            return reverse("platform-gantt")
+        return reverse("platform-today")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["page_title"] = "Новая задача"
+        ctx["next_target"] = self.request.GET.get("next") or self.request.POST.get("next") or ""
+        return ctx
+
     def form_valid(self, form):
         m = _ctx_membership(self)
         form.instance.subsystem = m.subsystem
@@ -595,11 +774,6 @@ class TaskCreateView(ModulePermissionMixin, CreateView):
             link_path=reverse("platform-task-edit", kwargs={"pk": form.instance.pk}),
         )
         return resp
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx["page_title"] = "Новая задача"
-        return ctx
 
 
 class TaskUpdateView(ModulePermissionMixin, UpdateView):
@@ -622,6 +796,11 @@ class TaskUpdateView(ModulePermissionMixin, UpdateView):
         ctx = super().get_context_data(**kwargs)
         ctx["page_title"] = "Задача"
         return ctx
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        _remember_task_dates(form.instance)
+        return response
 
 
 class CalendarView(ModulePermissionMixin, TemplateView):
@@ -693,20 +872,28 @@ class KanbanView(ModulePermissionMixin, TemplateView):
             {
                 "code": col[0],
                 "label": col[1],
-                "tasks": qs.filter(kanban_column=col[0]).select_related("assignee", "case")[:50],
+                "tasks": qs.filter(kanban_column=col[0]).select_related("assignee", "case").prefetch_related("references", "attachments")[:50],
             }
             for col in TaskItem.KanbanColumn.choices
         ]
-        ctx["can_change"] = user_can(self.request.user, "M10", "change")
+        ctx["can_change"] = user_can(self.request.user, "M10", "change") or user_can(
+            self.request.user, "M08", "change"
+        )
+        ctx["can_create"] = user_can(self.request.user, "M08", "create")
         return ctx
 
 
 class KanbanMoveView(ModulePermissionMixin, View):
     module_code = "M10"
-    required_action = "change"
+    required_action = "view"
 
     def post(self, request, pk):
         m = _ctx_membership(self)
+        if not (
+            user_can(request.user, "M10", "change") or user_can(request.user, "M08", "change")
+        ):
+            messages.error(request, "Недостаточно прав, чтобы перенести задачу.")
+            return redirect("platform-kanban")
         task = get_object_or_404(TaskItem, pk=pk, subsystem=m.subsystem)
         col = request.POST.get("column")
         if col in dict(TaskItem.KanbanColumn.choices):
@@ -728,6 +915,85 @@ class KanbanMoveView(ModulePermissionMixin, View):
         return redirect("platform-kanban")
 
 
+def _parse_posted_date(raw):
+    from datetime import datetime
+
+    text = (raw or "").strip()
+    if not text:
+        return None
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return False
+
+
+def _remember_task_dates(task):
+    """Срок, сохранённый в Ганте, остаётся и на связанном блоке карты."""
+    from delayu.models import MindBinding
+
+    binding = (
+        MindBinding.objects.filter(task=task, kind=MindBinding.Kind.TASK)
+        .select_related("node")
+        .first()
+    )
+    if not binding:
+        return
+    node = binding.node
+    node.start_on = task.start_date
+    node.due_on = task.due_date
+    node.save(update_fields=["start_on", "due_on"])
+
+
+class GanttUpdateView(ModulePermissionMixin, View):
+    module_code = "M11"
+    required_action = "view"
+
+    def post(self, request, pk):
+        m = _ctx_membership(self)
+        if not (
+            user_can(request.user, "M11", "change") or user_can(request.user, "M08", "change")
+        ):
+            messages.error(request, "Недостаточно прав, чтобы менять срок.")
+            return redirect("platform-gantt")
+        task = get_object_or_404(TaskItem, pk=pk, subsystem=m.subsystem)
+        start = _parse_posted_date(request.POST.get("start_date"))
+        due = _parse_posted_date(request.POST.get("due_date"))
+        if start is False or due is False:
+            messages.error(request, "Дата указана неверно.")
+            return redirect("platform-gantt")
+        raw_days = (request.POST.get("duration_days") or "").strip()
+        days = int(raw_days) if raw_days.isdigit() else None
+        if start and due and due < start:
+            messages.error(request, "Окончание не может быть раньше начала.")
+            return redirect("platform-gantt")
+        if start and due:
+            task.start_date = start
+            task.due_date = due
+            task.duration_days = (due - start).days + 1
+        elif start:
+            span = max(1, days or task.duration_days or 1)
+            task.start_date = start
+            task.duration_days = span
+            task.due_date = start + timedelta(days=span - 1)
+        elif due:
+            task.due_date = due
+            if task.start_date is None:
+                task.start_date = due
+            if task.due_date < task.start_date:
+                task.start_date = due
+            task.duration_days = (task.due_date - task.start_date).days + 1
+        elif days:
+            task.duration_days = max(1, days)
+            if task.start_date:
+                task.due_date = task.start_date + timedelta(days=task.duration_days - 1)
+        task.save()
+        _remember_task_dates(task)
+        messages.success(request, "Срок задачи сохранён.")
+        return redirect("platform-gantt")
+
+
 class GanttView(ModulePermissionMixin, TemplateView):
     module_code = "M11"
     template_name = "platform/workplace/gantt.html"
@@ -740,7 +1006,16 @@ class GanttView(ModulePermissionMixin, TemplateView):
         user = self.request.user if mine else None
         ctx["rows"] = gantt_rows(m.subsystem, user=user)
         ctx["filter_mine"] = mine
-        ctx["can_change"] = user_can(self.request.user, "M11", "change")
+        ctx["can_change"] = user_can(self.request.user, "M11", "change") or user_can(
+            self.request.user, "M08", "change"
+        )
+        ctx["can_create"] = user_can(self.request.user, "M08", "create")
+        pending = TaskItem.objects.filter(
+            subsystem=m.subsystem, completed_at__isnull=True, start_date__isnull=True, due_date__isnull=True
+        )
+        if user:
+            pending = pending.filter(assignee=user)
+        ctx["undated"] = pending.select_related("assignee").prefetch_related("references", "attachments")[:50]
         return ctx
 
 
@@ -861,9 +1136,11 @@ class FavoriteDeleteView(ModulePermissionMixin, View):
 
     def post(self, request, pk):
         m = _ctx_membership(self)
+        from django.http import Http404
+
         fav = get_object_or_404(Favorite, pk=pk, user=request.user)
         if fav.subsystem_id and fav.subsystem_id != m.subsystem_id:
-            return redirect("platform-favorites")
+            raise Http404("Закладка другого контура")
         fav.delete()
         messages.success(request, "Закладка удалена.")
         return redirect("platform-favorites")

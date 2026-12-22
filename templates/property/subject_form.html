@@ -1,0 +1,28 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <h4 class="mb-0">{{ page_title }}</h4>
+  <a class="btn btn-outline-secondary" href="{% if subject %}{% url 'property-subject-detail' subject.pk %}{% else %}{% url 'property-subjects' %}{% endif %}">← Назад</a>
+</div>
+<form method="post" class="card" novalidate>
+  {% csrf_token %}
+  <div class="card-body row g-3">
+    {% if form.non_field_errors %}
+    <div class="col-12">
+      <div class="alert alert-warning mb-0">
+        {{ form.non_field_errors }}
+        {% if duplicates %}<ul class="mb-0 mt-2">{% for d in duplicates %}<li><a href="{% url 'property-subject-detail' d.pk %}" target="_blank">{{ d.name }}</a>, ИНН {{ d.inn|default:"—" }}, ОГРН {{ d.ogrn|default:"—" }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% for field in form %}
+      {% if field.name != "confirm_duplicate" %}{% include "property/_field.html" with col="col-md-4" %}{% endif %}
+    {% endfor %}
+    {% if duplicates %}{% include "property/_field.html" with field=form.confirm_duplicate col="col-12" %}{% endif %}
+  </div>
+  <div class="card-footer"><button class="btn btn-primary" type="submit">Сохранить</button></div>
+</form>
+{% endblock %}

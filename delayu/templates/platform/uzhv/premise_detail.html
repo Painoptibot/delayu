@@ -1,0 +1,126 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}{{ premise }}{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=95">
+{% endblock %}
+{% block header_actions %}
+<div class="d-flex gap-2 flex-wrap">
+  <a href="{{ premise_back_url }}" class="btn btn-outline-secondary btn-sm">{{ premise_back_label }}</a>
+  {% if prev_premise %}<a href="{% url 'uzhv-premise-detail' prev_premise.pk %}{% if from_fund %}?from=fund{% endif %}" class="btn btn-outline-secondary btn-sm">← кв. {{ prev_premise.number }}</a>{% endif %}
+  {% if next_premise %}<a href="{% url 'uzhv-premise-detail' next_premise.pk %}{% if from_fund %}?from=fund{% endif %}" class="btn btn-outline-secondary btn-sm">кв. {{ next_premise.number }} →</a>{% endif %}
+  {% if can_change %}
+  <a href="{% url 'uzhv-premise-edit' premise.pk %}" class="btn btn-primary btn-sm">Изменить</a>
+  {% endif %}
+</div>
+{% endblock %}
+{% block card_body %}
+<div class="uzhv-card-full">
+<div class="uzhv-modal-badges mb-3">
+  <span class="badge bg-label-secondary">кв. {{ premise.number }}</span>
+  {% if premise.status == "free" %}<span class="badge bg-label-secondary">{{ premise.get_status_display }}</span>
+  {% elif premise.status == "occupied" %}<span class="badge bg-label-primary">{{ premise.get_status_display }}</span>
+  {% else %}<span class="badge bg-label-warning">{{ premise.get_status_display }}</span>{% endif %}
+  {% if saumi_key %}<span class="badge bg-label-secondary">САУМИ {{ saumi_key }}</span>{% endif %}
+  {% if saumi_closed %}<span class="badge bg-label-warning">Закрыт в САУМИ</span>{% endif %}
+  {% if premise.unfit_for_living %}<span class="badge bg-label-danger">Непригодно</span>{% endif %}
+  {% if saumi_unfit %}<span class="badge bg-label-danger" title="Признак САУМИ DO_NOT_LIVE">Не проживать</span>{% endif %}
+</div>
+<div class="row g-2 uzhv-modal-stats mb-3">
+  <div class="col-6 col-md-3"><div class="uzhv-modal-stat"><span class="uzhv-modal-stat-label">Площадь</span><span class="uzhv-modal-stat-value">{{ premise.area_sqm|default:"—" }}</span></div></div>
+  <div class="col-6 col-md-3"><div class="uzhv-modal-stat"><span class="uzhv-modal-stat-label">Жилая площадь</span><span class="uzhv-modal-stat-value">{{ saumi_living|default:"—" }}</span></div></div>
+  <div class="col-6 col-md-3"><div class="uzhv-modal-stat"><span class="uzhv-modal-stat-label">Комнат</span><span class="uzhv-modal-stat-value">{{ premise.rooms|default:"—" }}</span></div></div>
+  <div class="col-6 col-md-3"><div class="uzhv-modal-stat"><span class="uzhv-modal-stat-label">Этаж</span><span class="uzhv-modal-stat-value">{{ saumi_floor|default:"—" }}</span></div></div>
+  <div class="col-6 col-md-3"><div class="uzhv-modal-stat"><span class="uzhv-modal-stat-label">Лицевой счёт</span><span class="uzhv-modal-stat-value">{% if hide_personal %}скрыт{% elif premise.personal_account %}{{ premise.personal_account.account_number }}{% else %}—{% endif %}</span></div></div>
+  <div class="col-6 col-md-3"><div class="uzhv-modal-stat"><span class="uzhv-modal-stat-label">Кадастровый номер</span><span class="uzhv-modal-stat-value uzhv-card-stat-text">{{ saumi_cadastral|default:"—" }}</span></div></div>
+  <div class="col-6 col-md-3"><div class="uzhv-modal-stat"><span class="uzhv-modal-stat-label">Непригодность</span><span class="uzhv-modal-stat-value">{{ premise.unfit_decision_ref|default:"—" }}</span></div></div>
+  <div class="col-6 col-md-3"><div class="uzhv-modal-stat"><span class="uzhv-modal-stat-label">Дата решения</span><span class="uzhv-modal-stat-value">{{ premise.unfit_decision_at|date:"d.m.Y"|default:"—" }}</span></div></div>
+</div>
+
+<div class="uzhv-modal-section mb-3">
+  <div class="uzhv-modal-section-title"><i class="ri-file-list-3-line"></i> Сведения карточки</div>
+  <div class="uzhv-card-fields">
+    <div class="uzhv-card-field is-wide"><span>Дом</span><b><a href="{% url 'uzhv-building-detail' building.pk %}">{{ building.address }}</a></b></div>
+    <div class="uzhv-card-field"><span>Непригодно</span><b>{% if premise.unfit_for_living %}Да{% else %}Нет{% endif %}</b></div>
+    <div class="uzhv-card-field"><span>По назначению</span><b>{% if premise.usable_for_purpose %}Да{% else %}Нет{% endif %}</b></div>
+    <div class="uzhv-card-field"><span>Для сирот</span><b>{% if premise.specialized_orphan %}Да{% else %}Нет{% endif %}</b></div>
+    {% if premise.unfit_reason %}
+    <div class="uzhv-card-field is-wide"><span>Основание</span><b>{{ premise.unfit_reason }}</b></div>
+    {% endif %}
+  </div>
+</div>
+
+{% if okrug_row %}
+<div class="uzhv-modal-section mb-3">
+  <div class="uzhv-modal-section-title d-flex justify-content-between align-items-center">
+    <span><i class="ri-community-line"></i> Реестр округа</span>
+    {% if can_change %}<a href="{% url 'uzhv-fund-okrug-edit' okrug_row.pk %}" class="btn btn-sm btn-outline-secondary">Изменить строку реестра</a>{% endif %}
+  </div>
+  <div class="uzhv-card-fields">
+    <div class="uzhv-card-field"><span>Округ</span><b>{{ okrug_row.district_title }}</b></div>
+    <div class="uzhv-card-field"><span>Назначение</span><b>{{ okrug_row.purpose|default:"—" }}</b></div>
+    <div class="uzhv-card-field"><span>УК, ТСЖ</span><b>{{ okrug_row.uk_name|default:"—" }}</b></div>
+    <div class="uzhv-card-field"><span>Данные УК</span><b>{{ okrug_row.uk_data|default:"—" }}</b></div>
+    <div class="uzhv-card-field is-wide"><span>ФИО</span><b>{% if hide_personal %}скрыт{% else %}{{ okrug_row.residents|default:"—" }}{% endif %}</b></div>
+    <div class="uzhv-card-field"><span>Кол-во лиц</span><b>{{ okrug_row.resident_count|default:"—" }}</b></div>
+    <div class="uzhv-card-field is-wide"><span>Приватизация</span><b>{% if hide_personal %}скрыт{% else %}{{ okrug_row.privat_names|default:"—" }}{% endif %}{% if okrug_row.privat_number %} · {{ okrug_row.privat_number }}{% endif %}{% if okrug_row.privat_date %} · {{ okrug_row.privat_date }}{% endif %}</b></div>
+    <div class="uzhv-card-field is-wide"><span>Исключение из реестра</span><b>{{ okrug_row.exclude_info|default:"—" }}</b></div>
+    <div class="uzhv-card-field is-wide"><span>Права</span><b>{% if hide_personal %}скрыт{% else %}{{ okrug_row.rights_info|default:"—" }}{% endif %}</b></div>
+    <div class="uzhv-card-field is-wide"><span>Служебные ордера</span><b>{{ okrug_row.service_order|default:"—" }}</b></div>
+    <div class="uzhv-card-field"><span>Аварийность</span><b>{{ okrug_row.emergency|default:"—" }}</b></div>
+    <div class="uzhv-card-field"><span>Юстиция, БТИ</span><b>{{ okrug_row.justice_request|default:"—" }}</b></div>
+  </div>
+</div>
+{% endif %}
+
+{% if saumi_view %}
+<div class="uzhv-modal-section mb-3">
+  <div class="uzhv-modal-section-title"><i class="ri-database-2-line"></i> Данные САУМИ</div>
+  {% include "platform/uzhv/_saumi_facts.html" %}
+</div>
+{% endif %}
+
+{% include "platform/uzhv/_timeline.html" %}
+{% include "platform/uzhv/_saumi_history.html" %}
+
+<div class="uzhv-modal-section">
+  <div class="uzhv-modal-section-title">Договоры</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle uzhv-modal-table">
+      <thead><tr><th>Договор</th><th>Жилец</th><th>Дата</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for contract in premise_contracts %}
+        <tr>
+          <td>{{ contract.contract_number }}</td>
+          <td>{% if hide_personal %}скрыт{% else %}{{ contract.citizen.full_name }}{% endif %}</td>
+          <td>{{ contract.signed_at|date:"d.m.Y" }}</td>
+          <td>{% if contract.is_active %}Действует{% else %}Закрыт{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-muted text-center py-3">Договоров нет</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if packages %}
+<div class="uzhv-modal-section">
+  <div class="uzhv-modal-section-title">Пакеты возврата</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle uzhv-modal-table">
+      <thead><tr><th>Пакет</th><th>Решение</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for row in packages %}
+        <tr>
+          <td>{{ row.get_kind_display }}</td>
+          <td>{{ row.decision_number|default:"—" }}</td>
+          <td>{{ row.status_text }}{% if row.unlinked %} · нет связи с САУМИ{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+</div>
+{% endblock %}

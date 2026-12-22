@@ -1,0 +1,38 @@
+{% extends layout_path %}
+
+{% block title %}Возвраты — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Возвраты</h4>
+    <p class="text-muted mb-0">Заявки на возврат излишне уплаченных сумм. Заявка создаётся в карточке платежа, согласование — отдел учёта.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-payments' %}">← К поступлениям</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-sm {% if not filters.status %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?">Все</a>
+  {% for v, l in statuses %}<a class="btn btn-sm {% if filters.status == v %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?status={{ v }}">{{ l }}</a>{% endfor %}
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Заявка</th><th>Платёж</th><th class="text-end">Сумма</th><th>Основание</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for r in refunds %}
+        <tr>
+          <td class="text-nowrap">№ {{ r.number }}<div class="small text-muted">от {{ r.date|date:'d.m.Y' }}</div></td>
+          <td class="small"><a href="{% url 'property-payment-detail' r.payment_id %}">{{ r.payment }}</a><div class="text-muted">{{ r.payment.payer_name }}</div></td>
+          <td class="text-end text-nowrap">{{ r.amount }}</td>
+          <td class="small">{{ r.reason }}</td>
+          <td class="small">{{ r.get_status_display }}{% if r.paid_at %} {{ r.paid_at|date:'d.m.Y' }}{% endif %}
+            <div><a href="{% url 'property-refund-form' r.pk 'refund' %}">заявка</a> · <a href="{% url 'property-refund-form' r.pk 'order' %}">платёжное поручение</a></div></td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Заявок нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

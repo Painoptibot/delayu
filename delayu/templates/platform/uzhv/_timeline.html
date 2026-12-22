@@ -1,13 +1,21 @@
 {% if timeline %}
-<ul class="list-unstyled uzhv-timeline mb-0">
-  {% for e in timeline %}
-  <li class="mb-2 ps-3 border-start border-2 {% if e.kind == 'warning' %}border-warning{% elif e.kind == 'appeal' %}border-info{% elif e.kind == 'contract' %}border-success{% else %}border-primary{% endif %}">
-    <div class="small text-muted">{{ e.date|date:"d.m.Y" }}</div>
-    <div class="small">{{ e.title }}</div>
-    {% if e.modal_url %}
-    <a href="#" class="uzhv-modal-link small" data-modal-url="{{ e.modal_url }}" data-modal-title="{{ e.modal_title }}">{{ e.link_label }}</a>
-    {% endif %}
-  </li>
-  {% endfor %}
-</ul>
+<details class="uzhv-history">
+  <summary class="uzhv-history-summary">
+    <i class="ri-time-line" aria-hidden="true"></i>
+    <span>История</span>
+    <span class="uzhv-history-count">{{ timeline|length }}</span>
+    <span class="uzhv-history-preview">{{ timeline.0.date|date:"d.m.Y" }} · {{ timeline.0.title|truncatechars:72 }}</span>
+  </summary>
+  <div class="uzhv-history-list">
+    {% for e in timeline %}
+    <div class="uzhv-history-block">
+      <time class="uzhv-history-date" datetime="{{ e.date|date:'Y-m-d' }}">{{ e.date|date:"d.m.Y" }}</time>
+      <span class="uzhv-history-title">{{ e.title }}</span>
+      {% if e.modal_url %}
+      <a href="#" class="uzhv-modal-link uzhv-history-link" data-modal-url="{{ e.modal_url }}" data-modal-title="{{ e.modal_title }}">{{ e.link_label|default:"Открыть" }}</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</details>
 {% endif %}

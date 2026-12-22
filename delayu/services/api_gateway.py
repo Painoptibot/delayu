@@ -31,7 +31,7 @@ def verify_api_key(raw: str) -> ApiClientKey | None:
         return None
     key_hash = hashlib.sha256(raw.encode()).hexdigest()
     prefix = raw[:12]
-    return (
+    api_key = (
         ApiClientKey.objects.filter(
             key_hash=key_hash,
             key_prefix=prefix,
@@ -40,6 +40,11 @@ def verify_api_key(raw: str) -> ApiClientKey | None:
         .select_related("subsystem")
         .first()
     )
+    if not api_key:
+        return None
+    if api_key.expires_at and api_key.expires_at <= timezone.now():
+        raise ApiGatewayError("expired_api_key", "Срок ключа контура истёк")
+    return api_key
 
 
 def check_rate_limit(api_key: ApiClientKey) -> None:
@@ -103,10 +108,27 @@ def api_access(*, module_code: str = "M43", action: str = "view", public: bool =
 
                 if not user_can(user, module_code, action):
                     return JsonResponse({"error": "forbidden"}, status=403)
+            if api_key is not None:
+                allowed = list(api_key.allowed_modules or [])
+                if allowed and module_code not in allowed:
+                    return JsonResponse(
+                        {"error": "module_forbidden", "message": "Ключ не открывает этот модуль"},
+                        status=403,
+                    )
             request.api_user = user
             request.api_key = api_key
             request.api_subsystem = subsystem
-            return view_func(request, *args, **kwargs)
+            response = view_func(request, *args, **kwargs)
+            if api_key is not None:
+                from delayu.models import ApiCallLog
+
+                ApiCallLog.objects.create(
+                    subsystem=api_key.subsystem,
+                    api_key=api_key,
+                    path=request.path[:300],
+                    status_code=getattr(response, "status_code", 0),
+                )
+            return response
 
         return wrapper
 

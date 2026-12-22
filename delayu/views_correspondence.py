@@ -529,10 +529,29 @@ class PrintTemplateListView(ModulePermissionMixin, TemplateView):
         ctx = super().get_context_data(**kwargs)
         m = _ctx_membership(self)
         ctx["page_title"] = "Печатные формы"
+        from delayu.services.uzhv_documents import ensure_print_template_columns
+        from delayu.services.uzhv_file_templates import ensure_generated_file_templates
+
+        ensure_print_template_columns()
+
+        ensure_generated_file_templates(m.subsystem)
         ctx["templates"] = PrintTemplate.objects.filter(subsystem=m.subsystem).order_by("code")
         ctx["can_create"] = user_can(self.request.user, "M29", "create")
+        ctx["can_change"] = user_can(self.request.user, "M29", "change")
+        ctx["can_delete"] = user_can(self.request.user, "M29", "delete")
         ctx["nav_active"] = "print"
         return ctx
+
+    def post(self, request, *args, **kwargs):
+        m = _ctx_membership(self)
+        if request.POST.get("action") != "delete" or not user_can(request.user, "M29", "delete"):
+            messages.error(request, "Недостаточно прав, чтобы удалить шаблон.")
+            return redirect("platform-print-templates")
+        tpl = get_object_or_404(PrintTemplate, pk=request.POST.get("pk"), subsystem=m.subsystem)
+        name = tpl.name
+        tpl.delete()
+        messages.success(request, f"Шаблон «{name}» удалён.")
+        return redirect("platform-print-templates")
 
 
 class PrintTemplateCreateView(ModulePermissionMixin, TemplateView):
@@ -543,13 +562,14 @@ class PrintTemplateCreateView(ModulePermissionMixin, TemplateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["page_title"] = "Новая печатная форма"
-        ctx["form"] = kwargs.get("form") or PrintTemplateForm()
+        m = _ctx_membership(self)
+        ctx["form"] = kwargs.get("form") or PrintTemplateForm(subsystem=m.subsystem)
         ctx["nav_active"] = "print"
         return ctx
 
     def post(self, request, *args, **kwargs):
         m = _ctx_membership(self)
-        form = PrintTemplateForm(request.POST)
+        form = PrintTemplateForm(request.POST, request.FILES, subsystem=m.subsystem)
         if form.is_valid():
             tpl = form.save(commit=False)
             tpl.subsystem = m.subsystem
@@ -557,6 +577,58 @@ class PrintTemplateCreateView(ModulePermissionMixin, TemplateView):
             messages.success(request, "Шаблон сохранён.")
             return redirect("platform-print-templates")
         return self.render_to_response(self.get_context_data(form=form))
+
+
+class PrintTemplateEditView(ModulePermissionMixin, TemplateView):
+    module_code = "M29"
+    required_action = "change"
+    template_name = "platform/correspondence/print_form.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        m = _ctx_membership(self)
+        tpl = get_object_or_404(PrintTemplate, pk=kwargs["pk"], subsystem=m.subsystem)
+        ctx["page_title"] = f"Шаблон: {tpl.name}"
+        ctx["template_obj"] = tpl
+        ctx["form"] = kwargs.get("form") or PrintTemplateForm(instance=tpl, subsystem=m.subsystem)
+        ctx["nav_active"] = "print"
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        m = _ctx_membership(self)
+        tpl = get_object_or_404(PrintTemplate, pk=kwargs["pk"], subsystem=m.subsystem)
+        form = PrintTemplateForm(request.POST, request.FILES, instance=tpl, subsystem=m.subsystem)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Шаблон сохранён.")
+            return redirect("platform-print-templates")
+        return self.render_to_response(self.get_context_data(form=form))
+
+
+class PrintTemplateFileView(ModulePermissionMixin, View):
+    module_code = "M29"
+    required_action = "change"
+
+    def get(self, request, pk):
+        from django.http import FileResponse, HttpResponse
+
+        from delayu.services.uzhv_documents import text_to_docx_bytes
+
+        m = _ctx_membership(self)
+        tpl = get_object_or_404(PrintTemplate, pk=pk, subsystem=m.subsystem)
+        if tpl.template_file:
+            return FileResponse(
+                tpl.template_file.open("rb"),
+                as_attachment=True,
+                filename=tpl.template_file.name.rsplit("/", 1)[-1],
+            )
+        data = text_to_docx_bytes(tpl.name, tpl.body)
+        response = HttpResponse(
+            data,
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        response["Content-Disposition"] = f'attachment; filename="{tpl.code}.docx"'
+        return response
 
 
 class PrintTemplatePreviewView(ModulePermissionMixin, TemplateView):
@@ -603,6 +675,11 @@ class SignatureCenterView(ModulePermissionMixin, TemplateView):
         ) or user_can(self.request.user, "M30", "change") or user_can(
             self.request.user, "M05", "change"
         )
+        from delayu.models import SignaturePolicy
+
+        policy, _ = SignaturePolicy.objects.get_or_create(subsystem=m.subsystem)
+        ctx["signature_policy"] = policy
+        ctx["signature_modes"] = SignaturePolicy.Mode.choices
         ctx["nav_active"] = "signatures"
         return ctx
 
@@ -618,6 +695,30 @@ class SignatureCenterView(ModulePermissionMixin, TemplateView):
             return redirect("platform-signatures")
         ids = request.POST.getlist("doc_ids")
         action = request.POST.get("action", "sign_local")
+        if action == "policy":
+            from delayu.models import SignaturePolicy
+
+            mode = request.POST.get("mode")
+            allowed = {choice for choice, _label in SignaturePolicy.Mode.choices}
+            if mode not in allowed:
+                messages.error(request, "Неизвестный режим подписи.")
+                return redirect("platform-signatures")
+            policy, _ = SignaturePolicy.objects.get_or_create(subsystem=m.subsystem)
+            policy.mode = mode
+            policy.save(update_fields=["mode"])
+            from delayu.services import audit
+
+            audit.log_action(
+                request.user,
+                m.subsystem,
+                "signature.policy",
+                "SignaturePolicy",
+                policy.pk,
+                {"mode": mode},
+                request,
+            )
+            messages.success(request, "Режим подписи контура сохранён.")
+            return redirect("platform-signatures")
         if action == "kep_request":
             created = 0
             for doc_id in ids:
@@ -627,7 +728,14 @@ class SignatureCenterView(ModulePermissionMixin, TemplateView):
                 if not doc:
                     continue
                 req = create_signature_request(document=doc, requester=request.user)
-                send_to_signing(req)
+                try:
+                    send_to_signing(req)
+                except ValueError as exc:
+                    req.status = req.Status.FAILED
+                    req.error_text = str(exc)
+                    req.save(update_fields=["status", "error_text"])
+                    messages.error(request, str(exc))
+                    return redirect("platform-signatures")
                 created += 1
                 audit.log_action(
                     request.user,
@@ -658,8 +766,9 @@ class SignatureCenterView(ModulePermissionMixin, TemplateView):
                         actor=request.user,
                         document=doc,
                     )
-            except ValueError:
-                pass
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                return redirect("platform-signatures")
         messages.success(request, f"Подписано документов: {signed}.")
         return redirect("platform-signatures")
 
@@ -693,8 +802,14 @@ class GoskeyStubView(ModulePermissionMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        m = _ctx_membership(self)
         ctx["page_title"] = "Госключ и внешние УЦ"
         ctx["nav_active"] = "goskey"
+        from delayu.models import SignaturePolicy
+
+        policy, _ = SignaturePolicy.objects.get_or_create(subsystem=m.subsystem)
+        ctx["signature_policy"] = policy
+        ctx["kep_ready"] = policy.mode == SignaturePolicy.Mode.KEP
         return ctx
 
 

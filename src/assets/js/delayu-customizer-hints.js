@@ -2,17 +2,19 @@
 
 /** Переключатель подсказок модулей в панели «Настройка интерфейса». */
 (function () {
-  var STORAGE_KEY = 'delayuModuleHintsEnabled';
+  function storageKey() {
+    return (window.delayuModuleHints && window.delayuModuleHints.STORAGE_KEY) || 'delayuModuleHintsEnabled:v5';
+  }
 
   function isEnabled() {
-    return localStorage.getItem(STORAGE_KEY) !== '0';
+    return localStorage.getItem(storageKey()) !== '0';
   }
 
   function setEnabled(enabled) {
     if (window.delayuModuleHints && typeof window.delayuModuleHints.setEnabled === 'function') {
       window.delayuModuleHints.setEnabled(enabled);
     } else {
-      localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
+      localStorage.setItem(storageKey(), enabled ? '1' : '0');
       document.body.classList.toggle('delayu-module-hints-disabled', !enabled);
       var el = document.getElementById('delayuModuleHint');
       if (el && !enabled) el.remove();

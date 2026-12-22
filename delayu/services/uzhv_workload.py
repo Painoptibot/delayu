@@ -206,4 +206,7 @@ def assignee_workload_csv_rows(subsystem) -> list[list]:
                 item["total_overdue"],
             ]
         )
+    from delayu.services.uzhv_file_templates import apply_headers
+
+    apply_headers(subsystem, "uzhv_report_workload", "Нагрузка по исполнителям", rows)
     return rows

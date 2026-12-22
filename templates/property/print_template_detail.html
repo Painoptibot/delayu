@@ -1,0 +1,88 @@
+{% extends layout_path %}
+
+{% block title %}{{ name }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ name }}</h4>
+    <p class="text-muted mb-0">Код <code>{{ code }}</code> · {% if customized %}действует редакция заказчика{% else %}действует встроенная редакция{% endif %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'property-print-templates' %}">Все шаблоны</a>
+    <a class="btn btn-outline-primary" href="?download=current">Скачать действующий</a>
+    <a class="btn btn-primary" href="?download=sample">Образец документа</a>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-4">
+  <div class="col-xl-7">
+    {% if can_change %}
+    <div class="card mb-4">
+      <h5 class="card-header">Загрузить новую редакцию</h5>
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="upload">
+          {% include "property/_field.html" with field=form.file col="col-md-6" %}
+          {% include "property/_field.html" with field=form.note col="col-md-6" %}
+          <div class="col-12"><button class="btn btn-primary" type="submit">Проверить и загрузить</button></div>
+        </form>
+        <div class="small text-muted mt-3">
+          Перед заменой документ формируется по новому шаблону на данных подсистемы. Не принимаются: файл не DOCX, незакрытый блок
+          <code>{% templatetag openblock %} if {% templatetag closeblock %}</code>, сбой формирования. Метки, которых нет в данных формы, допускаются с предупреждением.
+          Для начала удобно скачать действующий шаблон и править его.
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    {% if unknown %}
+    <div class="alert alert-warning">В действующем шаблоне есть метки, которых нет в данных формы: {{ unknown|join:", " }}.</div>
+    {% endif %}
+    <div class="card mb-4">
+      <h5 class="card-header">Редакции</h5>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Сохранена</th><th>Автор</th><th>Комментарий</th><th></th></tr></thead>
+          <tbody>
+            {% for rev in revisions %}
+            <tr>
+              <td class="small text-nowrap">{{ rev.created_at|date:'d.m.Y H:i' }}</td>
+              <td class="small">{% if rev.author %}{{ rev.author.get_full_name|default:rev.author.username }}{% else %}—{% endif %}</td>
+              <td class="small">{{ rev.note }}</td>
+              <td class="text-end text-nowrap">
+                <a class="btn btn-sm btn-outline-secondary" href="?download={{ rev.pk }}">Скачать</a>
+                {% if can_change %}<form method="post" class="d-inline" onsubmit="return confirm('Вернуть эту редакцию? Действующая будет сохранена в истории.')">{% csrf_token %}<input type="hidden" name="action" value="restore"><input type="hidden" name="revision" value="{{ rev.pk }}"><button class="btn btn-sm btn-outline-primary" type="submit">Вернуть</button></form>{% endif %}
+              </td>
+            </tr>
+            {% empty %}<tr><td colspan="4" class="text-muted small">Замен ещё не было.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-body d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-secondary" href="?download=builtin">Скачать встроенный шаблон</a>
+        {% if can_change and customized %}<form method="post" onsubmit="return confirm('Заменить действующий шаблон встроенным? Действующий будет сохранён в истории.')">{% csrf_token %}<input type="hidden" name="action" value="reset"><button class="btn btn-sm btn-outline-danger" type="submit">Вернуть встроенный</button></form>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card mb-4">
+      <h5 class="card-header">Доступные метки</h5>
+      <div class="card-body small">
+        {% if sample_error %}<div class="text-danger mb-2">Образец не сформирован: {{ sample_error }}</div>{% endif %}
+        {% if available %}
+        <p class="text-muted">Значения — из образца на данных подсистемы. Фильтры: <code>|money</code>, <code>|date</code>, <code>|upper</code>, <code>|lower</code>. Условия: отдельный абзац <code>{% templatetag openblock %} if метка {% templatetag closeblock %}</code> … <code>{% templatetag openblock %} endif {% templatetag closeblock %}</code>. Строки таблицы: в первой ячейке строки <code>{% templatetag openblock %} for x in список {% templatetag closeblock %}</code>.</p>
+        <table class="table table-sm mb-0">
+          <tbody>{% for label, example in available %}<tr><td class="text-nowrap"><code>{{ label }}</code></td><td class="text-muted">{{ example }}</td></tr>{% endfor %}</tbody>
+        </table>
+        {% elif has_sample %}<p class="text-muted mb-0">Форма не передаёт меток.</p>
+        {% else %}<p class="text-muted mb-0">В подсистеме нет данных для образца этой формы — перечень меток появится после ввода данных. Метки встроенного шаблона: {{ used|join:", " }}.</p>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <h5 class="card-header">Метки действующего шаблона</h5>
+      <div class="card-body small">{% for u in used %}<code class="me-2">{{ u }}</code>{% empty %}<span class="text-muted">Меток нет.</span>{% endfor %}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

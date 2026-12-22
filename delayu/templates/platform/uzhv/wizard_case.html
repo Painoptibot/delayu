@@ -11,7 +11,7 @@
     </div>
     <div class="bs-stepper-content">
       <div id="uzhv-s1" class="content">
-        <div class="row g-0">
+        <div class="row g-3 uzhv-fields">
           {% include "platform/uzhv/_wizard_field.html" with field=form.citizen col=12 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.case_number col=6 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.registered_at col=6 %}
@@ -22,7 +22,7 @@
         </div>
       </div>
       <div id="uzhv-s2" class="content">
-        <div class="row g-0">
+        <div class="row g-3 uzhv-fields">
           {% include "platform/uzhv/_wizard_field.html" with field=form.category col=6 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.status col=6 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.income_verified col=6 %}
@@ -34,7 +34,7 @@
         </div>
       </div>
       <div id="uzhv-s3" class="content">
-        <div class="row g-0">
+        <div class="row g-3 uzhv-fields">
           {% include "platform/uzhv/_wizard_field.html" with field=form.assignee col=6 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.notes col=12 %}
         </div>

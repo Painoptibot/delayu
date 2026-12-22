@@ -1,0 +1,29 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ title }}</h4>
+    <p class="text-muted mb-0">{{ obj.reg_number }} — {{ obj.name }}</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-object-detail' obj.pk %}?tab={{ back_tab }}">← К карточке</a>
+</div>
+<form method="post" class="card" novalidate {% if multipart %}enctype="multipart/form-data"{% endif %}>
+  {% csrf_token %}
+  <div class="card-body row g-3">
+    {% if form.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ form.non_field_errors }}</div></div>{% endif %}
+    {% for field in form %}
+      {% if field.name|slice:":6" != "basis_" %}{% include "property/_field.html" with col="col-md-4" %}{% endif %}
+    {% endfor %}
+    {% if form.basis_field_names %}
+    <div class="col-12"><h6 class="text-uppercase text-muted mb-0 mt-2">Документ-основание</h6></div>
+    {% for field in form %}
+      {% if field.name|slice:":6" == "basis_" %}{% include "property/_field.html" with col="col-md-4" %}{% endif %}
+    {% endfor %}
+    {% endif %}
+  </div>
+  <div class="card-footer"><button class="btn btn-primary" type="submit">Сохранить</button></div>
+</form>
+{% endblock %}

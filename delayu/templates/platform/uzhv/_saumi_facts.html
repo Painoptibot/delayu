@@ -1,0 +1,35 @@
+{% if saumi_view %}
+<div class="uzhv-saumi-panel">
+  <div class="uzhv-saumi-head">
+    <div class="uzhv-saumi-address">{{ saumi_view.address }}</div>
+    <span class="badge bg-label-primary">ключ {{ saumi_view.key }}</span>
+  </div>
+  {% for group in saumi_view.groups %}
+  <section class="uzhv-saumi-group">
+    <div class="uzhv-modal-section-title"><i class="{{ group.icon }}"></i> {{ group.title }}</div>
+    {% if group.kind == "utilities" %}
+    <div class="uzhv-saumi-util">
+      {% for item in group.items %}
+      <span class="{% if item.on %}is-on{% else %}is-off{% endif %}">{{ item.label }}</span>
+      {% endfor %}
+    </div>
+    {% elif group.kind == "text" %}
+    <div class="uzhv-saumi-texts">
+      {% for item in group.items %}
+      <p><b>{{ item.label }}.</b> {{ item.value }}</p>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="uzhv-saumi-rows">
+      {% for item in group.items %}
+      <div class="uzhv-saumi-line{% if item.wide %} is-wide{% endif %}">
+        <span class="uzhv-saumi-label">{{ item.label }}</span>
+        <span class="uzhv-saumi-value">{{ item.value }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endif %}

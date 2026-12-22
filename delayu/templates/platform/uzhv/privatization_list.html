@@ -1,0 +1,131 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}Заявления на приватизацию{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block header_actions %}
+{% if can_create %}<a href="{% url 'uzhv-privatization-new' %}" class="btn btn-primary btn-sm">Новое заявление</a>{% endif %}
+<a href="{% url 'uzhv-contracts' %}" class="btn btn-outline-secondary btn-sm">Договоры</a>
+{% endblock %}
+{% block card_body %}
+<form method="get" class="uzhv-filter-form mb-2">
+  <div class="d-flex flex-wrap gap-2 align-items-end">
+    <div style="width:11rem">
+      <label class="form-label small mb-0" for="priv-fio">ФИО</label>
+      <input id="priv-fio" type="search" name="fio" value="{{ filters.fio }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:12rem">
+      <label class="form-label small mb-0" for="priv-address">Адрес</label>
+      <input id="priv-address" type="search" name="address" value="{{ filters.address }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:10rem">
+      <label class="form-label small mb-0" for="priv-number">Номер дела</label>
+      <input id="priv-number" type="search" name="number" value="{{ filters.number }}" class="form-control form-control-sm" placeholder="10-12.290">
+    </div>
+    <div style="width:10rem">
+      <label class="form-label small mb-0" for="priv-mfc">Номер МФЦ</label>
+      <input id="priv-mfc" type="search" name="mfc" value="{{ filters.mfc }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:10rem">
+      <label class="form-label small mb-0" for="priv-status">Результат</label>
+      <select id="priv-status" name="status" class="form-select form-select-sm">
+        <option value="">Все</option>
+        {% for val, label in statuses %}
+        <option value="{{ val }}"{% if filters.status == val %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="width:9.5rem">
+      <label class="form-label small mb-0" for="priv-from">Регистрация с</label>
+      <input id="priv-from" type="date" name="date_from" value="{{ filters.date_from }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:9.5rem">
+      <label class="form-label small mb-0" for="priv-to">Регистрация по</label>
+      <input id="priv-to" type="date" name="date_to" value="{{ filters.date_to }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:9.5rem">
+      <label class="form-label small mb-0" for="priv-ex-from">Исполнение с</label>
+      <input id="priv-ex-from" type="date" name="execution_from" value="{{ filters.execution_from }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:9.5rem">
+      <label class="form-label small mb-0" for="priv-ex-to">Исполнение по</label>
+      <input id="priv-ex-to" type="date" name="execution_to" value="{{ filters.execution_to }}" class="form-control form-control-sm">
+    </div>
+    <button class="btn btn-sm btn-outline-primary" type="submit">Найти</button>
+  </div>
+</form>
+{% if request.GET.deleted %}<div class="alert alert-success">Заявление удалено.</div>{% endif %}
+<p class="small text-muted mb-2">Жёлтые — на рассмотрении, срок с завтра по седьмой день. Красные — срок сегодня или просрочен. Плановая дата исполнения: регистрация плюс 59 календарных дней. Номер дела — тот же, что на бумажной папке.</p>
+<div id="uzhvListRegion">
+<div class="table-responsive card-datatable uzhv-table-wrap">
+  <table class="table table-hover align-middle uzhv-priv-table">
+    <colgroup>
+      <col class="uzhv-priv-col-actions">
+      <col class="uzhv-priv-col-address">
+      <col class="uzhv-priv-col-people">
+      <col class="uzhv-priv-col-date">
+      <col class="uzhv-priv-col-number">
+      <col class="uzhv-priv-col-delo">
+      <col class="uzhv-priv-col-date">
+      <col class="uzhv-priv-col-contract">
+      <col class="uzhv-priv-col-result">
+    </colgroup>
+    <thead>
+      <tr>
+        <th class="uzhv-row-icons"></th>
+        <th>Адрес</th>
+        <th>Заявители</th>
+        <th>Регистрация</th>
+        <th>Номер дела</th>
+        <th>РК ДЕЛО</th>
+        <th>Исполнение</th>
+        <th>Договор</th>
+        <th>Результат</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in contracts %}
+      <tr class="{% if c.deadline_tone == 'danger' %}table-danger{% elif c.deadline_tone == 'warning' %}table-warning{% endif %}">
+        <td class="text-nowrap uzhv-row-icons delayu-table-actions">
+          <a href="{% url 'uzhv-privatization-view' c.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Карточка"><i class="icon-base ri ri-eye-line icon-20px"></i></a>
+          {% if can_change %}<a href="{% url 'uzhv-privatization-card' c.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
+          <a href="{% url 'uzhv-privatization-view' c.pk %}?print=1" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Печать карточки"><i class="icon-base ri ri-printer-line icon-20px"></i></a>
+          {% if c.can_delete %}
+          <form method="post" action="{% url 'uzhv-privatization-card' c.pk %}" class="d-inline" onsubmit="return confirm('Удалить это заявление?');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <button class="btn btn-sm btn-icon btn-outline-danger rounded-pill" type="submit" title="Удалить"><i class="icon-base ri ri-delete-bin-7-line icon-20px"></i></button>
+          </form>
+          {% endif %}
+        </td>
+        <td class="uzhv-priv-address"><a href="{% url 'uzhv-privatization-view' c.pk %}">{% if c.premise %}{{ c.premise.building.address }}, кв. {{ c.premise.number }}{% else %}—{% endif %}</a></td>
+        <td class="uzhv-priv-people">
+          {% if c.applicants %}
+            {% for person in c.applicants %}
+            <div>{{ person.full_name }}{% if person.kinship %} <span class="text-muted">{{ person.kinship }}</span>{% endif %}{% if person.share %} <span class="text-muted">{{ person.share }}</span>{% endif %}</div>
+            {% endfor %}
+          {% else %}
+            {{ c.citizen.full_name }}
+          {% endif %}
+        </td>
+        <td class="text-nowrap">{% if c.received_on %}{{ c.received_on|date:"d.m.Y" }}{% else %}{{ c.signed_at|date:"d.m.Y" }}{% endif %}</td>
+        <td>{{ c.journal_number|default:"—" }}</td>
+        <td>{{ c.delo_number|default:"—" }}</td>
+        <td class="text-nowrap">{{ c.execution_on|date:"d.m.Y"|default:"—" }}</td>
+        <td>{{ c.contract_requisites|default:"—" }}</td>
+        <td>{% if c.result_label %}<span class="badge bg-label-primary rounded-pill">{{ c.result_label }}</span>{% else %}—{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="text-muted text-center py-4">Заявления не найдены</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "platform/uzhv/_pagination.html" %}
+</div>
+{% endblock %}
+{% block page_js %}
+{{ block.super }}
+{% include "platform/uzhv/_list_modal_js.html" %}
+{% endblock %}

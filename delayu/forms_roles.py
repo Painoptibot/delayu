@@ -9,10 +9,16 @@ from delayu.services.roles import PERM_ACTIONS, enabled_modules_for_subsystem, s
 class RoleBaseForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Role
-        fields = ["code", "name", "description"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+        fields = ["code", "name", "description", "hide_privatization_contracts"]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+            "hide_privatization_contracts": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
 
     def __init__(self, *args, subsystem=None, **kwargs):
+        from delayu.services.uzhv_roles import ensure_hide_privatization_column
+
+        ensure_hide_privatization_column()
         self.subsystem = subsystem
         super().__init__(*args, **kwargs)
         self._add_permission_fields()

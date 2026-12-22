@@ -38,7 +38,7 @@
     <div class="col-6 col-md-3">
       <div class="uzhv-modal-stat">
         <span class="uzhv-modal-stat-label">Инспектор</span>
-        <span class="uzhv-modal-stat-value">{{ inspection.inspector.get_full_name|default:inspection.inspector.username|default:"—" }}</span>
+        <span class="uzhv-modal-stat-value">{% if inspection.inspector %}{{ inspection.inspector.get_full_name|default:inspection.inspector.username }}{% else %}—{% endif %}</span>
       </div>
     </div>
     <div class="col-6 col-md-3">
@@ -68,6 +68,7 @@
         <dd>
           {% if inspection.building %}
           <a href="#" class="uzhv-modal-link" data-modal-url="{% url 'uzhv-building-modal' inspection.building_id %}" data-modal-title="{{ inspection.building.address }}">{{ inspection.building.address }}</a>
+          <a href="{% url 'uzhv-building-detail' inspection.building_id %}">Открыть карточку дома</a>
           {% else %}{{ inspection.counterparty_name|default:"—" }}{% endif %}
         </dd>
         <dt>Предмет</dt><dd>{{ inspection.check_subject|default:"—" }}</dd>

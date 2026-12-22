@@ -1,0 +1,139 @@
+{% extends layout_path %}
+
+{% block title %}Реестр имущества — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Реестр муниципального имущества</h4>
+    <p class="text-muted mb-0">Разделы и подразделы по приказу Минфина России № 163н. Найдено: {{ paginator.count|default:0 }}.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-extracts' %}">Журнал выписок</a>
+    <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}export=xlsx">Выгрузить в XLSX</a>
+    {% if can_create %}<a class="btn btn-outline-secondary" href="{% url 'property-import' %}">Импорт XLSX</a>
+    <a class="btn btn-primary" href="{% url 'property-object-kind' %}">Включить объект</a>{% endif %}
+  </div>
+</div>
+
+{% include "property/_messages.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-3">
+    <div class="card">
+      <div class="list-group list-group-flush" data-testid="rubricator">
+        <a class="list-group-item list-group-item-action d-flex justify-content-between {% if not current_subsection %}active{% endif %}"
+           href="?status={{ current_status }}">Все объекты <span>{{ total }}</span></a>
+        {% for section in rubricator %}
+        <a class="list-group-item list-group-item-action d-flex justify-content-between fw-medium {% if current_subsection == section.code %}active{% endif %}"
+           href="?status={{ current_status }}&subsection={{ section.code }}">{{ section.title }} <span>{{ section.count }}</span></a>
+        {% for sub in section.subs %}
+        <a class="list-group-item list-group-item-action d-flex justify-content-between ps-6 small {% if current_subsection == sub.code %}active{% endif %}"
+           href="?status={{ current_status }}&subsection={{ sub.code }}">{{ sub.code }}. {{ sub.title }} <span>{{ sub.count }}</span></a>
+        {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-9">
+    <div class="card mb-4">
+      <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+          <input type="hidden" name="subsection" value="{{ current_subsection }}">
+          <div class="col-md-5">
+            <label class="form-label" for="f-q">Поиск</label>
+            <input class="form-control" id="f-q" name="q" value="{{ filters.q }}" placeholder="Реестровый, кадастровый номер, наименование, адрес">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="f-kind">Вид объекта</label>
+            <select class="form-select" id="f-kind" name="kind">
+              <option value="">Все</option>
+              {% for value, label in kinds %}<option value="{{ value }}" {% if filters.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label" for="f-status">Статус</label>
+            <select class="form-select" id="f-status" name="status">
+              {% for value, label in statuses %}<option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              <option value="all" {% if current_status == 'all' %}selected{% endif %}>Все</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label" for="f-treasury">Казна</label>
+            <select class="form-select" id="f-treasury" name="treasury">
+              <option value="">—</option>
+              <option value="1" {% if filters.treasury == '1' %}selected{% endif %}>В казне</option>
+              <option value="0" {% if filters.treasury == '0' %}selected{% endif %}>Закреплено</option>
+            </select>
+          </div>
+          <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Найти</button>
+            <a class="btn btn-outline-secondary" href="{% url 'property-registry' %}">Сбросить</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <form method="post" action="{% url 'property-group-extract' %}" class="card" id="group-extract">
+      {% csrf_token %}
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th style="width:1%"></th>
+              <th>Реестровый номер</th>
+              <th>Наименование</th>
+              <th>Адрес</th>
+              <th>Кадастровый номер</th>
+              <th>Правообладатель</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for obj in objects %}
+            <tr>
+              <td><input class="form-check-input" type="checkbox" name="ids" value="{{ obj.pk }}" aria-label="Выбрать {{ obj.reg_number }}"></td>
+              <td class="text-nowrap"><a href="{% url 'property-object-detail' obj.pk %}">{{ obj.reg_number }}</a></td>
+              <td>{{ obj.name }}<div class="text-muted small">{{ obj.get_kind_display }}</div></td>
+              <td class="small">{{ obj.address|default:"—" }}</td>
+              <td class="text-nowrap small">{{ obj.cadastral_number|default:"—" }}</td>
+              <td class="small">{% if obj.holder %}{{ obj.holder }}{% elif obj.in_treasury %}Казна{% else %}—{% endif %}</td>
+              <td><span class="badge {% if obj.status == 'active' %}bg-label-primary{% else %}bg-label-secondary{% endif %}">{{ obj.get_status_display }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-muted">Объектов по условиям отбора нет.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if objects and can_create %}
+      <div class="card-body border-top row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label" for="ge-date">Выписка на дату</label>
+          <input class="form-control" type="date" id="ge-date" name="on_date" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="ge-recipient">Кому выдаётся</label>
+          <input class="form-control" id="ge-recipient" name="recipient">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="ge-purpose">Цель запроса</label>
+          <input class="form-control" id="ge-purpose" name="purpose">
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-outline-primary w-100" type="submit">Групповая выписка</button>
+        </div>
+      </div>
+      {% endif %}
+      {% if objects and can_egrn %}
+      <div class="card-body border-top d-flex flex-wrap align-items-center gap-3">
+        <button class="btn btn-outline-primary" type="submit" formaction="{% url 'property-egrn-request' %}" formnovalidate>Запросить выписки ЕГРН по отмеченным</button>
+        <span class="small text-muted">Ответы сравниваются с карточками; расхождения вносятся по решению пользователя.</span>
+      </div>
+      {% endif %}
+      {% include "property/_pagination.html" %}
+    </form>
+  </div>
+</div>
+{% endblock %}

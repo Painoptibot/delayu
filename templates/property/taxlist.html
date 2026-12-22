@@ -1,0 +1,59 @@
+{% extends layout_path %}
+
+{% block title %}Перечень по ст. 378.2 НК РФ — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h4 class="mb-1">Перечень по ст. 378.2 НК РФ</h4>
+  <p class="text-muted mb-0">Объекты, налог на имущество по которым исчисляется от кадастровой стоимости. Перечень утверждает край; здесь — сверка с реестром муниципального имущества.</p>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    {% if can_change %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Загрузить перечень</h6></div>
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data" class="row g-2">{% csrf_token %}
+          <div class="col-md-5"><label class="form-label" for="t-y">Год</label><input class="form-control" id="t-y" name="year" value="{{ next_year }}"></div>
+          <div class="col-md-7"><label class="form-label" for="t-a">Приказ</label><input class="form-control" id="t-a" name="act" placeholder="№ и дата приказа ДИО КК"></div>
+          <div class="col-12"><input class="form-control" type="file" name="file" accept=".xlsx,.csv" aria-label="Файл"></div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Загрузить и сверить</button></div>
+        </form>
+        <div class="form-text">Кадастровые номера распознаются в любой колонке. Повторная загрузка за год заменяет прежнюю.</div>
+      </div>
+    </div>
+    {% endif %}
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Загрузки</h6></div>
+      <ul class="list-group list-group-flush">
+        {% for i in imports %}<li class="list-group-item small"><a href="?show={{ i.pk }}">{{ i.year }} год</a> · строк {{ i.total }}, муниципальных {{ i.matched }}<div class="text-muted">{{ i.act|default:i.file_name }}</div></li>
+        {% empty %}<li class="list-group-item small text-muted">Перечни не загружались.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    {% if current %}
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Муниципальные объекты в перечне на {{ current.year }} год: {{ current.matched }} из {{ current.total }}</h6>
+        <a class="btn btn-sm btn-outline-secondary" href="?export={{ current.pk }}">Сверка (XLSX)</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>№</th><th>Кадастровый номер</th><th>Объект</th><th>Правообладатель</th></tr></thead>
+          <tbody>
+            {% for e in matched %}
+            <tr><td>{{ e.row }}</td><td class="text-nowrap">{{ e.cadastral_number }}</td><td class="small"><a href="{% url 'property-object-detail' e.object_id %}">{{ e.object.reg_number }}</a> {{ e.object.name }}</td><td class="small">{% if e.object.in_treasury %}Казна{% else %}{{ e.object.holder|default:"—" }}{% endif %}</td></tr>
+            {% empty %}<tr><td colspan="4" class="text-muted">Муниципальных объектов в перечне нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <div class="card"><div class="card-body text-muted">Загрузите перечень, утверждённый приказом департамента имущественных отношений края на очередной год: система отметит муниципальные объекты, налог по которым считается от кадастровой стоимости.</div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

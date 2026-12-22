@@ -47,7 +47,7 @@
     <div class="col-6 col-md-3">
       <div class="uzhv-modal-stat">
         <span class="uzhv-modal-stat-label">Исполнитель</span>
-        <span class="uzhv-modal-stat-value">{{ case.assignee.get_full_name|default:case.assignee.username|default:"—" }}</span>
+        <span class="uzhv-modal-stat-value">{% if case.assignee %}{{ case.assignee.get_full_name|default:case.assignee.username }}{% else %}—{% endif %}</span>
       </div>
     </div>
     <div class="col-6 col-md-3">
@@ -72,6 +72,8 @@
     <a href="{% url 'uzhv-deadlines' %}" class="btn btn-sm btn-outline-secondary"><i class="ri-calendar-line"></i> Сроки</a>
     {% include "platform/uzhv/_modal_qr_btn.html" with qr_entity="cases" qr_pk=case.pk qr_hint="Откроет учётное дело в списке" %}
   </div>
+
+  {% include "platform/uzhv/_case_timeline.html" %}
 
   {% if case.removed_at or case.category == "low_income" or case.income_verified %}
   <div class="uzhv-modal-section">
@@ -106,6 +108,13 @@
   </div>
   {% endif %}
 
+  {% if case.provided_premise_id %}
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Предоставленное помещение</div>
+    <a href="{% url 'uzhv-premise-detail' case.provided_premise_id %}">Открыть карточку квартиры</a>
+  </div>
+  {% endif %}
+
   {% if case.notes %}
   <div class="uzhv-modal-section">
     <div class="uzhv-modal-section-title"><i class="ri-sticky-note-line"></i> Примечание</div>
@@ -113,5 +122,4 @@
   </div>
   {% endif %}
 
-  {% include "platform/uzhv/_case_timeline.html" %}
 </div>

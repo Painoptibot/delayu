@@ -1,0 +1,70 @@
+{% extends "platform/_page.html" %}
+{% block title %}Сверка дат реестра{% endblock %}
+{% block header_actions %}
+<a href="{% url 'uzhv-fund-okrug' %}" class="btn btn-outline-primary btn-sm">К реестру</a>
+{% endblock %}
+{% block card_body %}
+<p class="text-muted small mb-3">Сверка двух дат реестра: какие строки добавились, какие исключены и какие поля изменились. Сейчас дат источника: {{ source_dates|length }}.</p>
+<form method="get" class="d-flex gap-2 flex-wrap align-items-center mb-3">
+  <select name="left" class="form-select form-select-sm w-auto">
+    {% for item in source_dates %}
+    <option value="{{ item }}" {% if left == item %}selected{% endif %}>{{ item }}</option>
+    {% endfor %}
+  </select>
+  <select name="right" class="form-select form-select-sm w-auto">
+    {% for item in source_dates %}
+    <option value="{{ item }}" {% if right == item %}selected{% endif %}>{{ item }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-sm btn-outline-primary" type="submit">Сверить</button>
+</form>
+{% if source_dates|length < 2 %}
+<p class="small">Вторая дата появится после следующей загрузки реестра. Тогда здесь будет видно, что добавилось, что исключили и что изменилось.</p>
+{% elif left == right %}
+<p class="small">Выберите две разные даты.</p>
+{% else %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted small">Добавлены</div><div class="fs-4">{{ added_total }}</div></div></div>
+  <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted small">Исключены</div><div class="fs-4">{{ excluded_total }}</div></div></div>
+  <div class="col-md-4"><div class="border rounded p-3"><div class="text-muted small">Изменены</div><div class="fs-4">{{ changed_total }}</div></div></div>
+</div>
+<h6>Добавлены</h6>
+<table class="table table-sm mb-4">
+  <thead><tr><th>Улица</th><th>Дом</th><th>Квартира</th><th>Площадь</th></tr></thead>
+  <tbody>
+    {% for item in added %}
+    <tr><td>{{ item.payload.street }}</td><td>{{ item.payload.house }}</td><td>{{ item.payload.flat }}</td><td>{{ item.payload.area }}</td></tr>
+    {% empty %}
+    <tr><td colspan="4" class="text-muted">Новых строк нет</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<h6>Исключены</h6>
+<table class="table table-sm mb-4">
+  <thead><tr><th>Улица</th><th>Дом</th><th>Квартира</th><th>Площадь</th></tr></thead>
+  <tbody>
+    {% for item in excluded %}
+    <tr><td>{{ item.payload.street }}</td><td>{{ item.payload.house }}</td><td>{{ item.payload.flat }}</td><td>{{ item.payload.area }}</td></tr>
+    {% empty %}
+    <tr><td colspan="4" class="text-muted">Исключённых строк нет</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<h6>Изменены</h6>
+<table class="table table-sm">
+  <thead><tr><th>Улица</th><th>Дом</th><th>Квартира</th><th>Поля</th></tr></thead>
+  <tbody>
+    {% for row in changed %}
+    <tr>
+      <td>{{ row.item.payload.street }}</td>
+      <td>{{ row.item.payload.house }}</td>
+      <td>{{ row.item.payload.flat }}</td>
+      <td>{% for diff in row.diffs %}{{ diff.title }}: {{ diff.old|default:"—" }} → {{ diff.new|default:"—" }}{% if not forloop.last %}; {% endif %}{% endfor %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="text-muted">Изменённых строк нет</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

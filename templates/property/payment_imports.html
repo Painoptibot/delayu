@@ -1,0 +1,55 @@
+{% extends layout_path %}
+
+{% block title %}Загрузка выписок — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Загрузка выписок</h4>
+    <p class="text-muted mb-0">Повторная загрузка того же файла отклоняется; платёж, уже загруженный из другого файла, пропускается как повтор.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-payments' %}">← К поступлениям</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-4 mb-4">
+  {% if can_create %}
+  <div class="col-lg-6">
+    <form method="post" enctype="multipart/form-data" class="card h-100" novalidate>
+      {% csrf_token %}
+      <div class="card-body row g-3 align-items-end">
+        {% include "property/_field.html" with field=form.file col="col-md-8" %}
+        <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Загрузить</button></div>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body small">
+        <div class="fw-semibold mb-1">Поддерживаемые форматы</div>
+        <div>Обмен с клиент-банком: текстовый файл 1CClientBankExchange (Windows-1251 или UTF-8), секции «СекцияДокумент».</div>
+        <div class="mt-1">Таблица XLSX / CSV: первая строка — заголовки. Распознаются колонки: {% for code, label in columns %}«{{ label }}»{% if not forloop.last %}, {% endif %}{% endfor %}.</div>
+        <div class="mt-1 text-muted">Форматы СУФД Федерального казначейства (выписка из лицевого счёта администратора доходов) подключаются по образцам файлов заказчика.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Загружено</th><th>Файл</th><th>Период</th><th class="text-end">Платежей</th><th class="text-end">Новых</th><th class="text-end">Повторов</th><th class="text-end">Разнесено</th><th class="text-end">Сумма</th></tr></thead>
+      <tbody>
+        {% for b in imports %}
+        <tr>
+          <td class="text-nowrap small">{{ b.created_at|date:'d.m.Y H:i' }}<div class="text-muted">{{ b.author|default:"" }}</div></td>
+          <td class="small"><a href="{% url 'property-payment-import-detail' b.pk %}">{{ b.file_name|default:"—" }}</a><div class="text-muted">{{ b.get_file_format_display }}</div></td>
+          <td class="small text-nowrap">{% if b.period_from %}{{ b.period_from|date:'d.m.Y' }} — {{ b.period_to|date:'d.m.Y' }}{% else %}—{% endif %}</td>
+          <td class="text-end">{{ b.total }}</td><td class="text-end">{{ b.created }}</td><td class="text-end">{{ b.duplicates }}</td>
+          <td class="text-end">{{ b.allocated }}</td><td class="text-end text-nowrap">{{ b.amount }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="8" class="text-muted">Выписок не загружали.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,232 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">Договор <a href="{% url 'property-contract-detail' suit.contract_id %}?tab=claims">{{ suit.contract.number }}</a> · {{ suit.defendant.name }}</div>
+    <h4 class="mb-1">{{ suit }}</h4>
+    <span class="badge {% if suit.status == 'closed' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ suit.get_status_display }}</span>
+    {% if suit.result %}<span class="badge bg-label-info">{{ suit.get_result_display }}</span>{% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-lawsuits' %}">← К искам</a>
+    <a class="btn btn-outline-primary" href="?doc=docx">Исковое заявление DOCX</a>
+    <a class="btn btn-outline-primary" href="?doc=calc">Расчёт XLSX</a>
+    <a class="btn btn-outline-primary" href="{% url 'property-ai-draft' 'lawsuit' suit.pk %}"><i class="icon-base ri ri-sparkling-line icon-18px me-1"></i>Черновик текста</a>
+    {% if can_change and active %}<a class="btn btn-outline-primary" href="{% url 'property-restructurings' %}?contract={{ suit.contract_id }}&lawsuit={{ suit.pk }}">Мировое соглашение</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Цена иска на {{ suit.on_date|date:'d.m.Y' }}</div><h5 class="mb-0">{{ suit.price|floatformat:2 }}</h5><div class="small text-muted">долг {{ suit.debt|floatformat:2 }}, пени {{ suit.penalty|floatformat:2 }}{% if suit.other %}, иное {{ suit.other|floatformat:2 }}{% endif %}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Госпошлина</div><h5 class="mb-0">{{ suit.state_duty|floatformat:2 }}</h5><div class="small text-muted">{% if suit.duty_exempt %}истец освобождён{% else %}уплачивается истцом{% endif %}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Долг по договору сегодня</div><h5 class="mb-0 {% if balance.debt > 0 %}text-danger{% endif %}">{{ balance.debt|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Пени сегодня</div><h5 class="mb-0">{{ balance.penalty|floatformat:2 }}</h5></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Сведения о деле</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Суд</th><td>{{ suit.court_name }}<div class="small text-muted">{{ suit.get_court_kind_display }}, {{ suit.get_procedure_display|lower }}</div></td></tr>
+            <tr><th class="fw-normal text-muted">Номер дела</th><td>{{ suit.case_number|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Ответчик</th><td>{{ suit.defendant.name }}<div class="small text-muted">ИНН {{ suit.defendant.inn|default:"—" }}{% if suit.defendant.ogrn %}, ОГРН {{ suit.defendant.ogrn }}{% endif %}</div></td></tr>
+            <tr><th class="fw-normal text-muted">Претензия</th><td>{% if suit.claim %}<a href="{% url 'property-claim-detail' suit.claim_id %}">{{ suit.claim }}</a>{% else %}—{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Требования</th><td class="small">{{ suit.demands }}</td></tr>
+            <tr><th class="fw-normal text-muted">Расчёт пошлины</th><td class="small">{{ suit.calc.duty_text }}</td></tr>
+            <tr><th class="fw-normal text-muted">Подан</th><td>{{ suit.filed_at|date:'d.m.Y'|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Принят</th><td>{{ suit.accepted_at|date:'d.m.Y'|default:"—" }}</td></tr>
+            {% if suit.closed_at %}<tr><th class="fw-normal text-muted">Завершён</th><td>{{ suit.closed_at|date:'d.m.Y' }}</td></tr>{% endif %}
+            <tr><th class="fw-normal text-muted">Юрист</th><td>
+              {% if can_change and active %}
+              <form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="action" value="lawyer">
+                <select class="form-select form-select-sm" name="lawyer" aria-label="Юрист"><option value="">Не назначен</option>{% for u in lawyers %}<option value="{{ u.pk }}" {% if suit.lawyer_id == u.pk %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select>
+                <button class="btn btn-sm btn-outline-primary" type="submit">OK</button>
+              </form>
+              {% else %}{{ suit.lawyer.get_full_name|default:suit.lawyer|default:"—" }}{% endif %}
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if can_change and suit.status == 'preparing' or can_change and suit.status == 'filed' %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Подача и принятие</h6></div>
+      <div class="card-body">
+        {% if suit.status == 'preparing' %}
+        <form method="post" class="row g-2 align-items-end mb-3">{% csrf_token %}<input type="hidden" name="action" value="file">
+          <div class="col-5"><label class="form-label" for="fl-day">Подан</label><input class="form-control" id="fl-day" type="date" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-4"><label class="form-label" for="fl-case">№ дела</label><input class="form-control" id="fl-case" name="case_number"></div>
+          <div class="col-3"><button class="btn btn-primary w-100" type="submit">Подан</button></div>
+        </form>
+        {% endif %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="accept">
+          <div class="col-5"><label class="form-label" for="ac-day">Принят к производству</label><input class="form-control" id="ac-day" type="date" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-4"><label class="form-label" for="ac-case">№ дела *</label><input class="form-control" id="ac-case" name="case_number" value="{{ suit.case_number }}" required></div>
+          <div class="col-3"><button class="btn btn-outline-primary w-100" type="submit">Принят</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Судебные заседания</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Дата</th><th>Инстанция</th><th>Результат</th></tr></thead>
+          <tbody>
+            {% for h in hearings %}
+            <tr>
+              <td class="text-nowrap">{{ h.starts_at|date:'d.m.Y H:i' }}<div class="small text-muted">{{ h.kind }}{% if h.room %} · зал {{ h.room }}{% endif %}</div></td>
+              <td class="small">{{ h.get_instance_display }}{% if h.judge %}<div class="text-muted">{{ h.judge }}</div>{% endif %}</td>
+              <td class="small">
+                {% if h.result %}{{ h.result|linebreaksbr }}
+                {% elif h.starts_at > now %}<span class="text-muted">назначено</span>
+                {% elif can_change and active %}
+                <form method="post" class="d-flex flex-wrap gap-1">{% csrf_token %}<input type="hidden" name="action" value="hearing_result"><input type="hidden" name="hearing" value="{{ h.pk }}">
+                  <input class="form-control form-control-sm" name="result" placeholder="Результат" required aria-label="Результат" style="min-width: 10rem">
+                  <input class="form-control form-control-sm" type="datetime-local" name="next_at" title="Отложено на" aria-label="Отложено на" style="width: 12rem">
+                  <button class="btn btn-sm btn-outline-primary" type="submit">Записать</button>
+                </form>
+                {% else %}<span class="text-muted">—</span>{% endif %}
+              </td>
+            </tr>
+            {% empty %}<tr><td colspan="3" class="text-muted">Заседаний нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if can_change and active %}
+      <div class="card-body border-top">
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="hearing">
+          {% include "property/_field.html" with field=hearing_form.starts_at col="col-md-4" %}
+          {% include "property/_field.html" with field=hearing_form.instance col="col-md-3" %}
+          {% include "property/_field.html" with field=hearing_form.kind col="col-md-5" %}
+          {% include "property/_field.html" with field=hearing_form.room col="col-md-3" %}
+          {% include "property/_field.html" with field=hearing_form.judge col="col-md-6" %}
+          <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">Назначить</button></div>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Решения</h6></div>
+      <div class="card-body">
+        {% for d in decisions %}
+        <div class="border-bottom pb-3 mb-3">
+          <div class="d-flex justify-content-between"><strong>{{ d.get_instance_display }}, решение от {{ d.decided_at|date:'d.m.Y' }}</strong><span class="badge bg-label-info">{{ d.get_result_display }}</span></div>
+          <div class="small">Долг {{ d.awarded_debt|floatformat:2 }} · пени {{ d.awarded_penalty|floatformat:2 }} · судебные расходы {{ d.awarded_costs|floatformat:2 }} · госпошлина в бюджет {{ d.duty_to_budget|floatformat:2 }} · пени до оплаты: {{ d.penalty_until_paid|yesno:"да,нет" }}</div>
+          {% if d.note %}<div class="small text-muted">{{ d.note }}</div>{% endif %}
+          <div class="small mt-1">
+            {% if d.applied_at %}<span class="text-success">Отражено в расчётах {{ d.applied_at|date:'d.m.Y H:i' }} ({{ d.applied_by|default:"—" }}), операций: {{ d.applied|length }}.</span>
+            {% elif d.effective_at %}Вступило в силу {{ d.effective_at|date:'d.m.Y' }}.
+              {% if can_apply %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="apply"><input type="hidden" name="decision" value="{{ d.pk }}"><button class="btn btn-sm btn-primary ms-2" type="submit">Отразить в расчётах</button></form>{% endif %}
+            {% elif can_change %}
+              <form method="post" class="d-flex gap-2 align-items-center">{% csrf_token %}<input type="hidden" name="action" value="effective"><input type="hidden" name="decision" value="{{ d.pk }}">
+                <span>Не вступило в силу.</span><input class="form-control form-control-sm" type="date" name="day" required aria-label="Дата вступления в силу" style="width: 10rem"><button class="btn btn-sm btn-outline-primary" type="submit">Вступило</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+        {% empty %}<p class="text-muted small">Решений нет.</p>{% endfor %}
+        {% if can_change and active %}
+        <details>
+          <summary class="mb-2">Внести решение суда</summary>
+          <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="decision">
+            {% include "property/_field.html" with field=decision_form.instance col="col-md-4" %}
+            {% include "property/_field.html" with field=decision_form.decided_at col="col-md-4" %}
+            {% include "property/_field.html" with field=decision_form.effective_at col="col-md-4" %}
+            {% include "property/_field.html" with field=decision_form.result col="col-md-6" %}
+            {% include "property/_field.html" with field=decision_form.penalty_until_paid col="col-md-6" %}
+            {% include "property/_field.html" with field=decision_form.awarded_debt col="col-md-3" %}
+            {% include "property/_field.html" with field=decision_form.awarded_penalty col="col-md-3" %}
+            {% include "property/_field.html" with field=decision_form.awarded_costs col="col-md-3" %}
+            {% include "property/_field.html" with field=decision_form.duty_to_budget col="col-md-3" %}
+            {% include "property/_field.html" with field=decision_form.note col="col-12" %}
+            <div class="col-12"><button class="btn btn-primary" type="submit">Внести решение</button>
+              <span class="small text-muted ms-2">Отказ во взыскании части долга списывает ранние начисления; пени выравниваются до присуждённых; судебные расходы начисляются отдельно, без пени.</span></div>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><h6 class="mb-0">Исполнительное производство</h6></div>
+  <div class="card-body">
+    {% for e in enforcements %}
+    <div class="border-bottom pb-3 mb-3">
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+        <strong>Лист {{ e.writ_number }} от {{ e.writ_date|date:'d.m.Y' }} на {{ e.amount|floatformat:2 }} руб.</strong>
+        <span class="badge bg-label-primary">{{ e.get_status_display }}</span>
+      </div>
+      <div class="small text-muted">{% if e.fssp_department %}{{ e.fssp_department }}{% endif %}{% if e.ip_number %} · ИП № {{ e.ip_number }}{% endif %} · поступило по договору с начала исполнения: {{ e.collected|floatformat:2 }}</div>
+      <ul class="small mb-2 mt-1">{% for ev in e.events.all %}<li>{{ ev.date|date:'d.m.Y' }} — {{ ev.text }}</li>{% endfor %}</ul>
+      {% if can_change and e.next_steps %}
+      <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="enf_step"><input type="hidden" name="enforcement" value="{{ e.pk }}">
+        <div class="col-md-3"><select class="form-select form-select-sm" name="status" aria-label="Этап">{% for v, l in e.next_steps %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        <div class="col-md-2"><input class="form-control form-control-sm" type="date" name="day" value="{{ today|date:'Y-m-d' }}" aria-label="Дата"></div>
+        <div class="col-md-3"><input class="form-control form-control-sm" name="fssp_department" placeholder="Отделение ФССП" value="{{ e.fssp_department }}" aria-label="Отделение ФССП"></div>
+        <div class="col-md-2"><input class="form-control form-control-sm" name="ip_number" placeholder="№ ИП" value="{{ e.ip_number }}" aria-label="Номер ИП"></div>
+        <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Записать</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% empty %}<p class="text-muted small">Исполнительных листов нет.</p>{% endfor %}
+    {% if can_change and decisions and active %}
+    <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="enforcement">
+      {% include "property/_field.html" with field=enforcement_form.writ_number col="col-md-4" %}
+      {% include "property/_field.html" with field=enforcement_form.writ_date col="col-md-3" %}
+      {% include "property/_field.html" with field=enforcement_form.amount col="col-md-3" %}
+      <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Зарегистрировать лист</button></div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if restructurings %}
+<div class="card mb-4">
+  <div class="card-header"><h6 class="mb-0">Мировые соглашения</h6></div>
+  <div class="card-body">{% for r in restructurings %}<div><a href="{% url 'property-restructuring-detail' r.pk %}">{{ r }}</a> — {{ r.get_status_display }}</div>{% endfor %}</div>
+</div>
+{% endif %}
+
+{% if can_change and active and suit.status != 'preparing' %}
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="close">
+      <div class="col-md-3"><label class="form-label" for="cl-day">Завершить дело</label><input class="form-control" id="cl-day" type="date" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+      <div class="col-md-5"><label class="form-label" for="cl-result">Итог</label><select class="form-select" id="cl-result" name="result"><option value="">Без изменения</option>{% for v, l in results %}<option value="{{ v }}" {% if suit.result == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><button class="btn btn-outline-danger w-100" type="submit">Завершить</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Долг по периодам на {{ suit.on_date|date:'d.m.Y' }}</h6></div>
+      <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Период</th><th>Срок</th><th class="text-end">Не оплачено</th></tr></thead>
+        <tbody>{% for r in unpaid %}<tr><td>{{ r.period }}</td><td>{{ r.due }}</td><td class="text-end">{{ r.rest }}</td></tr>{% empty %}<tr><td colspan="3" class="text-muted">Нет.</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Расчёт пени</h6></div>
+      <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Период</th><th class="text-end">Долг</th><th>С</th><th>По</th><th class="text-end">Дней</th><th class="text-end">Пени</th></tr></thead>
+        <tbody>{% for p in penalty_rows %}<tr><td>{{ p.period }}</td><td class="text-end">{{ p.debt }}</td><td>{{ p.from }}</td><td>{{ p.to }}</td><td class="text-end">{{ p.days }}</td><td class="text-end">{{ p.amount }}</td></tr>{% empty %}<tr><td colspan="6" class="text-muted">Нет.</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

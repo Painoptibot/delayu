@@ -1,0 +1,170 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block header_actions %}
+<a href="{% url 'uzhv-contract-privatization' %}" class="btn btn-outline-secondary btn-sm">К списку</a>
+{% if can_change %}
+<a href="{% url 'uzhv-privatization-card' contract.pk %}" class="btn btn-outline-primary btn-sm">Редактировать</a>
+{% endif %}
+<button class="btn btn-outline-secondary btn-sm" type="button" onclick="window.print()">Печать</button>
+{% endblock %}
+{% block card_body %}
+<article class="uzhv-passport">
+  <header class="uzhv-modal-hero uzhv-modal-hero--contract">
+    <div class="uzhv-modal-hero-body">
+      <h2 class="uzhv-modal-hero-title">{{ values.universal_number|default:contract.contract_number }}</h2>
+      <p class="uzhv-modal-hero-sub">
+        {% if address.street %}{{ address.street }}{% endif %}
+        {% if address.house %}, д. {{ address.house }}{% endif %}
+        {% if address.flat %}, кв. {{ address.flat }}{% endif %}
+        {% if address.okrug %} · {{ address.okrug }}{% endif %}
+      </p>
+      <div class="uzhv-modal-badges">
+        {% if contract.application_status %}
+        <span class="badge {% if contract.application_status == 'contract' %}bg-label-success{% elif contract.application_status == 'refusal' %}bg-label-danger{% elif contract.application_status == 'review' %}bg-label-warning{% else %}bg-label-secondary{% endif %}">{{ contract.get_application_status_display }}</span>
+        {% endif %}
+        {% if contract.notary %}<span class="badge bg-label-secondary">Нотариус</span>{% endif %}
+        {% if contract.in_deprivatization %}<span class="badge bg-label-secondary">Расприватизация</span>{% endif %}
+        {% if brief.executor %}<span class="badge bg-label-primary">Ведёт {{ brief.executor }}</span>{% endif %}
+      </div>
+    </div>
+  </header>
+
+  <div class="row g-2">
+    <div class="col-6 col-lg-3">
+      <div class="uzhv-modal-stat">
+        <span class="uzhv-modal-stat-label">Регистрация</span>
+        <span class="uzhv-modal-stat-value">{% if contract.received_on %}{{ contract.received_on|date:"d.m.Y" }}{% else %}{{ contract.signed_at|date:"d.m.Y"|default:"—" }}{% endif %}</span>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="uzhv-modal-stat">
+        <span class="uzhv-modal-stat-label">Исполнение</span>
+        <span class="uzhv-modal-stat-value">{{ contract.execution_on|date:"d.m.Y"|default:"—" }}</span>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="uzhv-modal-stat">
+        <span class="uzhv-modal-stat-label">Договор</span>
+        <span class="uzhv-modal-stat-value">{{ contract.contract_on|date:"d.m.Y"|default:"—" }}</span>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="uzhv-modal-stat">
+        <span class="uzhv-modal-stat-label">Выдача</span>
+        <span class="uzhv-modal-stat-value">{{ contract.issued_on|date:"d.m.Y"|default:"—" }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="uzhv-passport-split">
+    <section class="uzhv-modal-section">
+      <div class="uzhv-modal-section-title">Регистрация</div>
+      <div class="uzhv-modal-section-body">
+        <dl class="uzhv-modal-kv">
+          <dt>Время</dt><dd>{{ values.registered_time|default:"—" }}</dd>
+          <dt>Закреплено</dt><dd>{{ contract.assigned_on|date:"d.m.Y"|default:"—" }}</dd>
+          <dt>Номер РК</dt><dd>{{ contract.delo_number|default:"—" }}</dd>
+          <dt>Номер МФЦ</dt><dd>{{ contract.mfc_number|default:"—" }}</dd>
+          <dt>Номер договора</dt><dd>{{ contract.contract_requisites|default:"—" }}</dd>
+          <dt>Архив</dt><dd>{{ contract.archive_place|default:"—" }}</dd>
+        </dl>
+      </div>
+    </section>
+    <section class="uzhv-modal-section">
+      <div class="uzhv-modal-section-title">Адрес</div>
+      <div class="uzhv-modal-section-body">
+        <dl class="uzhv-modal-kv">
+          <dt>Улица</dt><dd>{{ address.street|default:"—" }}</dd>
+          <dt>Дом</dt><dd>{{ address.house|default:"—" }}</dd>
+          <dt>Округ</dt><dd>{{ address.okrug|default:"—" }}</dd>
+          <dt>Квартира</dt><dd>{{ address.flat|default:"—" }}</dd>
+          <dt>Общая площадь</dt><dd>{% if values.case_total_area %}{{ values.case_total_area }} м²{% else %}—{% endif %}</dd>
+          <dt>Жилая площадь</dt><dd>{% if values.case_living_area %}{{ values.case_living_area }} м²{% else %}—{% endif %}</dd>
+          <dt>Кадастровый номер</dt><dd>{{ values.case_cadastral|default:"—" }}</dd>
+          {% if building_cadastral %}<dt>КН дома</dt><dd>{{ building_cadastral }}</dd>{% endif %}
+        </dl>
+      </div>
+    </section>
+  </div>
+
+  <section class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Заявители</div>
+    <div class="uzhv-modal-section-body">
+      {% if family %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle uzhv-passport-table mb-0">
+          <thead>
+            <tr>
+              <th>ФИО</th>
+              <th>Родство</th>
+              <th>Дата рождения</th>
+              <th>Регистрация</th>
+              <th>В услуге</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in family %}
+            <tr>
+              <td>{{ row.member.full_name }}</td>
+              <td>{{ row.member.kinship|default:"—" }}</td>
+              <td>{{ row.member.birth_date|date:"d.m.Y"|default:"—" }}</td>
+              <td>{{ row.member.registration|default:"—" }}</td>
+              <td>{% if row.chosen %}Да{% else %}Нет{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% elif contract.citizen %}
+      <p class="mb-0">{{ contract.citizen.full_name }}</p>
+      {% else %}
+      <p class="mb-0 text-muted">Заявители не указаны.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Результат</div>
+    <div class="uzhv-modal-section-body">
+      <dl class="uzhv-modal-kv">
+        <dt>Дата результата</dt><dd>{{ contract.result_on|date:"d.m.Y"|default:"—" }}</dd>
+        <dt>Нотариус</dt><dd>{% if contract.notary %}Да{% else %}Нет{% endif %}</dd>
+        <dt>Расприватизация</dt><dd>{% if contract.in_deprivatization %}Участвует{% else %}Нет{% endif %}</dd>
+      </dl>
+      {% if contract.result_comment %}
+      <p class="uzhv-passport-comment">{{ contract.result_comment }}</p>
+      {% endif %}
+      {% if contract.application_status == "refusal" and refusal_selected %}
+      <div class="uzhv-passport-refusal">
+        <div class="uzhv-modal-section-title">Причины отказа</div>
+        <ul class="uzhv-passport-docs">
+          {% for name, label in reasons %}{% if name in refusal_selected %}<li>{{ label }}</li>{% endif %}{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if attachments %}
+  <section class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Файлы</div>
+    <div class="uzhv-modal-section-body">
+      <ul class="uzhv-passport-docs">
+        {% for item in attachments %}
+        <li><a href="{{ item.file.url }}">{{ item.title }}</a> <span class="text-muted">{{ item.uploaded_at|date:"d.m.Y" }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% endif %}
+</article>
+{% if autoprint %}
+<script>
+window.addEventListener("load", function () { window.print(); });
+</script>
+{% endif %}
+{% endblock %}

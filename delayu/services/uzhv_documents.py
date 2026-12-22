@@ -114,6 +114,7 @@ def render_template_body(body: str, context: dict[str, Any]) -> str:
 
 
 def get_uzhv_print_template(subsystem, code: str) -> PrintTemplate | None:
+    ensure_print_template_columns()
     return PrintTemplate.objects.filter(subsystem=subsystem, code=code, is_active=True).first()
 
 
@@ -224,6 +225,145 @@ def render_personal_account_document(account: HousingPersonalAccount) -> tuple[s
     )
     ctx["history_list"] = history_lines or "—"
     return tpl.name, render_template_body(tpl.body, ctx)
+
+
+_PRINT_COLUMNS_READY = False
+
+
+def ensure_print_template_columns() -> None:
+    """Колонки файла и формата без отдельного migrate: локальная схема расходится."""
+    global _PRINT_COLUMNS_READY
+    if _PRINT_COLUMNS_READY:
+        return
+    from django.db import connection
+
+    table = PrintTemplate._meta.db_table
+    with connection.cursor() as cursor:
+        existing = {col.name for col in connection.introspection.get_table_description(cursor, table)}
+        if "output_format" not in existing:
+            cursor.execute(
+                f"ALTER TABLE {table} ADD COLUMN output_format varchar(8) NOT NULL DEFAULT 'docx'"
+            )
+        if "template_file" not in existing:
+            cursor.execute(
+                f"ALTER TABLE {table} ADD COLUMN template_file varchar(100) NOT NULL DEFAULT ''"
+            )
+    _PRINT_COLUMNS_READY = True
+
+
+def _replace_paragraph(paragraph, context: dict) -> None:
+    source = paragraph.text or ""
+    if "{{" not in source:
+        return
+    updated = render_template_body(source, context)
+    if paragraph.runs:
+        paragraph.runs[0].text = updated
+        for run in paragraph.runs[1:]:
+            run.text = ""
+    else:
+        paragraph.add_run(updated)
+
+
+def fill_docx_bytes(source: bytes, context: dict) -> bytes:
+    from docx import Document
+
+    document = Document(io.BytesIO(source))
+    for paragraph in document.paragraphs:
+        _replace_paragraph(paragraph, context)
+    for table in document.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                for paragraph in cell.paragraphs:
+                    _replace_paragraph(paragraph, context)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def text_to_pdf_bytes(title: str, paragraphs: str) -> bytes:
+    from delayu.services.uzhv_export import _pdf_font_name, _pdf_paragraph
+
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.platypus import SimpleDocTemplate, Spacer
+
+    font = _pdf_font_name()
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=36, rightMargin=36, topMargin=36, bottomMargin=36)
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle("PrintTitle", parent=styles["Title"], fontName=font, fontSize=14, leading=18)
+    body_style = ParagraphStyle("PrintBody", parent=styles["Normal"], fontName=font, fontSize=11, leading=14)
+    story = [_pdf_paragraph(title, title_style), Spacer(1, 12)]
+    for block in (paragraphs or "").split("\n"):
+        story.append(_pdf_paragraph(block or " ", body_style))
+    doc.build(story)
+    return buffer.getvalue()
+
+
+def text_to_xlsx_bytes(title: str, paragraphs: str) -> bytes:
+    from delayu.services.uzhv_export import rows_to_xlsx_bytes
+
+    rows = [["Текст"]]
+    rows.extend([[line] for line in (paragraphs or "").splitlines()])
+    return rows_to_xlsx_bytes(rows, sheet_title=(title or "Документ")[:31])
+
+
+PRINT_FORMATS = {
+    "docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
+    "pdf": ("application/pdf", "pdf"),
+    "xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+    "txt": ("text/plain; charset=utf-8", "txt"),
+    "csv": ("text/csv; charset=utf-8", "csv"),
+}
+
+
+def render_print_bytes(template, title: str, text: str, context: dict | None, fmt: str) -> tuple[bytes, str, str]:
+    ensure_print_template_columns()
+    chosen = (fmt or getattr(template, "output_format", "") or "docx").lower()
+    if chosen not in PRINT_FORMATS:
+        chosen = "docx"
+    content_type, ext = PRINT_FORMATS[chosen]
+    context = context or {}
+    file_bytes = b""
+    stored = getattr(template, "template_file", None)
+    if stored:
+        try:
+            stored.open("rb")
+            file_bytes = stored.read()
+        except Exception:
+            file_bytes = b""
+        finally:
+            try:
+                stored.close()
+            except Exception:
+                pass
+    if chosen == "txt":
+        return (text or "").encode("utf-8"), content_type, ext
+    if chosen == "csv":
+        return ("\ufeff" + (text or "")).encode("utf-8"), content_type, ext
+    if file_bytes[:2] == b"PK" and chosen == "docx":
+        return fill_docx_bytes(file_bytes, context), content_type, ext
+    if chosen == "pdf":
+        source = text
+        if file_bytes[:2] == b"PK":
+            filled = fill_docx_bytes(file_bytes, context)
+            from docx import Document
+
+            source = "\n".join(p.text for p in Document(io.BytesIO(filled)).paragraphs)
+        return text_to_pdf_bytes(title, source), content_type, ext
+    if chosen == "xlsx":
+        return text_to_xlsx_bytes(title, text), content_type, ext
+    return text_to_docx_bytes(title, text), content_type, ext
+
+
+def http_print_response(template, title: str, text: str, context: dict | None, filename: str, fmt: str = ""):
+    from django.http import HttpResponse
+
+    data, content_type, ext = render_print_bytes(template, title, text, context, fmt)
+    response = HttpResponse(data, content_type=content_type)
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "-" for ch in filename) or "document"
+    response["Content-Disposition"] = f'attachment; filename="{safe}.{ext}"'
+    return response
 
 
 def text_to_docx_bytes(title: str, paragraphs: str) -> bytes:

@@ -1,0 +1,45 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <h4 class="mb-0">{{ page_title }}</h4>
+  <a class="btn btn-outline-secondary" href="{% url 'property-documents' %}">← К документам</a>
+</div>
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="card mb-4">
+    <div class="card-header"><h6 class="mb-0">Документ</h6></div>
+    <div class="card-body row g-3">
+      {% include "property/_field.html" with field=form.direction col="col-md-3" %}
+      {% include "property/_field.html" with field=form.category col="col-md-3" %}
+      {% include "property/_field.html" with field=form.file col="col-md-6" %}
+      {% include "property/_field.html" with field=form.title col="col-12" %}
+      {% include "property/_field.html" with field=form.summary col="col-12" %}
+      {% include "property/_field.html" with field=form.counterparty col="col-md-6" %}
+      {% include "property/_field.html" with field=form.ext_number col="col-md-3" %}
+      {% include "property/_field.html" with field=form.ext_date col="col-md-3" %}
+    </div>
+  </div>
+  <div class="card mb-4">
+    <div class="card-header"><h6 class="mb-0">Связи</h6></div>
+    <div class="card-body row g-3">
+      {% include "property/_field.html" with field=form.contract_number col="col-md-4" %}
+      {% include "property/_field.html" with field=form.object_number col="col-md-4" %}
+      {% include "property/_field.html" with field=form.subject_inn col="col-md-4" %}
+    </div>
+  </div>
+  <div class="card mb-4">
+    <div class="card-header"><h6 class="mb-0">Исполнение и согласование</h6></div>
+    <div class="card-body row g-3">
+      {% include "property/_field.html" with field=form.assignee col="col-md-4" %}
+      {% include "property/_field.html" with field=form.due_date col="col-md-4" %}
+      {% include "property/_field.html" with field=form.route col="col-md-4" %}
+      <div class="col-12 small text-muted">Исходящий и внутренний документ после создания направляется на согласование по маршруту, затем регистрируется и передаётся в СЭД. Входящий регистрируется и поручается исполнителю.</div>
+    </div>
+  </div>
+  <button class="btn btn-primary" type="submit">Создать</button>
+</form>
+{% endblock %}

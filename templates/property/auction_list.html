@@ -1,0 +1,65 @@
+{% extends layout_path %}
+
+{% block title %}Торги — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Торги</h4>
+    <p class="text-muted mb-0">Продажа имущества и земли, право аренды и размещения НТО: извещение, заявки и задатки, итоги, договор.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-privatization' %}">Планы приватизации</a>
+    <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}export=xlsx">Выгрузить XLSX</a>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'property-auction-create' %}">Новые торги</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  {% for s in summary.statuses %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <a class="card h-100 text-reset {% if filters.status == s.code %}border-primary{% endif %}" href="?status={{ s.code }}">
+      <div class="card-body py-3"><div class="text-muted small">{{ s.label }}</div><h5 class="mb-0">{{ s.count }}</h5></div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% if summary.deposits_due %}<div class="alert alert-warning">Задатки к возврату: {{ summary.deposits_due }}.</div>{% endif %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-5"><label class="form-label" for="a-q">Поиск</label><input class="form-control" id="a-q" name="q" value="{{ filters.q }}" placeholder="Номер, наименование, извещение, объект"></div>
+      <div class="col-md-3"><label class="form-label" for="a-purpose">Предмет</label>
+        <select class="form-select" id="a-purpose" name="purpose"><option value="">Все</option>{% for v, l in purposes %}<option value="{{ v }}" {% if filters.purpose == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2"><label class="form-label" for="a-status">Статус</label>
+        <select class="form-select" id="a-status" name="status"><option value="">Все</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Номер</th><th>Предмет и форма</th><th>Наименование</th><th>Извещение</th><th>Дата торгов</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for a in auctions %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-auction-detail' a.pk %}">{{ a.number }}</a></td>
+          <td class="small">{{ a.get_purpose_display }}<div class="text-muted">{{ a.get_form_display }}{% if a.electronic %}, электронно{% endif %}</div></td>
+          <td class="small">{{ a.title }}</td>
+          <td class="small">{{ a.notice_number|default:"—" }}</td>
+          <td>{{ a.auction_date|date:'d.m.Y'|default:"—" }}</td>
+          <td><span class="badge bg-label-primary">{{ a.get_status_display }}</span></td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Торгов нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

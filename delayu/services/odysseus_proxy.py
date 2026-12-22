@@ -4,7 +4,7 @@ from __future__ import annotations
 from urllib.parse import urljoin
 
 import httpx
-from django.http import HttpResponse, StreamingHttpResponse
+from django.http import HttpResponse
 
 from delayu.models_odysseus import OdysseusSettings
 
@@ -28,6 +28,33 @@ STRIP_RESPONSE_HEADERS = HOP_BY_HOP | {
     "x-frame-options",
     "content-security-policy",
 }
+
+# The browser already talks to Delayu. Forwarding these headers makes the
+# loopback workspace treat that visit as an external proxy and mark the
+# session cookie Secure, so the HTTP shell cannot keep the login.
+FORWARDED_CLIENT_HEADERS = {
+    "cf-connecting-ip",
+    "cf-ray",
+    "cf-visitor",
+    "forwarded",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-real-ip",
+}
+
+PROXY_MOUNT = "/ai/odysseus/proxy"
+
+
+def mount_location(location: str, upstream_base: str) -> str:
+    """Keep Odysseus redirects inside the Delayu shell."""
+    target = location or ""
+    base = (upstream_base or "").rstrip("/")
+    if base and target.startswith(base):
+        target = target[len(base):] or "/"
+    if target.startswith("/") and target != PROXY_MOUNT and not target.startswith(PROXY_MOUNT + "/"):
+        return PROXY_MOUNT + target
+    return location
 
 
 def path_allowed(cfg: OdysseusSettings, path: str) -> bool:
@@ -64,7 +91,7 @@ def proxy_request(request, *, cfg: OdysseusSettings, path: str):
     headers = {}
     for key, value in request.headers.items():
         lk = key.lower()
-        if lk in HOP_BY_HOP or lk == "host":
+        if lk in HOP_BY_HOP or lk in FORWARDED_CLIENT_HEADERS or lk == "host":
             continue
         headers[key] = value
     if cfg.auth_mode == OdysseusSettings.AuthMode.HEADER_BRIDGE:
@@ -77,13 +104,16 @@ def proxy_request(request, *, cfg: OdysseusSettings, path: str):
     body = request.body if method in {"POST", "PUT", "PATCH"} else None
     timeout = cfg.timeout_s or 30
 
-    with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+    with httpx.Client(timeout=timeout, follow_redirects=False) as client:
         upstream_resp = client.request(method, upstream, headers=headers, content=body)
 
     excluded = {h.lower() for h in STRIP_RESPONSE_HEADERS}
     response_headers = {
         k: v for k, v in upstream_resp.headers.items() if k.lower() not in excluded
     }
+    location = response_headers.get("location")
+    if location:
+        response_headers["location"] = mount_location(location, cfg.base_url)
     content_type = upstream_resp.headers.get("content-type", "application/octet-stream")
     return HttpResponse(
         upstream_resp.content,

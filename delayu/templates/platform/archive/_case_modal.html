@@ -13,7 +13,7 @@
 {% endif %}
 <div class="d-flex flex-wrap gap-2 mt-3">
   <a href="{% url 'platform-case-detail' case.pk %}" class="btn btn-sm btn-outline-primary">Карточка дела</a>
-  <a href="{% url 'platform-archive-case-export' case.pk %}" class="btn btn-sm btn-outline-secondary">Экспорт (заглушка)</a>
+  <a href="{% url 'platform-archive-case-export' case.pk %}" class="btn btn-sm btn-outline-secondary">Опись дела</a>
   {% if can_change %}
   <form method="post" action="{% url 'platform-archive-case-legal-hold' case.pk %}" class="d-inline">{% csrf_token %}
     {% if case.legal_hold %}

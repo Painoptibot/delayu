@@ -1,0 +1,36 @@
+{% extends layout_path %}
+
+{% block title %}Регламентный отчёт — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{% if sub %}Регламентный отчёт «{{ sub.name }}»{% else %}Новый регламентный отчёт{% endif %}</h4>
+    <p class="text-muted mb-0">{% if report %}Форма: {{ report.title }}{% else %}Выборка: {{ query_obj.name }}{% endif %}. Даты задаются относительно дня формирования.</p>
+  </div>
+  <a class="btn btn-outline-primary" href="{% url 'property-report-subscriptions' %}">К списку</a>
+</div>
+{% include "property/_messages.html" %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="card-body">
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <div class="row g-3">
+      {% include "property/_field.html" with field=form.name col="col-md-8" %}
+      {% include "property/_field.html" with field=form.fmt col="col-md-4" %}
+      {% for f in param_fields %}{% include "property/_field.html" with field=f col="col-md-4" %}{% endfor %}
+      {% include "property/_field.html" with field=form.frequency col="col-md-3" %}
+      {% include "property/_field.html" with field=form.run_hour col="col-md-3" %}
+      {% include "property/_field.html" with field=form.weekday col="col-md-3" %}
+      {% include "property/_field.html" with field=form.month_day col="col-md-3" %}
+      {% include "property/_field.html" with field=form.recipients col="col-md-6" %}
+      {% include "property/_field.html" with field=form.emails col="col-md-6" %}
+      {% include "property/_field.html" with field=form.is_active col="col-md-12" %}
+    </div>
+  </div>
+  <div class="card-footer d-flex gap-2">
+    <button class="btn btn-primary" type="submit">Сохранить</button>
+    <a class="btn btn-outline-secondary" href="{% url 'property-report-subscriptions' %}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

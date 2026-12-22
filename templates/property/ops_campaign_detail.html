@@ -1,0 +1,41 @@
+{% extends layout_path %}
+
+{% block title %}{{ campaign.title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div><h4 class="mb-1">{{ campaign.title }}</h4><p class="text-muted mb-0">{{ campaign.year }} · срок {{ campaign.deadline|date:'d.m.Y' }} · {{ campaign.get_status_display }}</p></div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-ops-campaigns' %}">← К списку</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Балансодержатель</th><th>Объект</th><th>Статус</th><th class="text-end">Балансовая</th><th class="text-end">Остаточная</th><th class="text-end">Ответ баланс.</th><th class="text-end">Ответ ост.</th>{% if can_change %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for i in items %}
+        <tr>
+          <td class="small">{% if i.holder %}{{ i.holder.name }}{% else %}—{% endif %}</td>
+          <td class="small"><a href="{% url 'property-object-detail' i.object_id %}">{{ i.object.reg_number }}</a></td>
+          <td>{{ i.get_status_display }}</td>
+          <td class="text-end">{% if i.balance %}{{ i.balance|floatformat:2 }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if i.residual %}{{ i.residual|floatformat:2 }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if i.reported_balance %}{{ i.reported_balance|floatformat:2 }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if i.reported_residual %}{{ i.reported_residual|floatformat:2 }}{% else %}—{% endif %}</td>
+          {% if can_change and campaign.status == 'open' %}
+          <td class="text-nowrap">
+            <form method="post" class="d-flex gap-1 align-items-center">{% csrf_token %}
+              <input type="hidden" name="item" value="{{ i.pk }}">
+              <input class="form-control form-control-sm" style="width:7rem" name="reported_balance" placeholder="баланс" value="{{ i.reported_balance|default_if_none:'' }}">
+              <input class="form-control form-control-sm" style="width:7rem" name="reported_residual" placeholder="ост." value="{{ i.reported_residual|default_if_none:'' }}">
+              <button class="btn btn-sm btn-outline-primary" type="submit">OK</button>
+            </form>
+          </td>
+          {% elif can_change %}<td></td>{% endif %}
+        </tr>
+        {% empty %}<tr><td colspan="8" class="text-muted">Позиций нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

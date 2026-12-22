@@ -1,5 +1,6 @@
 {% extends "platform/_page.html" %}
 {% load static %}
+{% load delayu_access %}
 {% block title %}Обзор АИС УЖВ{% endblock %}
 {% block card_body %}
 {% if show_uzhv_push_banner %}
@@ -14,7 +15,7 @@
 {% if uzhv_unread_notifications %}
 <div class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4" role="alert">
   <span><i class="ri-notification-3-line me-1"></i> Непрочитанных уведомлений по УЖВ: <strong>{{ uzhv_unread_notifications }}</strong></span>
-  <a href="{% url 'platform-notifications' %}?unread=1" class="btn btn-sm btn-warning">Открыть</a>
+  {% if user|nav_ok:"platform-notifications" %}<a href="{% url 'platform-notifications' %}?unread=1" class="btn btn-sm btn-warning">Открыть</a>{% endif %}
 </div>
 {% endif %}
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -30,33 +31,33 @@
   </form>
 </div>
 <div class="row g-3 mb-4">
-  <div class="col-sm-6 col-xl-3">
+  {% if user|nav_ok:"uzhv-cases" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-cases' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">На учёте / в очереди</span>
         <h3 class="mb-0">{{ stats.cases_active }}</h3>
       </div>
     </a>
-  </div>
-  <div class="col-sm-6 col-xl-3">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-citizens" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-citizens' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">Граждан в реестре</span>
         <h3 class="mb-0">{{ stats.citizens }}</h3>
       </div>
     </a>
-  </div>
-  <div class="col-sm-6 col-xl-3">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-fund" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-fund' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">МКД</span>
         <h3 class="mb-0">{{ stats.buildings }}</h3>
         <span class="small text-muted">свободно помещений: {{ stats.premises_free }}</span>
-        <span class="small d-block mt-1"><a href="{% url 'uzhv-fund-map' %}" class="text-primary" onclick="event.stopPropagation()"><i class="ri-map-2-line"></i> Карта жилфонда</a></span>
+        <span class="small d-block mt-1"><button type="button" class="btn btn-link btn-sm p-0 align-baseline" onclick="event.stopPropagation(); document.getElementById('uzhv-hub-map').scrollIntoView({behavior:'smooth', block:'start'});"><i class="ri-map-2-line"></i> К карте</button></span>
       </div>
     </a>
-  </div>
-  <div class="col-sm-6 col-xl-3">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-inspections" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-inspections' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">Проверки в работе</span>
@@ -66,16 +67,16 @@
         {% endif %}
       </div>
     </a>
-  </div>
-  <div class="col-sm-6 col-xl-3">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-resettlement" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-resettlement' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">Расселение (МКД)</span>
         <h3 class="mb-0">{{ stats.resettlement_buildings }}</h3>
       </div>
     </a>
-  </div>
-  <div class="col-sm-6 col-xl-3">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-appeals" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-appeals' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">Обращения в работе</span>
@@ -85,24 +86,24 @@
         {% endif %}
       </div>
     </a>
-  </div>
-  <div class="col-sm-6 col-xl-3">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-contracts" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-contracts' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">Договоров (активных)</span>
         <h3 class="mb-0">{{ stats.contracts_active }}</h3>
       </div>
     </a>
-  </div>
-  <div class="col-sm-6 col-xl-3">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-court-cases" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-court-cases' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">Судебные дела</span>
         <h3 class="mb-0">{{ stats.court_cases_open }}</h3>
       </div>
     </a>
-  </div>
-  <div class="col-sm-6 col-xl-3">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-interagency" %}<div class="col-sm-6 col-xl-3">
     <a href="{% url 'uzhv-interagency' %}" class="card h-100 text-body text-decoration-none">
       <div class="card-body">
         <span class="text-muted d-block mb-1">Межвед. запросы</span>
@@ -112,19 +113,41 @@
         {% endif %}
       </div>
     </a>
+  </div>{% endif %}
+</div>
+
+{% if user|nav_ok:"uzhv-fund" %}
+<div class="card mb-4" id="uzhv-hub-map">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+    <h5 class="mb-0"><i class="ri-map-2-line"></i> Карта жилфонда</h5>
+    <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+      <span><span class="badge rounded-pill" style="background:#7367f0">&nbsp;</span> исправный</span>
+      <span><span class="badge rounded-pill" style="background:#ff9f43">&nbsp;</span> расселение</span>
+      <span><span class="badge rounded-pill" style="background:#ff4c51">&nbsp;</span> аварийный</span>
+      <span class="badge bg-label-primary">{{ map_building_count }}</span>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div
+      data-uzhv-map
+      data-points="{{ map_points_json }}"
+      data-center="{{ map_center_json }}"
+      data-height="420"
+    ></div>
   </div>
 </div>
+{% endif %}
 
 <div class="row g-4 mb-4">
   <div class="col-12">
     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
       <h5 class="mb-0">Просроченные сроки{% if filter_assignee %} <span class="badge bg-label-warning">фильтр</span>{% endif %}</h5>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'uzhv-overdue-export' %}{% if filter_assignee %}?assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="ri-download-2-line"></i> CSV</a>
-        <a href="{% url 'uzhv-overdue-export' %}?format=xlsx{% if filter_assignee %}&amp;assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-success">XLSX</a>
-        <a href="{% url 'uzhv-appeals' %}?overdue=1{% if filter_assignee %}&amp;assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-danger">Обращения</a>
-        <a href="{% url 'uzhv-prescriptions' %}?overdue=1{% if filter_assignee %}&amp;assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-warning">Предписания</a>
-        <a href="{% url 'uzhv-interagency' %}?overdue=1{% if filter_assignee %}&amp;assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-warning">Межвед.</a>
+        {% if user|nav_ok:"uzhv-overdue-export" %}<a href="{% url 'uzhv-overdue-export' %}{% if filter_assignee %}?assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="ri-download-2-line"></i> CSV</a>
+        <a href="{% url 'uzhv-overdue-export' %}?format=xlsx{% if filter_assignee %}&amp;assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-success">XLSX</a>{% endif %}
+        {% if user|nav_ok:"uzhv-appeals" %}<a href="{% url 'uzhv-appeals' %}?overdue=1{% if filter_assignee %}&amp;assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-danger">Обращения</a>{% endif %}
+        {% if user|nav_ok:"uzhv-prescriptions" %}<a href="{% url 'uzhv-prescriptions' %}?overdue=1{% if filter_assignee %}&amp;assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-warning">Предписания</a>{% endif %}
+        {% if user|nav_ok:"uzhv-interagency" %}<a href="{% url 'uzhv-interagency' %}?overdue=1{% if filter_assignee %}&amp;assignee={{ filter_assignee }}{% endif %}" class="btn btn-sm btn-outline-warning">Межвед.</a>{% endif %}
       </div>
     </div>
     <div class="table-responsive uzhv-table-wrap">
@@ -138,7 +161,7 @@
             <td>{{ o.date|date:"d.m.Y" }}</td>
             <td><span class="badge bg-danger">{{ o.days_overdue }}</span></td>
             <td class="small">{{ o.assignee_label }}</td>
-            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{{ o.modal_url }}" data-modal-title="{{ o.modal_title }}"><i class="ri-eye-line"></i></button></td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{{ o.modal_url }}" data-modal-title="{{ o.modal_title }}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
           </tr>
           {% empty %}
           <tr><td colspan="6" class="text-muted">Просроченных сроков нет</td></tr>
@@ -154,10 +177,10 @@
     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
       <h5 class="mb-0">Сроки на 7 дней</h5>
       <div class="d-flex gap-2 align-items-center">
-        <a href="{% url 'uzhv-deadlines' %}" class="btn btn-sm btn-outline-primary">Календарь</a>
-        <a href="{% url 'uzhv-deadlines' %}?view=month" class="btn btn-sm btn-outline-secondary">Месяц</a>
-        <a href="{% url 'uzhv-deadlines-export' %}?days=30" class="btn btn-sm btn-outline-secondary">CSV</a>
-        <a href="{% url 'uzhv-deadlines-export' %}?format=ical&amp;days=60" class="btn btn-sm btn-outline-secondary">iCal</a>
+        {% if user|nav_ok:"uzhv-deadlines" %}<a href="{% url 'uzhv-deadlines' %}" class="btn btn-sm btn-outline-primary">Календарь</a>
+        <a href="{% url 'uzhv-deadlines' %}?view=month" class="btn btn-sm btn-outline-secondary">Месяц</a>{% endif %}
+        {% if user|nav_ok:"uzhv-deadlines-export" %}<a href="{% url 'uzhv-deadlines-export' %}?days=30" class="btn btn-sm btn-outline-secondary">CSV</a>
+        <a href="{% url 'uzhv-deadlines-export' %}?format=ical&amp;days=60" class="btn btn-sm btn-outline-secondary">iCal</a>{% endif %}
       </div>
     </div>
     <div class="table-responsive uzhv-table-wrap">
@@ -169,7 +192,7 @@
             <td><span class="badge bg-label-{% if d.is_overdue %}danger{% elif d.kind == 'court' %}info{% else %}primary{% endif %}">{{ d.type_label }}</span></td>
             <td>{{ d.title|truncatechars:55 }}</td>
             <td>{{ d.date|date:"d.m.Y" }}{% if d.is_overdue %} <span class="badge bg-danger">!</span>{% endif %}</td>
-            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{{ d.modal_url }}" data-modal-title="{{ d.modal_title }}"><i class="ri-eye-line"></i></button></td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{{ d.modal_url }}" data-modal-title="{{ d.modal_title }}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
           </tr>
           {% empty %}
           <tr><td colspan="4" class="text-muted">На ближайшую неделю сроков нет</td></tr>
@@ -181,7 +204,7 @@
 </div>
 
 <div class="row g-4 mb-4">
-  <div class="col-lg-4">
+  {% if user|nav_ok:"uzhv-cases" %}<div class="col-lg-4">
     <div class="d-flex justify-content-between align-items-center mb-2">
       <h5 class="mb-0">Мои дела</h5>
       <a href="{% url 'uzhv-cases' %}" class="btn btn-sm btn-outline-primary">Все</a>
@@ -194,7 +217,7 @@
           <tr data-modal-url="{% url 'uzhv-case-modal' c.pk %}" data-modal-title="Дело {{ c.case_number }}">
             <td><code>{{ c.case_number }}</code></td>
             <td>{{ c.citizen.full_name|truncatechars:25 }}</td>
-            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-case-modal' c.pk %}"><i class="ri-eye-line"></i></button></td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-case-modal' c.pk %}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
           </tr>
           {% empty %}
           <tr><td colspan="3" class="text-muted">Нет назначенных дел</td></tr>
@@ -202,8 +225,8 @@
         </tbody>
       </table>
     </div>
-  </div>
-  <div class="col-lg-4">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-appeals" %}<div class="col-lg-4">
     <div class="d-flex justify-content-between align-items-center mb-2">
       <h5 class="mb-0">Мои обращения</h5>
       <a href="{% url 'uzhv-appeals' %}" class="btn btn-sm btn-outline-primary">Все</a>
@@ -216,7 +239,7 @@
           <tr data-modal-url="{% url 'uzhv-appeal-modal' a.pk %}" data-modal-title="Обращение {{ a.appeal_number }}"{% if a.is_overdue %} class="table-danger"{% endif %}>
             <td><code>{{ a.appeal_number }}</code></td>
             <td>{{ a.due_date|date:"d.m.Y" }}</td>
-            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-appeal-modal' a.pk %}"><i class="ri-eye-line"></i></button></td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-appeal-modal' a.pk %}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
           </tr>
           {% empty %}
           <tr><td colspan="3" class="text-muted">Нет назначенных обращений</td></tr>
@@ -224,8 +247,8 @@
         </tbody>
       </table>
     </div>
-  </div>
-  <div class="col-lg-4">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-interagency" %}<div class="col-lg-4">
     <div class="d-flex justify-content-between align-items-center mb-2">
       <h5 class="mb-0">Просроченные межвед. запросы</h5>
       <a href="{% url 'uzhv-interagency' %}?overdue=1" class="btn btn-sm btn-outline-warning">Все</a>
@@ -239,7 +262,7 @@
             <td><code>{{ r.request_number }}</code></td>
             <td>{{ r.recipient_name|truncatechars:20 }}</td>
             <td>{{ r.due_date|date:"d.m.Y" }}</td>
-            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-interagency-modal' r.pk %}"><i class="ri-eye-line"></i></button></td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-interagency-modal' r.pk %}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
           </tr>
           {% empty %}
           <tr><td colspan="4" class="text-muted">Просроченных запросов нет</td></tr>
@@ -247,11 +270,11 @@
         </tbody>
       </table>
     </div>
-  </div>
+  </div>{% endif %}
 </div>
 
 <div class="row g-4 mb-4">
-  <div class="col-lg-6">
+  {% if user|nav_ok:"uzhv-appeals" %}<div class="col-lg-6">
     <div class="d-flex justify-content-between align-items-center mb-2">
       <h5 class="mb-0">Срочные обращения (≤ 5 дней)</h5>
       <a href="{% url 'uzhv-appeals' %}?overdue=1" class="btn btn-sm btn-outline-danger">Все просроченные</a>
@@ -265,7 +288,7 @@
             <td><code>{{ a.appeal_number }}</code></td>
             <td>{{ a.subject|truncatechars:35 }}</td>
             <td>{{ a.due_date|date:"d.m.Y" }}</td>
-            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-appeal-modal' a.pk %}"><i class="ri-eye-line"></i></button></td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-appeal-modal' a.pk %}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
           </tr>
           {% empty %}
           <tr><td colspan="4" class="text-muted">Нет срочных обращений</td></tr>
@@ -273,8 +296,8 @@
         </tbody>
       </table>
     </div>
-  </div>
-  <div class="col-lg-6">
+  </div>{% endif %}
+  {% if user|nav_ok:"uzhv-prescriptions" %}<div class="col-lg-6">
     <div class="d-flex justify-content-between align-items-center mb-2">
       <h5 class="mb-0">Просроченные предписания</h5>
       <a href="{% url 'uzhv-prescriptions' %}?overdue=1" class="btn btn-sm btn-outline-warning">Все</a>
@@ -288,7 +311,7 @@
             <td><code>{{ p.prescription_number }}</code></td>
             <td>{% if p.inspection.building %}{{ p.inspection.building.address|truncatechars:30 }}{% else %}—{% endif %}</td>
             <td>{{ p.due_date|date:"d.m.Y" }}</td>
-            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-prescription-modal' p.pk %}"><i class="ri-eye-line"></i></button></td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-prescription-modal' p.pk %}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
           </tr>
           {% empty %}
           <tr><td colspan="4" class="text-muted">Просроченных предписаний нет</td></tr>
@@ -296,7 +319,7 @@
         </tbody>
       </table>
     </div>
-  </div>
+  </div>{% endif %}
 </div>
 
 <div class="row g-4 mb-4">
@@ -324,19 +347,26 @@
   <div class="col-lg-7">
     <h5 class="mb-3">Быстрые действия</h5>
     <div class="d-flex flex-wrap gap-2">
-      {% if show_create_hub %}
+      {% if show_create_hub and user|nav_ok:"uzhv-create-hub" %}
       <a href="{% url 'uzhv-create-hub' %}" class="btn btn-primary btn-sm"><i class="ri-magic-line"></i> Мастер создания</a>
       {% endif %}
-      {% if can_create %}
+      {% if can_create and user|nav_ok:"uzhv-appeal-create" %}
       <a href="{% url 'uzhv-appeal-create' %}" class="btn btn-outline-primary btn-sm">+ Обращение</a>
+      {% endif %}
+      {% if can_create and user|nav_ok:"uzhv-case-create" %}
       <a href="{% url 'uzhv-case-create' %}" class="btn btn-outline-primary btn-sm">+ Учётное дело</a>
+      {% endif %}
+      {% if can_create and user|nav_ok:"uzhv-citizen-create" %}
       <a href="{% url 'uzhv-citizen-create' %}" class="btn btn-outline-primary btn-sm">+ Гражданин</a>
+      {% endif %}
+      {% if can_create and user|nav_ok:"uzhv-inspection-create" %}
       <a href="{% url 'uzhv-inspection-create' %}" class="btn btn-outline-primary btn-sm">+ Проверка</a>
-      <a href="{% url 'uzhv-building-create' %}" class="btn btn-outline-primary btn-sm">+ МКД</a>
+      {% endif %}
+      {% if can_create and user|nav_ok:"uzhv-interagency-create" %}
       <a href="{% url 'uzhv-interagency-create' %}" class="btn btn-outline-primary btn-sm">+ Межвед. запрос</a>
       {% endif %}
-      <a href="{% url 'uzhv-reports' %}" class="btn btn-outline-secondary btn-sm">Отчёты</a>
-      <a href="{% url 'platform-integrations' %}" class="btn btn-outline-secondary btn-sm">Интеграции</a>
+      {% if user|nav_ok:"uzhv-reports" %}<a href="{% url 'uzhv-reports' %}" class="btn btn-outline-secondary btn-sm">Отчёты</a>{% endif %}
+      {% if user|nav_ok:"platform-integrations" %}<a href="{% url 'platform-integrations' %}" class="btn btn-outline-secondary btn-sm">Интеграции</a>{% endif %}
     </div>
     <p class="small text-muted mt-3 mb-0"><kbd>↑</kbd> <kbd>↓</kbd> — выбор строки, <kbd>Enter</kbd> — карточка · <kbd>Ctrl+K</kbd> — поиск по системе</p>
   </div>
@@ -347,9 +377,9 @@
     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
       <h5 class="mb-0">Нагрузка по исполнителям</h5>
       <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'uzhv-report-export' 'workload' %}" class="btn btn-sm btn-outline-primary">CSV</a>
-        <a href="{% url 'uzhv-workload-export-xlsx' %}" class="btn btn-sm btn-outline-success">XLSX</a>
-        <a href="{% url 'uzhv-report-export-xlsx' 'workload' %}" class="btn btn-sm btn-outline-secondary">Отчёты</a>
+        {% if user|nav_ok:"uzhv-report-export" %}<a href="{% url 'uzhv-report-export' 'workload' %}" class="btn btn-sm btn-outline-primary">CSV</a>{% endif %}
+        {% if user|nav_ok:"uzhv-workload-export-xlsx" %}<a href="{% url 'uzhv-workload-export-xlsx' %}" class="btn btn-sm btn-outline-success">XLSX</a>{% endif %}
+        {% if user|nav_ok:"uzhv-report-export-xlsx" %}<a href="{% url 'uzhv-report-export-xlsx' 'workload' %}" class="btn btn-sm btn-outline-secondary">Отчёты</a>{% endif %}
       </div>
     </div>
     <div class="table-responsive uzhv-table-wrap">
@@ -368,12 +398,12 @@
         <tbody>
           {% for w in workload_rows %}
           <tr{% if w.total_overdue %} class="table-warning"{% endif %}>
-            <td><a href="{% url 'uzhv-assignee' w.user_id %}" class="text-body">{{ w.name }}</a></td>
-            <td>{% if w.cases_open %}<a href="{% url 'uzhv-cases' %}?assignee={{ w.user_id }}">{{ w.cases_open }}</a>{% else %}0{% endif %}</td>
-            <td>{% if w.appeals_open %}<a href="{% url 'uzhv-appeals' %}?assignee={{ w.user_id }}">{{ w.appeals_open }}</a>{% else %}0{% endif %}</td>
-            <td>{% if w.appeals_overdue %}<a href="{% url 'uzhv-appeals' %}?overdue=1&amp;assignee={{ w.user_id }}" class="badge bg-danger text-decoration-none">{{ w.appeals_overdue }}</a>{% else %}0{% endif %}</td>
-            <td>{% if w.prescriptions_overdue %}<a href="{% url 'uzhv-prescriptions' %}?overdue=1&amp;assignee={{ w.user_id }}" class="badge bg-warning text-decoration-none">{{ w.prescriptions_overdue }}</a>{% else %}0{% endif %}</td>
-            <td>{% if w.interagency_overdue %}<a href="{% url 'uzhv-interagency' %}?overdue=1&amp;assignee={{ w.user_id }}" class="badge bg-warning text-decoration-none">{{ w.interagency_overdue }}</a>{% else %}0{% endif %}</td>
+            <td>{% if user|nav_ok:"uzhv-assignee" %}<a href="{% url 'uzhv-assignee' w.user_id %}" class="text-body">{{ w.name }}</a>{% else %}{{ w.name }}{% endif %}</td>
+            <td>{% if w.cases_open and user|nav_ok:"uzhv-cases" %}<a href="{% url 'uzhv-cases' %}?assignee={{ w.user_id }}">{{ w.cases_open }}</a>{% else %}{{ w.cases_open|default:0 }}{% endif %}</td>
+            <td>{% if w.appeals_open and user|nav_ok:"uzhv-appeals" %}<a href="{% url 'uzhv-appeals' %}?assignee={{ w.user_id }}">{{ w.appeals_open }}</a>{% else %}{{ w.appeals_open|default:0 }}{% endif %}</td>
+            <td>{% if w.appeals_overdue and user|nav_ok:"uzhv-appeals" %}<a href="{% url 'uzhv-appeals' %}?overdue=1&amp;assignee={{ w.user_id }}" class="badge bg-danger text-decoration-none">{{ w.appeals_overdue }}</a>{% else %}{{ w.appeals_overdue|default:0 }}{% endif %}</td>
+            <td>{% if w.prescriptions_overdue and user|nav_ok:"uzhv-prescriptions" %}<a href="{% url 'uzhv-prescriptions' %}?overdue=1&amp;assignee={{ w.user_id }}" class="badge bg-warning text-decoration-none">{{ w.prescriptions_overdue }}</a>{% else %}{{ w.prescriptions_overdue|default:0 }}{% endif %}</td>
+            <td>{% if w.interagency_overdue and user|nav_ok:"uzhv-interagency" %}<a href="{% url 'uzhv-interagency' %}?overdue=1&amp;assignee={{ w.user_id }}" class="badge bg-warning text-decoration-none">{{ w.interagency_overdue }}</a>{% else %}{{ w.interagency_overdue|default:0 }}{% endif %}</td>
             <td><strong>{{ w.total_overdue }}</strong></td>
           </tr>
           {% empty %}
@@ -385,6 +415,7 @@
   </div>
 </div>
 
+{% if user|nav_ok:"uzhv-cases" %}
 <h5 class="mb-3">Последние учётные дела</h5>
 <div class="table-responsive">
   <table class="table table-hover align-middle">
@@ -406,7 +437,7 @@
         <td>{{ c.get_category_display }}</td>
         <td><span class="badge bg-label-primary">{{ c.get_status_display }}</span></td>
         <td>{{ c.queue_position|default:"—" }}</td>
-        <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-case-modal' c.pk %}"><i class="ri-eye-line"></i></button></td>
+        <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-case-modal' c.pk %}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
       </tr>
       {% empty %}
       <tr><td colspan="6" class="text-muted text-center py-4">Нет данных. Запустите <code>seed_uzhv</code>.</td></tr>
@@ -414,6 +445,7 @@
     </tbody>
   </table>
 </div>
+{% endif %}
 
 <div class="alert alert-info mt-4 mb-0">
   <strong>Контур подсистемы.</strong>

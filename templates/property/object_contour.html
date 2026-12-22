@@ -1,0 +1,267 @@
+{% extends layout_path %}
+
+{% block title %}Контур {{ obj.reg_number }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ obj.get_kind_display }} · {{ obj.cadastral_number|default:"кадастровый номер не указан" }}</div>
+    <h4 class="mb-1">Контур объекта {{ obj.reg_number }}</h4>
+    <p class="text-muted mb-0">{{ obj.name }}{% if obj.address %}, {{ obj.address }}{% endif %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-object-detail' obj.pk %}">← К карточке</a>
+    <a class="btn btn-outline-primary" href="{% url 'property-map' %}?focus={{ obj.pk }}">Общая карта</a>
+  </div>
+</div>
+
+{% include "property/_messages.html" %}
+
+{% for f in findings %}
+<div class="alert alert-warning py-2" data-finding="{{ f.code }}">{{ f.text }}
+  {% if f.code == 'overlap' %}{% for o in overlaps %}<a class="ms-2" href="{% url 'property-object-contour' o.object.pk %}">{{ o.object.reg_number }}</a>{% endfor %}{% endif %}
+</div>
+{% endfor %}
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card">
+      <div id="contour-map" style="height:560px" class="rounded"></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-4">
+      <div class="card-header pb-2"><h6 class="mb-0">Сведения о границах</h6></div>
+      <div class="card-body pt-0">
+        {% if contour %}
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% if is_line %}
+            <tr><th class="fw-normal text-muted">Длина по трассе</th><td>{{ contour.length_m|floatformat:"1g" }} м</td></tr>
+            <tr><th class="fw-normal text-muted">Длина по реестру</th><td>{% if obj.length_m %}{{ obj.length_m|floatformat:"-1g" }} м{% else %}не указана{% endif %}</td></tr>
+            {% else %}
+            <tr><th class="fw-normal text-muted">Площадь по контуру</th><td>{{ contour.area_m2|floatformat:"1g" }} кв. м</td></tr>
+            <tr><th class="fw-normal text-muted">Площадь по реестру</th><td>{% if obj.area %}{{ obj.area|floatformat:"-1g" }} кв. м{% else %}не указана{% endif %}</td></tr>
+            {% endif %}
+            {% for h in zone_hits %}<tr data-zone-hit="{{ h.zone.pk }}"><th class="fw-normal text-muted">Зона</th><td>{{ h.zone.name }} <span class="text-muted">(≈{{ h.value|floatformat:"-1g" }} {{ h.unit }})</span></td></tr>{% endfor %}
+            <tr><th class="fw-normal text-muted">Источник контура</th><td>{{ contour.get_source_display }}</td></tr>
+            <tr><th class="fw-normal text-muted">Обновлён</th><td>{{ contour.updated_at|date:"d.m.Y H:i" }}{% if contour.author %}, {{ contour.author }}{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Точка объекта</th><td>{% if point %}{{ point.get_source_display }}{% else %}не задана{% endif %}</td></tr>
+          </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted mb-0">Контур не задан. Объект показывается на карте точкой{% if can_change %}; нарисуйте границы на карте, загрузите файл GeoJSON{% if nspd_enabled %} или запросите контур в НСПД{% endif %}{% endif %}.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if nspd_check or nspd_enabled and contour and not is_line %}
+    <div class="card mb-4" data-nspd-block>
+      <div class="card-header pb-2"><h6 class="mb-0">Сверка с НСПД</h6></div>
+      <div class="card-body pt-0">
+        {% if nspd_check %}
+        <div class="alert alert-warning py-2 small" data-nspd-mismatch>Границы расходятся с НСПД (синий пунктир на карте).</div>
+        <table class="table table-sm mb-3">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Совпадение</th><td>{% widthratio nspd_check.iou 1 100 %} %</td></tr>
+            <tr><th class="fw-normal text-muted">Сдвиг центров</th><td>≈{{ nspd_check.shift_m|floatformat:"-1g" }} м</td></tr>
+            <tr><th class="fw-normal text-muted">Площадь по НСПД</th><td>{{ nspd_check.area_theirs|floatformat:"1g" }} кв. м</td></tr>
+            <tr><th class="fw-normal text-muted">Площадь по контуру</th><td>{{ nspd_check.area_ours|floatformat:"1g" }} кв. м</td></tr>
+          </tbody>
+        </table>
+        {% if can_change and nspd_enabled %}
+        <form method="post" class="mb-2" onsubmit="return confirm('Заменить контур границами НСПД?');">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="nspd">
+          <button class="btn btn-sm btn-outline-primary w-100" type="submit">Принять границы НСПД</button>
+        </form>
+        {% endif %}
+        {% else %}
+        <p class="text-muted small mb-2">Расхождений с НСПД не зафиксировано. Сверка не меняет контур: при расхождении ставится задача в очередь.</p>
+        {% endif %}
+        {% if can_change and nspd_enabled and contour and not is_line %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="nspd_compare">
+          <button class="btn btn-sm btn-outline-primary w-100" type="submit">Сверить с границами НСПД</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if can_change %}
+    <div class="card mb-4">
+      <div class="card-header pb-2"><h6 class="mb-0">Изменить контур</h6></div>
+      <div class="card-body pt-0">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button class="btn btn-sm btn-outline-primary" type="button" id="contour-draw">Нарисовать контур</button>
+          {% if obj.kind == 'structure' %}<button class="btn btn-sm btn-outline-primary" type="button" id="contour-draw-line">Нарисовать трассу</button>{% endif %}
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="contour-reset">Сбросить</button>
+        </div>
+        <form method="post" id="contour-save-form" class="mb-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save">
+          <input type="hidden" name="geometry" id="contour-geometry">
+          <button class="btn btn-primary w-100" type="submit" id="contour-save" disabled>Сохранить нарисованный контур</button>
+          <div class="form-text">Вершины можно перетаскивать; двойной щелчок по вершине удаляет её.</div>
+        </form>
+        <form method="post" enctype="multipart/form-data" class="mb-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save">
+          <label class="form-label small mb-1" for="contour-file">Файл GeoJSON ({% if obj.kind == 'structure' %}Polygon, LineString{% else %}Polygon / MultiPolygon{% endif %}, WGS-84)</label>
+          <div class="input-group">
+            <input class="form-control form-control-sm" type="file" id="contour-file" name="file" accept=".geojson,.json,application/geo+json,application/json" required>
+            <button class="btn btn-sm btn-outline-primary" type="submit">Загрузить</button>
+          </div>
+        </form>
+        {% if nspd_enabled %}
+        <form method="post" class="mb-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="nspd">
+          <button class="btn btn-sm btn-outline-primary w-100" type="submit">Запросить контур в НСПД по кадастровому номеру</button>
+        </form>
+        {% endif %}
+        {% if contour %}
+        <form method="post" onsubmit="return confirm('Удалить контур? Точка объекта останется.');">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="delete">
+          <button class="btn btn-sm btn-outline-danger w-100" type="submit">Удалить контур</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{{ geometry|json_script:"contour-data" }}
+{{ point_data|json_script:"contour-point" }}
+{{ zones_data|json_script:"contour-zones" }}
+{{ nspd_geometry|json_script:"contour-nspd" }}
+{% endblock %}
+
+{% block page_js %}
+{{ block.super }}
+<script>
+(function () {
+  var key = "{{ yandex_key|escapejs }}";
+  var canChange = {{ can_change|yesno:"true,false" }};
+  var geometry = JSON.parse(document.getElementById("contour-data").textContent);
+  var point = JSON.parse(document.getElementById("contour-point").textContent);
+  var zones = JSON.parse(document.getElementById("contour-zones").textContent);
+  var nspdGeometry = JSON.parse(document.getElementById("contour-nspd").textContent);
+  var hasFindings = {{ findings|length|yesno:"true,false" }};
+  var el = document.getElementById("contour-map");
+  var saveBtn = document.getElementById("contour-save");
+  var field = document.getElementById("contour-geometry");
+
+  function message(html) {
+    el.innerHTML = '<div class="d-flex h-100 align-items-center justify-content-center p-4"><div class="alert alert-warning mb-0">' + html + '</div></div>';
+  }
+  if (!key) { message("Ключ Яндекс.Карт не задан (YANDEX_MAPS_API_KEY). Контур можно загрузить файлом GeoJSON."); return; }
+
+  var script = document.createElement("script");
+  script.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(key) + "&lang=ru_RU";
+  script.onerror = function () { message("Не удалось загрузить Яндекс.Карты. Проверьте доступ к api-maps.yandex.ru."); };
+  script.onload = function () { ymaps.ready(init); };
+  document.head.appendChild(script);
+
+  function swap(ring) { return ring.map(function (c) { return [c[1], c[0]]; }); }
+  function polygonsOf(g) { return g.type === "Polygon" ? [g.coordinates] : g.coordinates; }
+  function linesOf(g) { return g.type === "LineString" ? [g.coordinates] : g.coordinates; }
+  var color = hasFindings ? "#c62828" : "#1f3a68";
+  var style = {fillColor: color, fillOpacity: 0.28, strokeColor: color, strokeWidth: 3};
+  var lineStyle = {strokeColor: color, strokeWidth: 5};
+
+  function init() {
+    var center = point ? [point.lat, point.lng] : [45.035, 38.975];
+    var map = new ymaps.Map(el, {center: center, zoom: 17, controls: ["zoomControl", "fullscreenControl", "typeSelector"]},
+                            {suppressMapOpenBlock: true});
+    var current = null, currentKind = null;
+    var isLine = geometry && (geometry.type === "LineString" || geometry.type === "MultiLineString");
+    var multi = geometry && (geometry.type === "MultiPolygon" || geometry.type === "MultiLineString");
+
+    (zones.features || []).forEach(function (f) {
+      polygonsOf(f.geometry).forEach(function (rings) {
+        map.geoObjects.add(new ymaps.Polygon(rings.map(swap), {hintContent: f.properties.title + " — " + f.properties.kind}, {
+          fillColor: "#ef6c00", fillOpacity: 0.12, strokeColor: "#ef6c00", strokeWidth: 2, strokeStyle: "shortdash", zIndex: 1
+        }));
+      });
+    });
+
+    if (nspdGeometry && nspdGeometry.type) {
+      polygonsOf(nspdGeometry).forEach(function (rings) {
+        map.geoObjects.add(new ymaps.Polygon(rings.map(swap), {hintContent: "Границы по НСПД"}, {
+          fillColor: "#1e88e5", fillOpacity: 0.08, strokeColor: "#1e88e5", strokeWidth: 3, strokeStyle: "shortdash", zIndex: 2
+        }));
+      });
+    }
+
+    function sync() {
+      if (!current || !saveBtn) return;
+      var coords = current.geometry.getCoordinates(), ok, value = "";
+      if (currentKind === "line") {
+        ok = coords.length >= 2;
+        if (ok) value = JSON.stringify({type: "LineString", coordinates: coords.map(function (c) { return [c[1], c[0]]; })});
+      } else {
+        ok = coords.length && coords[0].length >= 3;
+        if (ok) value = JSON.stringify({type: "Polygon", coordinates: coords.map(swap)});
+      }
+      saveBtn.disabled = !ok;
+      field.value = ok ? value : "";
+    }
+    function attach(shape, kind) {
+      current = shape; currentKind = kind;
+      map.geoObjects.add(shape);
+      shape.geometry.events.add("change", sync);
+    }
+
+    if (geometry) {
+      var parts = isLine ? linesOf(geometry) : polygonsOf(geometry);
+      parts.forEach(function (part) {
+        var shape = isLine
+          ? new ymaps.Polyline(swap(part), {hintContent: "{{ obj.reg_number|escapejs }}"}, lineStyle)
+          : new ymaps.Polygon(part.map(swap), {hintContent: "{{ obj.reg_number|escapejs }}"}, style);
+        map.geoObjects.add(shape);
+        if (!multi && canChange) {
+          current = shape; currentKind = isLine ? "line" : "polygon";
+          shape.editor.startEditing();
+          shape.geometry.events.add("change", sync);
+        }
+      });
+      var bounds = map.geoObjects.getBounds();
+      if (bounds) map.setBounds(bounds, {checkZoomRange: true, zoomMargin: 60});
+    }
+    if (point) {
+      map.geoObjects.add(new ymaps.Placemark([point.lat, point.lng], {hintContent: "Точка объекта"},
+                                             {preset: "islands#circleDotIcon", iconColor: "#2e7d32"}));
+      if (!geometry) map.setCenter([point.lat, point.lng], 17);
+    }
+
+    function startDrawing(kind) {
+      if (current) { map.geoObjects.remove(current); }
+      var shape = kind === "line"
+        ? new ymaps.Polyline([], {}, Object.assign({editorDrawingCursor: "crosshair", editorMaxPoints: 500}, lineStyle))
+        : new ymaps.Polygon([], {}, Object.assign({editorDrawingCursor: "crosshair", editorMaxPoints: 300}, style));
+      attach(shape, kind);
+      shape.editor.startDrawing();
+      if (saveBtn) saveBtn.disabled = true;
+    }
+    var draw = document.getElementById("contour-draw");
+    if (draw) {
+      draw.addEventListener("click", function () { startDrawing("polygon"); });
+      var drawLine = document.getElementById("contour-draw-line");
+      if (drawLine) drawLine.addEventListener("click", function () { startDrawing("line"); });
+      document.getElementById("contour-reset").addEventListener("click", function () { window.location.reload(); });
+    }
+    if (multi && canChange) {
+      var note = document.createElement("div");
+      note.className = "alert alert-info mt-2 py-2";
+      note.textContent = "Составной контур (несколько частей) правится загрузкой файла GeoJSON; нарисованный контур заменит его целиком.";
+      el.parentNode.appendChild(note);
+    }
+  }
+})();
+</script>
+{% endblock page_js %}

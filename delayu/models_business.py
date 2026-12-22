@@ -127,6 +127,11 @@ class UserProfile(models.Model):
     totp_secret = models.CharField("TOTP secret", max_length=64, blank=True)
     pii_consent_at = models.DateTimeField("Согласие на обработку ПДн", null=True, blank=True)
     theme_prefs = models.JSONField(default=dict, blank=True)
+    cabinet_extra = models.JSONField(
+        "Дополнительные поля кабинета",
+        default=dict,
+        blank=True,
+    )
     onboarding_state = models.JSONField(
         default=dict,
         blank=True,
@@ -230,6 +235,46 @@ PROFILE_ATTRIBUTE_GROUPS = [
         ],
     },
 ]
+
+
+class CabinetProfileField(models.Model):
+    """Поле личного кабинета в контуре. Настраивает администратор."""
+
+    class FieldType(models.TextChoices):
+        TEXT = "text", "Строка"
+        TEXTAREA = "textarea", "Текст"
+        NUMBER = "number", "Число"
+        DATE = "date", "Дата"
+        EMAIL = "email", "E-mail"
+        PHONE = "phone", "Телефон"
+        CHOICE = "choice", "Список"
+        CHECKBOX = "checkbox", "Да или нет"
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="cabinet_fields"
+    )
+    code = models.SlugField("Код", max_length=64)
+    label = models.CharField("Название", max_length=255)
+    group_title = models.CharField("Группа", max_length=120, blank=True)
+    field_type = models.CharField(
+        "Тип", max_length=16, choices=FieldType.choices, default=FieldType.TEXT
+    )
+    is_builtin = models.BooleanField("Встроенное", default=False)
+    is_removed = models.BooleanField("Удалено", default=False)
+    is_visible = models.BooleanField("Показывать для заполнения", default=True)
+    is_required = models.BooleanField("Обязательное", default=False)
+    choices = models.TextField("Варианты", blank=True)
+    sort_order = models.PositiveSmallIntegerField("Порядок", default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Поле личного кабинета"
+        verbose_name_plural = "Поля личного кабинета"
+        unique_together = [("subsystem", "code")]
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.label
 
 
 class Department(models.Model):
@@ -392,6 +437,17 @@ class RegistryRecord(models.Model):
         verbose_name = "Запись реестра"
 
 
+def _contour_document_upload(instance, filename):
+    """Файл лежит в каталоге своей подсистемы."""
+    code = "shared"
+    if getattr(instance, "subsystem_id", None):
+        code = instance.subsystem.code
+    from django.utils import timezone
+
+    stamp = timezone.now().strftime("%Y/%m")
+    return f"contour/{code}/documents/{stamp}/{filename}"
+
+
 class DocumentFile(models.Model):
     class DocType(models.TextChoices):
         ATTACHMENT = "attachment", "Вложение"
@@ -422,7 +478,7 @@ class DocumentFile(models.Model):
         default=DocType.ATTACHMENT,
     )
     description = models.TextField("Описание", blank=True)
-    file = models.FileField(upload_to="documents/%Y/%m/")
+    file = models.FileField(upload_to=_contour_document_upload)
     content_sha256 = models.CharField("SHA-256", max_length=64, blank=True, db_index=True)
     version = models.PositiveIntegerField(default=1)
     is_current = models.BooleanField("Актуальная версия", default=True, db_index=True)
@@ -580,6 +636,23 @@ class PrintTemplate(models.Model):
     body = models.TextField(
         help_text="Плейсхолдеры: {{reg_number}}, {{subject}}, {{counterparty}}, {{reg_date}}"
     )
+    output_format = models.CharField(
+        "Формат файла",
+        max_length=8,
+        choices=[
+            ("docx", "Word"),
+            ("pdf", "PDF"),
+            ("xlsx", "Excel"),
+            ("txt", "Текст"),
+            ("csv", "CSV"),
+        ],
+        default="docx",
+    )
+    template_file = models.FileField(
+        "Файл шаблона",
+        upload_to="print_templates/",
+        blank=True,
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -623,6 +696,7 @@ class TaskItem(models.Model):
     priority = models.PositiveSmallIntegerField(default=2)
     start_date = models.DateField("Дата начала", null=True, blank=True)
     duration_days = models.PositiveSmallIntegerField("Длительность (дней)", default=1)
+    effort_hours = models.PositiveSmallIntegerField("Время решения, ч", null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -638,6 +712,32 @@ class TaskItem(models.Model):
         if not start:
             return None
         return start + timedelta(days=max(1, self.duration_days) - 1)
+
+
+class TaskReference(models.Model):
+    """Ссылка задачи Ганта и Канбана."""
+
+    task = models.ForeignKey(TaskItem, on_delete=models.CASCADE, related_name="references")
+    url = models.URLField("Ссылка", max_length=500)
+    label = models.CharField("Подпись", max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "Ссылка задачи"
+        verbose_name_plural = "Ссылки задач"
+
+
+class TaskAttachment(models.Model):
+    """Файл задачи Ганта и Канбана."""
+
+    task = models.ForeignKey(TaskItem, on_delete=models.CASCADE, related_name="attachments")
+    file = models.FileField("Файл", upload_to="task-files/%Y/%m/")
+    name = models.CharField("Имя", max_length=120)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "Файл задачи"
+        verbose_name_plural = "Файлы задач"
 
 
 class Notification(models.Model):
@@ -1082,11 +1182,31 @@ class ApiClientKey(models.Model):
     key_hash = models.CharField(max_length=64)
     rate_limit_per_hour = models.PositiveIntegerField(default=1000)
     is_active = models.BooleanField(default=True)
+    expires_at = models.DateTimeField("Действует до", null=True, blank=True)
+    allowed_modules = models.JSONField("Модули", default=list, blank=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = "API-ключ"
+
+
+class ApiCallLog(models.Model):
+    """Вызов REST по ключу контура."""
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="api_call_logs"
+    )
+    api_key = models.ForeignKey(
+        ApiClientKey, null=True, blank=True, on_delete=models.SET_NULL, related_name="calls"
+    )
+    path = models.CharField(max_length=300)
+    status_code = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Вызов API"
 
 
 class KnowledgeArticle(models.Model):
@@ -1255,7 +1375,7 @@ class SignatureRequest(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="signature_requests"
     )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
-    provider = models.CharField(max_length=64, default="mock")
+    provider = models.CharField(max_length=64, default="local")
     external_id = models.CharField(max_length=128, blank=True)
     error_text = models.TextField(blank=True)
     meta = models.JSONField(default=dict, blank=True)
@@ -1265,6 +1385,25 @@ class SignatureRequest(models.Model):
     class Meta:
         ordering = ["-created_at"]
         verbose_name = "Запрос КЭП"
+
+
+class SignaturePolicy(models.Model):
+    """Как в контуре подписывают документы. Пока режим не выбран, подпись отклоняется."""
+
+    class Mode(models.TextChoices):
+        UNCONFIGURED = "unconfigured", "Не настроено"
+        LOCAL = "local", "Локальная подпись"
+        KEP = "kep", "КЭП"
+
+    subsystem = models.OneToOneField(
+        "Subsystem", on_delete=models.CASCADE, related_name="signature_policy"
+    )
+    mode = models.CharField(
+        "Режим", max_length=16, choices=Mode.choices, default=Mode.UNCONFIGURED
+    )
+
+    class Meta:
+        verbose_name = "Политика подписи"
 
 
 class GeoLayer(models.Model):
@@ -1799,6 +1938,7 @@ class BackupRecord(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.RUNNING)
     size_mb = models.PositiveIntegerField(default=0)
     storage_path = models.CharField(max_length=500, blank=True)
+    snapshot = models.JSONField("Снимок контура", default=dict, blank=True)
     log = models.TextField(blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
@@ -2154,3 +2294,181 @@ class ActivityEvent(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class MindMap(models.Model):
+    """Проект на визуальной карте."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "В работе"
+        PAUSED = "paused", "Пауза"
+        DONE = "done", "Завершён"
+
+    subsystem = models.ForeignKey("Subsystem", on_delete=models.CASCADE, related_name="mind_maps")
+    title = models.CharField("Проект", max_length=255)
+    note = models.TextField("Заметка", blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    start_on = models.DateField("Начало", null=True, blank=True)
+    due_on = models.DateField("Срок", null=True, blank=True)
+    background = models.ImageField("Фон листа", upload_to="mind-maps/", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        verbose_name = "Карта задач"
+        verbose_name_plural = "Карты задач"
+
+    def __str__(self):
+        return self.title
+
+
+class MindNode(models.Model):
+    class Shape(models.TextChoices):
+        BRANCH = "branch", "Ветка"
+        NOTE = "note", "Заметка"
+        HUB = "hub", "Узел"
+
+    class Kind(models.TextChoices):
+        PROJECT = "project", "Проект"
+        TASK = "task", "Задача"
+        SUBTASK = "subtask", "Подзадача"
+        MILESTONE = "milestone", "Контрольный срок"
+        NOTE = "note", "Заметка"
+        CALLOUT = "callout", "Выноска"
+        SUMMARY = "summary", "Сводка"
+
+    mind_map = models.ForeignKey(MindMap, on_delete=models.CASCADE, related_name="nodes")
+    parent = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.CASCADE, related_name="children"
+    )
+    title = models.CharField("Узел", max_length=255)
+    body = models.TextField("Текст", blank=True)
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.TASK)
+    shape = models.CharField(max_length=16, choices=Shape.choices, default=Shape.BRANCH)
+    color = models.CharField(max_length=16, default="blue")
+    start_on = models.DateField("Начало", null=True, blank=True)
+    due_on = models.DateField("Срок", null=True, blank=True)
+    progress = models.PositiveSmallIntegerField("Готовность", default=0)
+    priority = models.PositiveSmallIntegerField("Приоритет", default=2)
+    tag = models.CharField("Метка", max_length=64, blank=True)
+    framed = models.BooleanField("Граница", default=False)
+    folded = models.BooleanField("Связанные скрыты", default=False)
+    floating = models.BooleanField("Свободная тема", default=False)
+    effort_hours = models.PositiveSmallIntegerField("Время решения, ч", null=True, blank=True)
+    edge_source_side = models.CharField("Сторона родителя", max_length=8, blank=True)
+    edge_source_at = models.FloatField("Место родителя", default=0.5)
+    edge_target_side = models.CharField("Сторона блока", max_length=8, blank=True)
+    edge_target_at = models.FloatField("Место блока", default=0.5)
+    edge_width = models.PositiveSmallIntegerField("Толщина ветки", default=2)
+    edge_bend = models.PositiveSmallIntegerField("Изгиб ветки", default=48)
+    edge_color = models.CharField("Цвет ветки", max_length=16, blank=True)
+    edge_pattern = models.CharField("Вид ветки", max_length=16, default="solid")
+    edge_motion = models.CharField("Анимация ветки", max_length=16, blank=True)
+    edge_route = models.CharField("Исполнение ветки", max_length=16, default="tree")
+    x = models.IntegerField(default=40)
+    y = models.IntegerField(default=40)
+
+    class Meta:
+        ordering = ["y", "x", "pk"]
+        verbose_name = "Узел карты"
+        verbose_name_plural = "Узлы карты"
+
+    def __str__(self):
+        return self.title
+
+
+class MindNodeLink(models.Model):
+    """Ссылка с блока, например на репозиторий."""
+
+    node = models.ForeignKey(MindNode, on_delete=models.CASCADE, related_name="urls")
+    url = models.URLField("Ссылка", max_length=500)
+    label = models.CharField("Подпись", max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "Ссылка узла"
+        verbose_name_plural = "Ссылки узлов"
+
+
+class MindNodeFile(models.Model):
+    """Файл, приложенный к блоку карты."""
+
+    node = models.ForeignKey(MindNode, on_delete=models.CASCADE, related_name="files")
+    file = models.FileField("Файл", upload_to="mind-nodes/%Y/%m/")
+    name = models.CharField("Имя", max_length=120)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "Файл узла"
+        verbose_name_plural = "Файлы узлов"
+
+
+class MindBinding(models.Model):
+    class Kind(models.TextChoices):
+        TASK = "task", "Задача Ганта"
+        MODULE = "module", "Модуль"
+        NSI = "nsi", "Справочник"
+
+    node = models.ForeignKey(MindNode, on_delete=models.CASCADE, related_name="bindings")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    task = models.ForeignKey(
+        TaskItem, null=True, blank=True, on_delete=models.SET_NULL, related_name="mind_bindings"
+    )
+    classifier = models.ForeignKey(
+        NSIClassifier,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="mind_bindings",
+    )
+    module_code = models.CharField(max_length=8, blank=True)
+    label = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = "Привязка узла"
+        verbose_name_plural = "Привязки узлов"
+
+
+class MindLink(models.Model):
+    """Связь двух задач, как relationship в карте: не родитель, а зависимость."""
+
+    class Kind(models.TextChoices):
+        RELATES = "relates", "Связана"
+        DEPENDS = "depends", "Зависит"
+        BLOCKS = "blocks", "Блокирует"
+
+    mind_map = models.ForeignKey(MindMap, on_delete=models.CASCADE, related_name="links")
+    source = models.ForeignKey(MindNode, on_delete=models.CASCADE, related_name="links_out")
+    target = models.ForeignKey(MindNode, on_delete=models.CASCADE, related_name="links_in")
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.DEPENDS)
+    label = models.CharField("Подпись", max_length=128, blank=True)
+    source_side = models.CharField("Сторона начала", max_length=8, blank=True)
+    source_at = models.FloatField("Место начала", default=0.5)
+    target_side = models.CharField("Сторона конца", max_length=8, blank=True)
+    target_at = models.FloatField("Место конца", default=0.5)
+    width = models.PositiveSmallIntegerField("Толщина", default=2)
+    bend = models.PositiveSmallIntegerField("Изгиб", default=48)
+    color = models.CharField("Цвет линии", max_length=16, blank=True)
+    pattern = models.CharField("Вид линии", max_length=16, default="dashed")
+    motion = models.CharField("Анимация", max_length=16, blank=True)
+    route = models.CharField("Исполнение", max_length=16, default="curve")
+
+    class Meta:
+        verbose_name = "Связь задач"
+        verbose_name_plural = "Связи задач"
+        unique_together = [("source", "target", "kind")]
+
+
+class MindCheckpoint(models.Model):
+    """Промежуточный контрольный срок внутри задачи."""
+
+    node = models.ForeignKey(MindNode, on_delete=models.CASCADE, related_name="checkpoints")
+    title = models.CharField("Точка", max_length=255)
+    due_on = models.DateField("Срок")
+    done = models.BooleanField("Отмечена", default=False)
+
+    class Meta:
+        ordering = ["due_on", "pk"]
+        verbose_name = "Контрольный срок"
+        verbose_name_plural = "Контрольные сроки"

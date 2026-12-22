@@ -1,0 +1,306 @@
+{% extends layout_path %}
+
+{% block title %}Карта объектов — ДелаЮ{% endblock %}
+
+{% block page_css %}
+{{ block.super }}
+<style>
+@media print {
+  .layout-menu, .layout-navbar, .layout-footer, #map-layers, #map-tools, .col-lg-3, .btn { display: none !important; }
+  #objects-map { height: 180mm !important; }
+  .col-lg-9 { width: 100% !important; max-width: 100%; }
+}
+</style>
+{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Карта объектов</h4>
+    <p class="text-muted mb-0">Недвижимое имущество реестра и дела особого учёта по правовому режиму.</p>
+  </div>
+  <a class="btn btn-outline-secondary flex-shrink-0" href="{% url 'property-registry' %}">← К реестру</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-3">
+    <div class="card mb-4">
+      <div class="card-header pb-2"><h6 class="mb-0">Слои</h6></div>
+      <div class="card-body pt-0" id="map-layers">
+        {% for layer in layers %}
+        <div class="form-check d-flex align-items-center gap-2 mb-2">
+          <input class="form-check-input mt-0" type="checkbox" id="layer-{{ layer.code }}" data-layer="{{ layer.code }}" checked>
+          <span class="rounded-circle flex-shrink-0" style="width:10px;height:10px;background:{{ layer.color }}"></span>
+          <label class="form-check-label flex-grow-1" for="layer-{{ layer.code }}">{{ layer.label }}</label>
+          <span class="text-muted small">{{ layer.count }}</span>
+        </div>
+        {% endfor %}
+        <hr class="my-2">
+        <div class="form-check d-flex align-items-center gap-2 mb-1">
+          <input class="form-check-input mt-0" type="checkbox" id="layer-zones" checked>
+          <span class="flex-shrink-0" style="width:10px;height:10px;border:2px dashed #ef6c00"></span>
+          <label class="form-check-label flex-grow-1" for="layer-zones">Зоны с особыми условиями</label>
+        </div>
+        <a class="small" href="{% url 'property-geo-zones' %}">Справочник зон</a>
+      </div>
+    </div>
+    <div class="card mb-4">
+      <div class="card-header pb-2"><h6 class="mb-0">Границы объектов</h6></div>
+      <div class="card-body pt-0 small" id="map-contours">
+        <div>С контуром: <strong>{{ contour_count }}</strong></div>
+        <div class="text-muted">Без контура: {{ without_contour }}. Контур задаётся в карточке объекта: рисование на карте, файл GeoJSON, НСПД.</div>
+        <div class="text-muted mt-1">Красная граница — пространственная проверка нашла замечание (точка вне контура, расхождение площади).</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header pb-2">
+        <h6 class="mb-0">Без координат</h6>
+        <div class="small text-muted">Ищутся по адресу при открытии карты{% if can_change %}; найденная точка сохраняется. Если адрес не найден — «Указать на карте» и щелчок по карте{% endif %}.</div>
+        <div class="small text-warning d-none" id="map-geocoder-off">Геокодер Яндекса недоступен для ключа контура — точки указываются вручную.</div>
+      </div>
+      <ul class="list-group list-group-flush small" id="map-unplaced">
+        {% for p in map_data %}{% if p.lat is None %}
+        <li class="list-group-item" data-point="{{ p.id }}"><a href="{{ p.url }}">{{ p.title }}</a><div class="text-muted">{{ p.address|default:"адрес не указан" }}</div>
+          {% if can_change and not p.readonly %}<button class="btn btn-sm btn-link px-0" type="button" data-place="{{ p.id }}">Указать на карте</button>{% endif %}</li>
+        {% endif %}{% endfor %}
+        {% if not without_point %}<li class="list-group-item text-muted">Все объекты с координатами.</li>{% endif %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-9">
+    <div class="d-flex gap-2 mb-2" id="map-tools">
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="map-print">Печать вида</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="map-export">Скачать вид (GeoJSON)</button>
+    </div>
+    <div class="card">
+      <div id="objects-map" style="height:620px" class="rounded"></div>
+    </div>
+  </div>
+</div>
+
+{{ map_data|json_script:"map-points" }}
+{{ layers|json_script:"map-layer-list" }}
+{% endblock %}
+
+{% block page_js %}
+{{ block.super }}
+<script>
+(function () {
+  var key = "{{ yandex_key|escapejs }}";
+  var canChange = {{ can_change|yesno:"true,false" }};
+  var csrf = "{{ csrf_token }}";
+  var points = JSON.parse(document.getElementById("map-points").textContent);
+  var layers = JSON.parse(document.getElementById("map-layer-list").textContent);
+  var colors = {};
+  layers.forEach(function (l) { colors[l.code] = l.color; });
+  var el = document.getElementById("objects-map");
+  var bounds = [[44.85, 38.70], [45.30, 39.35]];
+  var focus = new URLSearchParams(window.location.search).get("focus");
+  var focused = null;
+
+  function message(html) {
+    el.innerHTML = '<div class="d-flex h-100 align-items-center justify-content-center p-4"><div class="alert alert-warning mb-0">' + html + '</div></div>';
+  }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+  function fileLinks(id, hasDoc) {
+    if (!id || String(id).charAt(0) === "s") return "";
+    var base = window.location.pathname;
+    var html = '<br><a href="' + base + "?format=geojson&object=" + encodeURIComponent(id) + '&download=1">Скачать GeoJSON</a>';
+    if (hasDoc) html += ' · <a href="' + base + "?format=document&object=" + encodeURIComponent(id) + '">Документ объекта</a>';
+    return html;
+  }
+  function save(p, coords, source, precision) {
+    if (!canChange || p.readonly) return;
+    fetch(window.location.pathname, {
+      method: "POST", credentials: "same-origin",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+      body: JSON.stringify({id: p.id, lat: coords[0], lng: coords[1], source: source, precision: precision || ""})
+    }).then(function (r) {
+      if (r.ok) { var li = document.querySelector('[data-point="' + p.id + '"]'); if (li) li.remove(); }
+    });
+  }
+  if (!key) { message("Ключ Яндекс.Карт не задан (YANDEX_MAPS_API_KEY). Список объектов — в реестре."); return; }
+
+  var script = document.createElement("script");
+  script.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(key) + "&lang=ru_RU";
+  script.onerror = function () { message("Не удалось загрузить Яндекс.Карты. Проверьте доступ к api-maps.yandex.ru."); };
+  script.onload = function () { ymaps.ready(init); };
+  document.head.appendChild(script);
+
+  function init() {
+    var map = new ymaps.Map(el, {center: [45.035, 38.975], zoom: 11, controls: ["zoomControl", "fullscreenControl", "typeSelector"]},
+                            {suppressMapOpenBlock: true});
+    var groups = {};
+    layers.forEach(function (l) { groups[l.code] = new ymaps.GeoObjectCollection(); map.geoObjects.add(groups[l.code]); });
+
+    function place(p, coords) {
+      var pm = new ymaps.Placemark(coords, {
+        hintContent: p.title,
+        balloonContentHeader: esc(p.title),
+        balloonContentBody: esc(p.address) + (p.cadastral ? "<br>" + esc(p.cadastral) : "") +
+          '<br><a href="' + p.url + '">Открыть карточку</a>' + fileLinks(p.id, p.document)
+      }, {preset: "islands#circleDotIcon", iconColor: colors[p.layer], draggable: canChange && !p.readonly});
+      pm.events.add("dragend", function () { save(p, pm.geometry.getCoordinates(), "manual"); });
+      groups[p.layer].add(pm);
+      if (String(p.id) === focus) focused = pm;
+    }
+
+    var pending = [];
+    points.forEach(function (p) {
+      if (p.lat !== null) { place(p, [p.lat, p.lng]); }
+      else if (p.address) { pending.push(p); }
+    });
+    var chain = Promise.resolve();
+    var geocoderOff = false;
+    pending.forEach(function (p) {
+      chain = chain.then(function () {
+        if (geocoderOff) return;
+        return ymaps.geocode(p.address, {results: 1, boundedBy: bounds, strictBounds: true}).then(function (res) {
+          var first = res.geoObjects.get(0);
+          if (!first) return;
+          var coords = first.geometry.getCoordinates();
+          place(p, coords);
+          save(p, coords, "geocoder", first.properties.get("metaDataProperty.GeocoderMetaData.precision"));
+        }, function () {
+          geocoderOff = true;
+          document.getElementById("map-geocoder-off").classList.remove("d-none");
+        });
+      });
+    });
+
+    var placing = null;
+    document.querySelectorAll("[data-place]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        placing = points.filter(function (p) { return String(p.id) === btn.dataset.place; })[0] || null;
+        document.querySelectorAll("[data-place]").forEach(function (b) { b.classList.remove("fw-bold"); });
+        if (placing) { btn.classList.add("fw-bold"); el.style.cursor = "crosshair"; }
+      });
+    });
+    map.events.add("click", function (e) {
+      if (!placing) return;
+      var coords = e.get("coords");
+      place(placing, coords);
+      save(placing, coords, "manual");
+      placing = null;
+      el.style.cursor = "";
+    });
+    chain.then(function () {
+      if (focused) {
+        map.setCenter(focused.geometry.getCoordinates(), 16);
+        focused.balloon.open();
+        return;
+      }
+      var all = map.geoObjects.getBounds();
+      if (all) map.setBounds(all, {checkZoomRange: true, zoomMargin: 40});
+    });
+
+    var contourGroups = {}, drawn = {}, flagText = {point_outside: "точка вне контура", area_mismatch: "площадь расходится с реестром", length_mismatch: "длина расходится с реестром"};
+    layers.forEach(function (l) { contourGroups[l.code] = new ymaps.GeoObjectCollection(); map.geoObjects.add(contourGroups[l.code]); });
+    function swap(ring) { return ring.map(function (c) { return [c[1], c[0]]; }); }
+    function drawContour(f) {
+      var p = f.properties, g = f.geometry;
+      var flagged = p.flags && p.flags.length;
+      var measure = p.line
+        ? "<br>Длина по трассе: " + Math.round(p.length_geo).toLocaleString("ru-RU") + " м" +
+          (p.length_registry ? " (реестр: " + Math.round(p.length_registry).toLocaleString("ru-RU") + ")" : "")
+        : "<br>Площадь по контуру: " + Math.round(p.area_geo).toLocaleString("ru-RU") + " кв. м" +
+          (p.area_registry ? " (реестр: " + Math.round(p.area_registry).toLocaleString("ru-RU") + ")" : "");
+      var info = esc(p.kind) + (p.cadastral ? " · " + esc(p.cadastral) : "") + "<br>" + esc(p.address) + measure +
+        (flagged ? '<br><span class="text-danger">' + p.flags.map(function (x) { return esc(flagText[x] || x); }).join("; ") + "</span>" : "") +
+        '<br><a href="' + p.url + '">Открыть карточку</a> · <a href="' + p.url.replace(/\/$/, "") + '/contour/">Контур</a>' +
+        fileLinks(p.id, p.document);
+      var props = {hintContent: p.title, balloonContentHeader: esc(p.title), balloonContentBody: info};
+      var shapes;
+      if (p.line) {
+        shapes = (g.type === "LineString" ? [g.coordinates] : g.coordinates).map(function (line) {
+          return new ymaps.Polyline(swap(line), props, {strokeColor: flagged ? "#c62828" : colors[p.layer], strokeWidth: 5, zIndex: 11});
+        });
+      } else {
+        shapes = (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map(function (rings) {
+          return new ymaps.Polygon(rings.map(swap), props, {
+            fillColor: colors[p.layer], fillOpacity: 0.3, strokeColor: flagged ? "#c62828" : colors[p.layer],
+            strokeWidth: flagged ? 4 : 2, zIndex: 10
+          });
+        });
+      }
+      shapes.forEach(function (shape) {
+        contourGroups[p.layer].add(shape);
+        if (String(p.id) === focus) { focusedContour = shape; }
+      });
+    }
+    var focusedContour = null, contourTimer = null;
+    function loadContours() {
+      var b = map.getBounds();
+      var url = window.location.pathname + "?format=geojson&bbox=" + [b[0][1], b[0][0], b[1][1], b[1][0]].join(",");
+      return fetch(url, {credentials: "same-origin"}).then(function (r) { return r.ok ? r.json() : {features: []}; }).then(function (fc) {
+        fc.features.forEach(function (f) {
+          if (drawn[f.properties.id]) return;
+          drawn[f.properties.id] = true;
+          drawContour(f);
+        });
+      });
+    }
+    var zonesGroup = new ymaps.GeoObjectCollection();
+    map.geoObjects.add(zonesGroup);
+    fetch(window.location.pathname + "?format=zones", {credentials: "same-origin"}).then(function (r) { return r.ok ? r.json() : {features: []}; }).then(function (fc) {
+      fc.features.forEach(function (f) {
+        var g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+        polys.forEach(function (rings) {
+          zonesGroup.add(new ymaps.Polygon(rings.map(swap), {
+            hintContent: f.properties.title, balloonContentHeader: esc(f.properties.title),
+            balloonContentBody: esc(f.properties.kind) + (f.properties.basis ? "<br>" + esc(f.properties.basis) : "")
+          }, {fillColor: "#ef6c00", fillOpacity: 0.12, strokeColor: "#ef6c00", strokeWidth: 2, strokeStyle: "shortdash", zIndex: 1}));
+        });
+      });
+    });
+    var zonesBox = document.getElementById("layer-zones");
+    if (zonesBox) zonesBox.addEventListener("change", function () {
+      if (zonesBox.checked) { map.geoObjects.add(zonesGroup); } else { map.geoObjects.remove(zonesGroup); }
+    });
+    map.events.add("boundschange", function () { clearTimeout(contourTimer); contourTimer = setTimeout(loadContours, 350); });
+    loadContours().then(function () {
+      if (focusedContour) { map.setBounds(focusedContour.geometry.getBounds(), {checkZoomRange: true, zoomMargin: 60}); }
+    });
+
+    document.getElementById("map-print").addEventListener("click", function () { window.print(); });
+    document.getElementById("map-export").addEventListener("click", function () {
+      var b = map.getBounds();
+      var bbox = [b[0][1], b[0][0], b[1][1], b[1][0]].join(",");
+      var params = ["format=geojson", "bbox=" + bbox];
+      var anyLayer = false;
+      document.querySelectorAll("#map-layers [data-layer]").forEach(function (box) {
+        if (box.checked) { params.push("layer=" + encodeURIComponent(box.dataset.layer)); anyLayer = true; }
+      });
+      if (!anyLayer) params.push("layer=none");
+      var jobs = [fetch(window.location.pathname + "?" + params.join("&"), {credentials: "same-origin"}).then(function (r) { return r.json(); })];
+      if (document.getElementById("layer-zones").checked) {
+        jobs.push(fetch(window.location.pathname + "?format=zones&bbox=" + bbox, {credentials: "same-origin"}).then(function (r) { return r.json(); }));
+      }
+      Promise.all(jobs).then(function (parts) {
+        var features = [];
+        parts.forEach(function (fc) { (fc.features || []).forEach(function (f) { features.push(f); }); });
+        points.forEach(function (p) {
+          if (p.lat === null || p.contour || String(p.id).charAt(0) === "s") return;
+          var box = document.getElementById("layer-" + p.layer);
+          if (!box || !box.checked) return;
+          if (p.lat < b[0][0] || p.lat > b[1][0] || p.lng < b[0][1] || p.lng > b[1][1]) return;
+          features.push({type: "Feature", geometry: {type: "Point", coordinates: [p.lng, p.lat]},
+            properties: {id: p.id, title: p.title, layer: p.layer, address: p.address}});
+        });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify({type: "FeatureCollection", features: features})], {type: "application/geo+json"}));
+        a.download = "karta.geojson";
+        a.click();
+      });
+    });
+
+    document.querySelectorAll("#map-layers [data-layer]").forEach(function (box) {
+      box.addEventListener("change", function () {
+        [groups[box.dataset.layer], contourGroups[box.dataset.layer]].forEach(function (g) {
+          if (box.checked) { map.geoObjects.add(g); } else { map.geoObjects.remove(g); }
+        });
+      });
+    });
+  }
+})();
+</script>
+{% endblock page_js %}

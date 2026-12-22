@@ -1,0 +1,18 @@
+<div class="mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0"><i class="ri-map-2-line"></i> {{ map_title|default:"Карта" }}</h6>
+    {% if map_link_url %}
+    <a href="{{ map_link_url }}" class="btn btn-sm btn-outline-primary"><i class="ri-fullscreen-line"></i> Вся карта</a>
+    {% endif %}
+  </div>
+  <div
+    class="rounded overflow-hidden border"
+    data-uzhv-map
+    data-points="{{ map_points_json }}"
+    data-center="{{ map_center_json }}"
+    data-height="{{ map_height|default:320 }}"
+  ></div>
+  {% if not map_points %}
+  <p class="small text-muted mt-2 mb-0">На этой странице дома ещё без координат. Откройте карточку дома: адрес поставится на карту.</p>
+  {% endif %}
+</div>

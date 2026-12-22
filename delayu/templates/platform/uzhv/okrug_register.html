@@ -1,0 +1,159 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}Реестр по округам{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/select2/select2.css' %}">
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=101">
+{% endblock %}
+{% block vendor_js %}{{ block.super }}
+<script src="{% static 'vendor/libs/select2/select2.js' %}"></script>
+{% endblock %}
+{% block header_actions %}
+<div class="d-flex gap-2 flex-wrap align-items-center">
+  <a href="{% url 'uzhv-fund' %}" class="btn btn-outline-primary btn-sm">Дома</a>
+  <a href="{% url 'uzhv-fund-premises' %}" class="btn btn-outline-primary btn-sm">Квартиры</a>
+  <a href="{% url 'uzhv-fund-okrug' %}" class="btn btn-primary btn-sm">Реестр округов</a>
+  <a href="{% url 'uzhv-fund-okrug-export' %}{% if export_query %}?{{ export_query }}{% endif %}" class="btn btn-outline-secondary btn-sm">Выгрузка CSV</a>
+  <a href="{% url 'uzhv-fund-okrug-export-xlsx' %}{% if export_query %}?{{ export_query }}{% endif %}" class="btn btn-outline-secondary btn-sm">Excel</a>
+  <a href="{% url 'uzhv-fund-okrug-compare' %}" class="btn btn-outline-secondary btn-sm">Сверка дат</a>
+</div>
+{% endblock %}
+{% block card_body %}
+<p class="text-muted small mb-2">Всего строк: {{ register_total }}.{% if can_change %} Двойной щелчок правит ячейку: Enter сохраняет, Esc отменяет.{% endif %}</p>
+<form method="get" class="uzhv-okrug-toolbar mb-2">
+  {% if filter_excluded %}<input type="hidden" name="excluded" value="{{ filter_excluded }}">{% endif %}
+  {% if filter_conflicts %}<input type="hidden" name="conflicts" value="{{ filter_conflicts }}">{% endif %}
+  {% if filter_justice %}<input type="hidden" name="need_justice" value="{{ filter_justice }}">{% endif %}
+  <select name="district" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">Все округа · {{ register_total }}</option>
+    {% for item in okrug_counts %}
+    <option value="{{ item.code }}" {% if filter_district == item.code %}selected{% endif %}>{{ item.title }} · {{ item.total }}</option>
+    {% endfor %}
+  </select>
+  <input type="search" name="q" value="{{ filter_q }}" class="form-control form-control-sm" placeholder="Улица, дом, квартира, УК, ФИО, договор, права">
+  <button class="btn btn-sm btn-outline-primary" type="submit">Найти</button>
+  <a href="?excluded=1{% if filter_district %}&district={{ filter_district }}{% endif %}{% if filter_q %}&q={{ filter_q|urlencode }}{% endif %}" class="btn btn-sm {% if filter_excluded %}btn-primary{% else %}btn-outline-secondary{% endif %}">Исключённые · {{ excluded_total }}</a>
+  <a href="?conflicts=1{% if filter_district %}&district={{ filter_district }}{% endif %}{% if filter_q %}&q={{ filter_q|urlencode }}{% endif %}" class="btn btn-sm {% if filter_conflicts %}btn-primary{% else %}btn-outline-secondary{% endif %}">Спор с файлом</a>
+  <a href="?need_justice=1{% if filter_district %}&district={{ filter_district }}{% endif %}{% if filter_q %}&q={{ filter_q|urlencode }}{% endif %}" class="btn btn-sm {% if filter_justice %}btn-primary{% else %}btn-outline-secondary{% endif %}">Юстиция или БТИ</a>
+</form>
+{% if can_change %}
+<form method="post" action="{% url 'uzhv-fund-okrug-action' %}" class="uzhv-okrug-toolbar mb-2">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <input type="hidden" name="action" value="add">
+  <select name="premise_id" class="form-select form-select-sm uzhv-lookup" data-lookup="premise" data-placeholder="Помещение для новой строки" data-lookup-url="{% url 'uzhv-lookup' %}" required>
+    <option value="">Новая строка: помещение</option>
+  </select>
+  {% if filter_district %}<input type="hidden" name="district" value="{{ filter_district }}">{% endif %}
+  <button class="btn btn-sm btn-outline-primary" type="submit">Добавить строку</button>
+</form>
+<form method="post" action="{% url 'uzhv-fund-okrug-action' %}" id="okrug-exclude-form" class="d-none">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <input type="hidden" name="action" value="exclude">
+  <input type="hidden" name="row_id" id="okrug-exclude-row" value="">
+  <input type="hidden" name="reason" id="okrug-exclude-reason" value="">
+</form>
+{% else %}
+<span class="d-none">{% csrf_token %}</span>
+{% endif %}
+<div class="table-responsive card-datatable uzhv-table-wrap uzhv-okrug-wrap">
+  <table class="table table-hover align-middle uzhv-okrug-table" data-can-change="{% if can_change %}1{% else %}0{% endif %}" data-hide-personal="{% if hide_personal %}1{% else %}0{% endif %}">
+    <thead>
+      <tr>
+        <th>Округ</th>
+        <th>Улица</th>
+        <th>Дом</th>
+        <th>Литер</th>
+        <th>Назначение</th>
+        <th>Квартира</th>
+        <th>Площадь</th>
+        <th>Данные УК</th>
+        <th>УК, ТСЖ</th>
+        <th>ФИО</th>
+        <th>Кол-во</th>
+        <th>Приватизация: ФИО</th>
+        <th>№ договора</th>
+        <th>Дата</th>
+        <th>Исключение из реестра</th>
+        <th>Доп. сведения</th>
+        <th>Права</th>
+        <th>Доп. сведения о правах</th>
+        <th>Служебные ордера</th>
+        <th>Аварийность</th>
+        <th>Дом</th>
+        <th>Помещение</th>
+        <th>САУМИ</th>
+        <th>Сверка</th>
+        <th>Юстиция, БТИ</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr data-row="{{ row.pk }}" class="{% if row.missing_required %}uzhv-okrug-missing{% endif %}{% if row.duplicate_flat %} uzhv-okrug-dup{% endif %}{% if row.import_conflict %} uzhv-okrug-conflict{% endif %}">
+        <td data-field="district" data-value="{{ row.district }}">{{ row.district_title }}</td>
+        <td class="{% if not row.street %}is-empty{% endif %}" data-field="street">{{ row.street|default:"—" }}</td>
+        <td class="{% if not row.house %}is-empty{% endif %}" data-field="house">{{ row.house|default:"—" }}</td>
+        <td data-field="liter">{{ row.liter|default:"—" }}</td>
+        <td data-field="purpose">{{ row.purpose|default:"—" }}</td>
+        <td class="{% if not row.flat %}is-empty{% endif %}" data-field="flat" data-premise="{% url 'uzhv-premise-detail' row.premise_id %}?from=fund"><a href="{% url 'uzhv-premise-detail' row.premise_id %}?from=fund">{{ row.flat|default:"—" }}</a></td>
+        <td data-field="area">{{ row.area|default:"—" }}</td>
+        <td data-field="uk_data">{{ row.uk_data|default:"—" }}</td>
+        <td data-field="uk_name">{{ row.uk_name|default:"—" }}</td>
+        <td data-field="residents">{% if hide_personal %}скрыт{% else %}{{ row.residents|default:"—" }}{% endif %}</td>
+        <td data-field="resident_count">{{ row.resident_count|default:"—" }}</td>
+        <td data-field="privat_names">{% if hide_personal %}скрыт{% else %}{{ row.privat_names|default:"—" }}{% endif %}</td>
+        <td data-field="privat_number">{{ row.privat_number|default:"—" }}</td>
+        <td data-field="privat_date">{{ row.privat_date|default:"—" }}</td>
+        <td data-field="exclude_info">{{ row.exclude_info|default:"—" }}{% if row.excluded and row.exclude_reason %}<div class="small text-muted">{{ row.exclude_reason }}</div>{% endif %}</td>
+        <td data-field="exclude_extra">{{ row.exclude_extra|default:"—" }}</td>
+        <td data-field="rights_info">{% if hide_personal %}скрыт{% else %}{{ row.rights_info|default:"—" }}{% endif %}</td>
+        <td data-field="rights_extra">{{ row.rights_extra|default:"—" }}</td>
+        <td data-field="service_order">{{ row.service_order|default:"—" }}</td>
+        <td data-field="emergency">{{ row.emergency|default:"—" }}</td>
+        <td>{% if row.house_emergency %}аварийный{% else %}исправный{% endif %}</td>
+        <td>{% if row.premise_unfit %}непригодно{% else %}пригодно{% endif %}</td>
+        <td>{{ row.saumi_state }}</td>
+        <td>
+          {% if row.number_mismatch or row.area_mismatch or row.unfit_mismatch or row.saumi_area_mismatch or row.saumi_unfit_mismatch %}
+            расхождение{% if row.number_mismatch %}: номер{% endif %}{% if row.area_mismatch %}, площадь{% endif %}{% if row.unfit_mismatch %}, непригодность{% endif %}{% if row.saumi_area_mismatch %}, площадь САУМИ{% endif %}{% if row.saumi_unfit_mismatch %}, непригодность САУМИ{% endif %}
+          {% else %}совпало{% endif %}
+        </td>
+        <td data-field="justice_request">{{ row.justice_request|default:"—" }}</td>
+        <td class="uzhv-okrug-actions">
+          <a href="{% url 'uzhv-building-detail' row.premise.building_id %}">дом</a>
+          <a href="{% url 'uzhv-premise-detail' row.premise_id %}?from=fund">кв.</a>
+          {% if row.account_id %}<a href="{% url 'uzhv-personal-account-edit' row.account_id %}">счёт</a>{% endif %}
+          {% if row.contract_id %}<a href="{% url 'uzhv-contract-edit' row.contract_id %}">договор</a>{% endif %}
+          <button type="button" class="btn btn-link btn-sm p-0 okrug-history" data-url="{% url 'uzhv-fund-okrug-history' row.pk %}">история</button>
+          {% if can_change %}
+          <a href="{% url 'uzhv-fund-okrug-edit' row.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>
+          {% if row.excluded %}
+          <form method="post" action="{% url 'uzhv-fund-okrug-action' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <input type="hidden" name="action" value="restore">
+            <input type="hidden" name="row_id" value="{{ row.pk }}">
+            <button class="btn btn-link btn-sm p-0" type="submit">вернуть</button>
+          </form>
+          {% else %}
+          <button type="button" class="btn btn-link btn-sm p-0 okrug-exclude" data-row="{{ row.pk }}">исключить</button>
+          {% endif %}
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="26" class="text-muted text-center py-4">Строк реестра нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div id="okrug-history-box" class="uzhv-okrug-history mt-3" hidden></div>
+{% include "platform/uzhv/_pagination.html" %}
+{% endblock %}
+{% block page_js %}
+{{ block.super }}
+<script src="{% static 'js/delayu-uzhv-lookup.js' %}?v=3"></script>
+<script src="{% static 'js/delayu-uzhv-okrug.js' %}?v=2"></script>
+{% endblock %}

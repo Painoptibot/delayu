@@ -75,7 +75,7 @@ def _citizen_portal_path(sub) -> str:
 
 
 class FuelOperatorMixin(LoginRequiredMixin, PlatformLayoutMixin):
-    module_code = "M22"
+    module_code = "F01"
     required_action = "view"
 
     def dispatch(self, request, *args, **kwargs):
@@ -123,7 +123,7 @@ class FuelOperatorHubView(FuelOperatorMixin, TemplateView):
 
 
 class FuelOperatorDashboardView(FuelOperatorMixin, TemplateView):
-    module_code = "M15"
+    module_code = "F02"
     template_name = "platform/fuel/dashboard.html"
     page_title = "Дашборд штаба"
 
@@ -139,7 +139,7 @@ class FuelOperatorDashboardView(FuelOperatorMixin, TemplateView):
 
 
 class FuelOperatorLeadershipView(FuelOperatorMixin, TemplateView):
-    module_code = "M15"
+    module_code = "F02"
     template_name = "platform/fuel/leadership.html"
     page_title = "Руководство — сводка"
 
@@ -170,6 +170,7 @@ class FuelOperatorApplicationsView(FuelOperatorMixin, TemplateView):
         )
         if status:
             qs = qs.filter(status=status)
+        ctx["applications_total"] = qs.count()
         ctx["applications"] = qs.order_by("-created_at")[:200]
         ctx["filter_status"] = status
         ctx["live_api_url"] = reverse("fuel-operator-live-api")
@@ -289,7 +290,7 @@ class FuelOperatorAzsToggleView(FuelOperatorMixin, View):
 
 
 class FuelOperatorMetricsApiView(FuelOperatorMixin, View):
-    module_code = "M15"
+    module_code = "F02"
 
     def get(self, request):
         m = _fuel_membership(self)
@@ -620,7 +621,7 @@ class FuelOperatorSupportDetailView(FuelOperatorMixin, TemplateView):
 
 
 class FuelOperatorSettingsView(FuelOperatorMixin, TemplateView):
-    module_code = "M22"
+    module_code = "F01"
     template_name = "platform/fuel/settings.html"
     page_title = "Настройки прогноза загрузки"
     required_action = "create"
@@ -655,7 +656,7 @@ class FuelOperatorSettingsView(FuelOperatorMixin, TemplateView):
 
 
 class FuelOperatorDemoView(FuelOperatorMixin, TemplateView):
-    module_code = "M15"
+    module_code = "F02"
     template_name = "platform/fuel/demo.html"
     page_title = "Нагрузка и состояние системы"
 
@@ -686,7 +687,7 @@ class FuelOperatorDemoView(FuelOperatorMixin, TemplateView):
 
 
 class FuelOperatorSecurityView(FuelOperatorMixin, TemplateView):
-    module_code = "M15"
+    module_code = "F02"
     template_name = "platform/fuel/security.html"
     page_title = "Аудит безопасности"
 

@@ -1,0 +1,202 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}Обмен с ведомствами{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/select2/select2.css' %}">
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block vendor_js %}{{ block.super }}
+<script src="{% static 'vendor/libs/select2/select2.js' %}"></script>
+{% endblock %}
+{% block header_actions %}
+<a href="{% url 'uzhv-interagency' %}" class="btn btn-outline-secondary btn-sm">К запросам</a>
+{% endblock %}
+{% block card_body %}
+<div class="uzhv-exchange">
+  <p class="uzhv-exchange-note">Демонстрация</p>
+
+  <nav class="uzhv-exchange-tabs" aria-label="Каналы обмена">
+    <a href="?tab=bti" class="{% if tab == 'bti' %}is-active{% endif %}"><span>БТИ</span><small>Технический учёт</small></a>
+    <a href="?tab=dgh" class="{% if tab == 'dgh' %}is-active{% endif %}"><span>ДГХ</span><small>Аварийные дома</small></a>
+    <a href="?tab=umi" class="{% if tab == 'umi' %}is-active{% endif %}"><span>АИС УМИ</span><small>Судебные иски</small></a>
+    <a href="?tab=smev" class="{% if tab == 'smev' %}is-active{% endif %}"><span>СМЭВ</span><small>Журнал обмена</small></a>
+  </nav>
+
+  {% if tab == "dgh" %}
+  <section class="uzhv-exchange-panel">
+    <div class="uzhv-exchange-panel-head">
+      <h3>ДГХ, аварийные дома</h3>
+      <p>Запрос по дому из жилфонда и загрузка списка решений комиссии.</p>
+    </div>
+    <div class="uzhv-exchange-block">
+      <h4>Запрос по дому</h4>
+      {% include "platform/uzhv/_exchange_request_form.html" with send_action="dgh-request" send_label="Отправить запрос в ДГХ" %}
+    </div>
+    <div class="uzhv-exchange-block">
+      <div class="uzhv-exchange-block-head">
+        <h4>Список решений</h4>
+        <a href="{% url 'uzhv-interagency-exchange-sample' %}">Скачать образец Excel</a>
+      </div>
+      {% if can_create %}
+      <form method="post" enctype="multipart/form-data" class="uzhv-exchange-form is-file">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="dgh">
+        <input type="hidden" name="tab" value="dgh">
+        <div>
+          <label class="form-label" for="dgh-file">Файл Excel</label>
+          <input class="form-control" id="dgh-file" type="file" name="file" accept=".xlsx" required>
+        </div>
+        <button class="btn btn-outline-primary" type="submit">Загрузить решения ДГХ</button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+  {% elif tab == "umi" %}
+  <section class="uzhv-exchange-panel">
+    <div class="uzhv-exchange-panel-head">
+      <h3>АИС УМИ, судебные иски</h3>
+      <p>Запрос по дому, помещению, гражданину или судебному делу.</p>
+    </div>
+    {% include "platform/uzhv/_exchange_request_form.html" with send_action="umi" send_label="Отправить запрос в АИС УМИ" %}
+  </section>
+  {% elif tab == "smev" %}
+  <section class="uzhv-exchange-panel">
+    <div class="uzhv-exchange-panel-head">
+      <h3>СМЭВ</h3>
+      <p>Запрос по объекту и виду сведений. Пока отвечает учебный контур.</p>
+    </div>
+    {% include "platform/uzhv/_exchange_request_form.html" with send_action="smev" send_label="Отправить запрос в СМЭВ" show_info_kind=1 %}
+  </section>
+  {% else %}
+  <section class="uzhv-exchange-panel">
+    <div class="uzhv-exchange-panel-head">
+      <h3>БТИ</h3>
+      <p>Запрос сведений технического учёта по дому или помещению из жилфонда.</p>
+    </div>
+    {% include "platform/uzhv/_exchange_request_form.html" with send_action="bti" send_label="Отправить запрос в БТИ" %}
+  </section>
+  {% endif %}
+
+  <section class="uzhv-exchange-panel">
+    <div class="uzhv-exchange-panel-head">
+      <h3>Журнал</h3>
+      <p>Сформированные запросы и полученные ответы.</p>
+    </div>
+    {% for item in records %}
+    <article class="uzhv-exchange-record">
+      <header class="uzhv-exchange-record-head">
+        <div>
+          <strong>{{ item.title }}</strong>
+          <span>{{ item.created_at|date:"d.m.Y H:i" }}</span>
+        </div>
+        <span class="uzhv-exchange-status">{{ item.status }}</span>
+      </header>
+      {% if item.payload.note %}<p class="uzhv-exchange-record-note">{{ item.payload.note }}</p>{% endif %}
+      <div class="uzhv-exchange-split{% if not item.payload.body %} is-answer-only{% endif %}">
+        {% if item.payload.body %}
+        <section>
+          <h4>Запрос</h4>
+          <dl class="uzhv-exchange-kv">
+            <dt>Адресат</dt><dd>{{ item.payload.recipient }}</dd>
+            <dt>Объект</dt><dd>{{ item.payload.object_kind }} · {{ item.payload.object_label }}</dd>
+            <dt>Текст</dt><dd>{{ item.payload.body }}</dd>
+          </dl>
+        </section>
+        {% endif %}
+        <section>
+          <h4>Ответ</h4>
+          {% if item.channel == "bti" %}
+          <dl class="uzhv-exchange-facts">
+            <div><dt>Паспорт</dt><dd>{{ item.payload.passport }}</dd></div>
+            <div><dt>Общая площадь, м²</dt><dd>{{ item.payload.total_area }}</dd></div>
+            <div><dt>Жилая площадь, м²</dt><dd>{{ item.payload.living_area }}</dd></div>
+            <div><dt>Износ, %</dt><dd>{{ item.payload.wear }}</dd></div>
+            <div><dt>Год постройки</dt><dd>{{ item.payload.year_built }}</dd></div>
+            {% if not item.payload.body %}
+            <div><dt>Адрес</dt><dd>{{ item.payload.address }}</dd></div>
+            <div><dt>Кадастровый номер</dt><dd>{{ item.payload.cadastral }}</dd></div>
+            {% endif %}
+          </dl>
+          {% elif item.channel == "dgh" and item.payload.rows %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Адрес</th>
+                  <th>Решение</th>
+                  <th>Дата</th>
+                  <th>Заключение</th>
+                  <th>Жилфонд</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in item.payload.rows %}
+                <tr>
+                  <td>{{ row.address }}</td>
+                  <td>{{ row.decision }}</td>
+                  <td>{{ row.decided_on }}</td>
+                  <td>{{ row.conclusion }}</td>
+                  <td>{% if row.matched %}{{ row.fund_address }} · {{ row.fund_state }}{% else %}В жилфонде не найден{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% elif item.channel == "dgh" and item.payload.decision %}
+          <p class="mb-0">{{ item.payload.decision }}</p>
+          {% elif item.channel == "umi" %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>№ дела</th>
+                  <th>Суд</th>
+                  <th>Предмет</th>
+                  <th>Заседание</th>
+                  <th>Статус</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for case in item.payload.cases %}
+                <tr>
+                  <td>{{ case.case_number }}</td>
+                  <td>{{ case.court_name }}</td>
+                  <td>{{ case.subject }}</td>
+                  <td>{{ case.hearing }}</td>
+                  <td>{{ case.status }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% elif item.channel == "smev" %}
+          <p class="mb-0">{{ item.payload.response }}</p>
+          {% endif %}
+        </section>
+      </div>
+    </article>
+    {% empty %}
+    <p class="text-muted mb-0">Записей пока нет.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
+{% block page_js %}{{ block.super }}
+<script src="{% static 'js/delayu-uzhv-lookup.js' %}?v=3"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var kind = document.getElementById("exchange-object-kind");
+  var object = document.getElementById("exchange-object");
+  if (!kind || !object) return;
+  kind.addEventListener("change", function () {
+    object.setAttribute("data-lookup", kind.value);
+    object.innerHTML = "";
+    if (window.jQuery && window.jQuery.fn.select2 && window.jQuery(object).hasClass("select2-hidden-accessible")) {
+      window.jQuery(object).select2("destroy");
+    }
+    delete object.dataset.lookupReady;
+    document.dispatchEvent(new Event("uzhv-lookup-refresh"));
+  });
+});
+</script>
+{% endblock %}

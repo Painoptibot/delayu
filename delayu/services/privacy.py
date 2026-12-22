@@ -1,6 +1,4 @@
 """Серверное маскирование ПДн (волна 1 #11–12)."""
-from delayu.services.access import user_can
-
 PII_PROFILE_KEYS = frozenset(
     {
         "phone",
@@ -29,13 +27,8 @@ PII_USER_KEYS = frozenset({"first_name", "last_name", "email"})
 
 
 def user_may_view_pii(user, request=None) -> bool:
-    if request and getattr(request, "session", None) and request.session.get("privacy_mode"):
-        return False
-    if not user.is_authenticated:
-        return False
-    if user.is_superuser:
-        return True
-    return user_can(user, "M03", "view_pii") or user_can(user, "M02", "view_pii")
+    # Скрытие имён и прочих ПДн в интерфейсе отключено для всех сотрудников.
+    return bool(getattr(user, "is_authenticated", False))
 
 
 def set_privacy_mode(request, enabled: bool) -> None:
@@ -67,6 +60,25 @@ def mask_profile_dict(data: dict, *, allow_pii: bool) -> dict:
         if key in out and out[key]:
             out[key] = mask_value(out[key], 1)
     return out
+
+
+def mask_export_table(rows, *, allow_pii: bool):
+    """Прячет ячейки под заголовками с персональными данными."""
+    if allow_pii or not rows:
+        return rows
+    markers = ("фио", "снилс", "инн", "паспорт", "телефон", "e-mail", "email", "госномер")
+    header = [str(cell).lower() for cell in rows[0]]
+    indexes = [i for i, name in enumerate(header) if any(marker in name for marker in markers)]
+    if not indexes:
+        return rows
+    masked = [list(rows[0])]
+    for row in rows[1:]:
+        cells = list(row)
+        for index in indexes:
+            if index < len(cells):
+                cells[index] = mask_value(cells[index], 1)
+        masked.append(cells)
+    return masked
 
 
 def mask_correspondence(corr, *, allow_pii: bool):

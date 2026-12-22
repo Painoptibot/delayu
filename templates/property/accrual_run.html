@@ -1,0 +1,45 @@
+{% extends layout_path %}
+
+{% block title %}Начисления — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Начисления</h4>
+    <p class="text-muted mb-0">Массовое начисление платы по действующим договорам. Повторный запуск за тот же месяц ничего не задваивает.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-indexation' %}">Индексация</a>
+</div>
+{% include "property/_messages.html" %}
+{% if can_change %}
+<form method="post" class="card mb-4" novalidate>
+  {% csrf_token %}
+  <div class="card-body row g-3 align-items-end">
+    {% include "property/_field.html" with field=form.period col="col-md-3" %}
+    {% include "property/_field.html" with field=form.penalty col="col-md-5" %}
+    <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Начислить</button></div>
+  </div>
+</form>
+{% endif %}
+{% if result %}
+<div class="alert alert-{% if result.stats.errors %}warning{% else %}success{% endif %}">
+  Начислено по {{ result.until|date:'d.m.Y' }}: обязательств {{ result.stats.obligations }}, начислений {{ result.stats.accruals }}, сумма {{ result.stats.amount }} руб.
+  {% if result.penalty %}<div>Пени на {{ result.penalty.on_date|date:'d.m.Y' }}: начислений {{ result.penalty.accruals }}, сумма {{ result.penalty.amount }} руб.</div>{% endif %}
+  {% for e in result.stats.errors %}<div class="small">Ошибка: {{ e }}</div>{% endfor %}
+  {% for e in result.penalty.errors %}<div class="small">Пени: {{ e }}</div>{% endfor %}
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Начислено по месяцам</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Месяц</th>{% for code, label in kinds %}<th class="text-end">{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for month, sums in months %}
+        <tr><td>{{ month|date:'m.Y' }}</td>{% for code, label in kinds %}<td class="text-end">{% for k, v in sums.items %}{% if k == code %}{{ v|floatformat:2 }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Начислений нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

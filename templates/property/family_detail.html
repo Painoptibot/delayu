@@ -1,0 +1,87 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">Очередь · {{ family.get_purpose_display }}</div>
+    <h4 class="mb-1">№ {{ family.queue_number }} · {{ family.applicant }}</h4>
+    <span class="badge bg-label-primary">{{ family.get_status_display }}</span>
+    {% if family.status_date %}<span class="small text-muted ms-2">с {{ family.status_date|date:'d.m.Y' }}</span>{% endif %}
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-families' %}">← К очереди</a>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Семья</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0"><tbody>
+          <tr><th class="fw-normal text-muted">Детей</th><td>{{ family.children }}</td></tr>
+          <tr><th class="fw-normal text-muted">СНИЛС</th><td>{{ family.snils|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Адрес</th><td>{{ family.address|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Телефон</th><td>{{ family.phone|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Заявление</th><td>{{ family.applied_at|date:'d.m.Y' }}{% if family.decision_number %}, решение {{ family.decision_number }}{% endif %}</td></tr>
+          {% if family.plot %}<tr><th class="fw-normal text-muted">Участок</th><td>{{ family.plot.cadastral_number }}, {{ family.plot.address }}</td></tr>{% endif %}
+          {% if family.payment_amount %}<tr><th class="fw-normal text-muted">Выплата</th><td>{{ family.payment_amount|floatformat:"2g" }} ₽</td></tr>{% endif %}
+          {% if family.removal_reason %}<tr><th class="fw-normal text-muted">Снята с учёта</th><td>{{ family.removal_reason }}</td></tr>{% endif %}
+        </tbody></table>
+      </div>
+    </div>
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Предложения участков</h6></div>
+      <div class="card-body">
+        {% for o in offers %}
+        <div class="border rounded p-2 mb-2 small">
+          <b>{{ o.plot.cadastral_number }}</b> — {{ o.plot.address }}
+          <div class="text-muted">Предложено {{ o.offered_at|date:'d.m.Y' }}, ответ до {{ o.answer_due|date:'d.m.Y' }} · {{ o.get_result_display }}</div>
+          {% if can_change and o.result == 'pending' %}
+          <div class="d-flex gap-2 mt-2">
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="accept"><input type="hidden" name="offer" value="{{ o.pk }}"><button class="btn btn-sm btn-outline-success" type="submit">Согласие</button></form>
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="decline"><input type="hidden" name="offer" value="{{ o.pk }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Отказ / нет ответа</button></form>
+          </div>
+          {% elif can_manage and o.result == 'accepted' and family.status == 'offered' %}
+          <form method="post" class="d-flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="allot"><input type="hidden" name="offer" value="{{ o.pk }}">
+            <input class="form-control form-control-sm" name="number" placeholder="№ постановления"><input class="form-control form-control-sm" type="date" name="day" value="{{ today|date:'Y-m-d' }}" aria-label="Дата">
+            <button class="btn btn-sm btn-primary text-nowrap" type="submit">Предоставить</button></form>
+          {% endif %}
+        </div>
+        {% empty %}<div class="small text-muted">Участки не предлагались.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    {% if can_change and family.status == 'queued' %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Предложить участок</h6></div>
+      <div class="card-body">
+        {% if first and first.pk != family.pk %}<div class="alert alert-warning small">Первая по очереди с этой целью — семья № {{ first.queue_number }}.</div>{% endif %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="offer">
+          <div class="col-md-8"><label class="form-label" for="o-plot">Участок из фонда</label>
+            <select class="form-select" id="o-plot" name="plot">{% for o in fund %}<option value="{{ o.reg_number }}">{{ o.cadastral_number }} — {{ o.address }}</option>{% empty %}<option value="">Фонд пуст</option>{% endfor %}</select></div>
+          <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Предложить</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+    {% if can_manage and family.status == 'queued' or can_manage and family.status == 'offered' %}
+    <div class="card mb-4">
+      <div class="card-body">
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="payment">
+          <div class="col-md-8"><label class="form-label" for="p-a">Денежная выплата вместо участка, ₽</label><input class="form-control" type="number" step="0.01" id="p-a" name="amount"></div>
+          <div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit">Выплата</button></div>
+        </form>
+        <form method="post" class="row g-2 mt-3">{% csrf_token %}<input type="hidden" name="action" value="remove">
+          <div class="col-md-8"><input class="form-control form-control-sm" name="reason" placeholder="Основание снятия с учёта"></div>
+          <div class="col-md-4"><button class="btn btn-sm btn-outline-danger w-100" type="submit">Снять с учёта</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+    {% include "property/_case_log.html" %}
+  </div>
+</div>
+{% endblock %}

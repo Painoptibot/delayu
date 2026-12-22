@@ -1,0 +1,92 @@
+{% extends layout_path %}
+
+{% block title %}Складской учёт — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Складской учёт</h4>
+    <p class="text-muted mb-0">Материальные запасы и движимое имущество: поступление, отпуск, перемещение, списание и инвентаризация.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-stock-balances' %}">Остатки</a>
+    <a class="btn btn-outline-secondary" href="{% url 'property-stock-documents' %}">Документы</a>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'property-stock-document-create' %}">Новый документ</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Склады</div><h5 class="mb-0">{{ summary.warehouses }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Номенклатура</div><h5 class="mb-0">{{ summary.items }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Черновики</div><h5 class="mb-0">{{ summary.drafts }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Проведено</div><h5 class="mb-0">{{ summary.posted }}</h5></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h5 class="mb-0">Склады</h5>
+      {% if can_create %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-stock-warehouse-create' %}">Новый склад</a>{% endif %}
+    </div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>Код</th><th>Склад</th><th>Вид</th></tr></thead>
+          <tbody>
+            {% for w in warehouses %}
+            <tr>
+              <td class="text-nowrap">{{ w.code }}</td>
+              <td>{{ w.name }}{% if w.holder %}<div class="small text-muted">{{ w.holder }}</div>{% endif %}{% if w.address %}<div class="small text-muted">{{ w.address }}</div>{% endif %}</td>
+              <td class="small">{{ w.get_kind_display }}{% if not w.is_active %}<div class="text-muted">закрыт</div>{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="3" class="text-muted">Складов нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h5 class="mb-0">Номенклатура</h5>
+      {% if can_create %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-stock-item-create' %}">Добавить</a>{% endif %}
+    </div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>Код</th><th>Наименование</th><th>Ед.</th></tr></thead>
+          <tbody>
+            {% for item in items %}
+            <tr>
+              <td class="text-nowrap">{{ item.code }}</td>
+              <td>{{ item.name }}<div class="small text-muted">{{ item.get_category_display }}</div></td>
+              <td>{{ item.unit }}</td>
+            </tr>
+            {% empty %}<tr><td colspan="3" class="text-muted">Номенклатуры нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h5 class="mt-4 mb-2">Последние документы</h5>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Номер</th><th>Дата</th><th>Вид</th><th>Склад</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for doc in documents %}
+        <tr>
+          <td><a href="{% url 'property-stock-document' doc.pk %}">{{ doc.number }}</a></td>
+          <td class="text-nowrap">{{ doc.date|date:'d.m.Y' }}</td>
+          <td class="small">{{ doc.get_kind_display }}</td>
+          <td class="small">{{ doc.warehouse }}{% if doc.warehouse_to %} → {{ doc.warehouse_to }}{% endif %}</td>
+          <td><span class="badge bg-label-primary">{{ doc.get_status_display }}</span></td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Документов нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

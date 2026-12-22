@@ -1,0 +1,1 @@
+<span class="badge {% if e.status == 'sent' %}bg-label-warning{% elif e.status == 'answered' %}bg-label-info{% elif e.status == 'applied' %}bg-label-success{% else %}bg-label-danger{% endif %}">{{ e.get_status_display }}</span>{% if e.error %}<div class="small text-danger">{{ e.error|truncatechars:120 }}</div>{% endif %}

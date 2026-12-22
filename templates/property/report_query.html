@@ -1,0 +1,140 @@
+{% extends layout_path %}
+
+{% block title %}Конструктор выборок — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Конструктор выборок</h4>
+    <p class="text-muted mb-0">Сущность, поля, отборы и группировка с итогами. Выборку можно сохранить для себя или для отдела и поставить на расписание.</p>
+  </div>
+  <a class="btn btn-outline-primary" href="{% url 'property-reports' %}">Все формы</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-4">
+  <div class="col-xl-9">
+    <div class="card mb-4">
+      <div class="card-body">
+        <form method="get" id="qb">
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label" for="qb-entity">Сущность</label>
+              <select class="form-select" id="qb-entity" name="entity" onchange="this.form.querySelectorAll('[data-entity-bound]').forEach(e => e.disabled = true); this.form.submit()">
+                <option value="">— выберите —</option>
+                {% for e in entities %}<option value="{{ e.code }}" {% if entity and entity.code == e.code %}selected{% endif %}>{{ e.label }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          {% if entity %}
+          <div class="mb-3">
+            <div class="form-label">Поля в результате</div>
+            <div class="d-flex flex-wrap gap-3">
+              {% for f in fields %}<label class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="fields" value="{{ f.path }}" data-entity-bound {% if f.path in selected %}checked{% endif %}> {{ f.label }}</label>{% endfor %}
+            </div>
+          </div>
+          <div class="form-label">Отборы (все условия одновременно)</div>
+          {% for i, flt in filters %}
+          <div class="row g-2 mb-2 qb-filter">
+            <div class="col-md-4"><select class="form-select form-select-sm qb-field" name="ff{{ i }}" data-entity-bound aria-label="Поле отбора {{ i|add:1 }}">
+              <option value="">—</option>{% for f in fields %}<option value="{{ f.path }}" data-kind="{{ f.kind }}" {% if flt.field == f.path %}selected{% endif %}>{{ f.label }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><select class="form-select form-select-sm qb-op" name="fo{{ i }}" data-entity-bound data-value="{{ flt.op }}" aria-label="Условие {{ i|add:1 }}"></select></div>
+            <div class="col-md-5 qb-value-box"><input class="form-control form-control-sm qb-value" name="fv{{ i }}" value="{{ flt.value }}" data-entity-bound aria-label="Значение {{ i|add:1 }}"></div>
+          </div>
+          {% endfor %}
+          <div class="row g-3 mt-1 align-items-end">
+            <div class="col-md-3"><label class="form-label" for="qb-group">Группировать по</label>
+              <select class="form-select" id="qb-group" name="group" data-entity-bound><option value="">без группировки</option>{% for f in fields %}<option value="{{ f.path }}" {% if group == f.path %}selected{% endif %}>{{ f.label }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><div class="form-label">Суммировать (при группировке)</div>
+              {% for f in numeric_fields %}<label class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="sums" value="{{ f.path }}" data-entity-bound {% if f.path in sums %}checked{% endif %}> {{ f.label }}</label>{% empty %}<span class="small text-muted">нет числовых полей</span>{% endfor %}</div>
+            <div class="col-md-3"><label class="form-label" for="qb-order">Сортировка</label>
+              <select class="form-select" id="qb-order" name="order" data-entity-bound><option value="">по порядку ввода</option>{% for f in fields %}<option value="{{ f.path }}" {% if order == f.path %}selected{% endif %}>{{ f.label }}</option>{% endfor %}</select>
+              <label class="form-check small mt-1 mb-0"><input class="form-check-input" type="checkbox" name="desc" value="1" data-entity-bound {% if desc %}checked{% endif %}> по убыванию</label></div>
+            <div class="col-md-1"><label class="form-label" for="qb-limit">Строк</label><input class="form-control" id="qb-limit" name="limit" value="{{ limit }}" data-entity-bound></div>
+            <div class="col-md-2"><button class="btn btn-primary w-100" type="submit" name="run" value="1">Выполнить</button></div>
+          </div>
+          {% endif %}
+        </form>
+        {% if error %}<div class="text-danger small mt-2">{{ error }}</div>{% endif %}
+      </div>
+    </div>
+    {% if table %}{% include "property/_report_table.html" %}{% endif %}
+  </div>
+  <div class="col-xl-3">
+    {% if entity and can_save %}
+    <div class="card mb-4">
+      <h5 class="card-header">Сохранить выборку</h5>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="entity" value="{{ entity.code }}">
+          {% for f in selected %}<input type="hidden" name="fields" value="{{ f }}">{% endfor %}
+          {% for i, flt in filters %}{% if flt.field %}<input type="hidden" name="ff{{ i }}" value="{{ flt.field }}"><input type="hidden" name="fo{{ i }}" value="{{ flt.op }}"><input type="hidden" name="fv{{ i }}" value="{{ flt.value }}">{% endif %}{% endfor %}
+          <input type="hidden" name="group" value="{{ group }}">{% for s in sums %}<input type="hidden" name="sums" value="{{ s }}">{% endfor %}
+          <input type="hidden" name="order" value="{{ order }}">{% if desc %}<input type="hidden" name="desc" value="1">{% endif %}<input type="hidden" name="limit" value="{{ limit }}">
+          <label class="form-label" for="qs-name">Наименование</label>
+          <input class="form-control mb-2" id="qs-name" name="name" maxlength="255" required>
+          <label class="form-check small mb-3"><input class="form-check-input" type="checkbox" name="shared" value="1"> Доступна отделу</label>
+          <button class="btn btn-primary w-100" type="submit">Сохранить</button>
+          <div class="small text-muted mt-2">Сохраняются условия, показанные слева после «Выполнить». Одноимённая ваша выборка будет обновлена.</div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+    <div class="card">
+      <h5 class="card-header">Сохранённые выборки</h5>
+      <div class="list-group list-group-flush">
+        {% for q in saved %}
+        <div class="list-group-item {% if saved_pk == q.pk|stringformat:'s' %}border-start border-primary border-3{% endif %}">
+          <a class="fw-medium" href="?q={{ q.pk }}">{{ q.name }}</a>
+          <div class="small text-muted">{% if q.owner %}{{ q.owner.get_full_name|default:q.owner.username }}{% else %}автор удалён{% endif %}{% if q.shared %} · отдел{% endif %}</div>
+          <div class="d-flex gap-2 mt-1">
+            {% if can_save %}<a class="small" href="{% url 'property-report-subscription-create' %}?query={{ q.pk }}">по расписанию</a>{% endif %}
+            {% if q.owner_id == request.user.pk %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить выборку «{{ q.name|escapejs }}»?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ q.pk }}"><button class="btn btn-link btn-sm p-0 small text-danger" type="submit">удалить</button></form>
+            {% endif %}
+          </div>
+        </div>
+        {% empty %}<div class="list-group-item small text-muted">Пока нет сохранённых выборок.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% if entity %}
+{{ ops|json_script:"qb-ops" }}
+{{ choice_fields|json_script:"qb-choices" }}
+<script>
+(function () {
+  const ops = JSON.parse(document.getElementById("qb-ops").textContent);
+  const choices = JSON.parse(document.getElementById("qb-choices").textContent);
+  document.querySelectorAll(".qb-filter").forEach(function (row) {
+    const field = row.querySelector(".qb-field"), op = row.querySelector(".qb-op"), box = row.querySelector(".qb-value-box");
+    function sync(initial) {
+      const opt = field.options[field.selectedIndex], kind = opt && opt.dataset.kind;
+      const keep = initial ? op.dataset.value : op.value;
+      op.innerHTML = "";
+      (ops[kind] || []).forEach(function (pair) { op.add(new Option(pair[1], pair[0], false, pair[0] === keep)); });
+      const old = box.querySelector(".qb-value"), value = old.value, name = old.name, label = old.getAttribute("aria-label");
+      let input;
+      if (kind === "choice") {
+        input = document.createElement("select");
+        input.className = "form-select form-select-sm qb-value";
+        (choices[field.value] || []).forEach(function (pair) { input.add(new Option(pair[1], pair[0], false, pair[0] === value)); });
+      } else {
+        input = document.createElement("input");
+        input.className = "form-control form-control-sm qb-value";
+        input.type = kind === "date" ? "date" : "text";
+        input.value = value;
+      }
+      input.name = name; input.setAttribute("aria-label", label); input.dataset.entityBound = "";
+      input.disabled = !kind || kind === "bool";
+      box.replaceChildren(input);
+      function toggle() { input.disabled = !kind || kind === "bool" || op.value === "empty" || op.value === "filled"; }
+      op.onchange = toggle; toggle();
+    }
+    field.addEventListener("change", function () { sync(false); });
+    sync(true);
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

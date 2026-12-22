@@ -1,0 +1,123 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ decision.get_kind_display }}</div>
+    <h4 class="mb-1">Решение {{ decision.number }}</h4>
+    <div class="mb-1">{{ decision.title }}</div>
+    <span class="badge bg-label-primary">{{ decision.get_status_display }}</span>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{% url 'property-decisions' %}">← К решениям</a>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="document"><button class="btn btn-outline-primary" type="submit">Проект акта (Word)</button></form>
+    {% if can_change %}<a class="btn btn-outline-primary" href="{% url 'property-decision-edit' decision.pk %}">Изменить</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="d-flex flex-wrap gap-2 mb-4" data-testid="stages">
+  {% for code, label, done in flow %}
+  <span class="badge {% if done and decision.status != 'cancelled' %}bg-primary{% else %}bg-label-secondary{% endif %}">{{ forloop.counter }}. {{ label }}</span>
+  {% endfor %}
+  {% if decision.status == 'cancelled' %}<span class="badge bg-label-danger">Отменено</span>{% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Сведения</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Вид акта</th><td>{{ decision.get_act_kind_display }}</td></tr>
+            <tr><th class="fw-normal text-muted">Заявитель</th><td>{{ decision.applicant|default:"—" }}{% if decision.application_date %}, заявление от {{ decision.application_date|date:'d.m.Y' }}{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Получатель</th><td>{% if decision.recipient %}<a href="{% url 'property-subject-detail' decision.recipient_id %}">{{ decision.recipient }}</a>{% else %}—{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Срок подготовки</th><td>{{ decision.due_date|date:'d.m.Y'|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Акт</th><td>{% if decision.act_number %}№ {{ decision.act_number }} от {{ decision.act_date|date:'d.m.Y' }}{% else %}—{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Кем принят</th><td>{{ decision.issuer }}</td></tr>
+            <tr><th class="fw-normal text-muted">Исполнено в реестре</th><td>{{ decision.effective_date|date:'d.m.Y'|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Исполнитель</th><td>{{ decision.assignee|default:"—" }}</td></tr>
+          </tbody>
+        </table>
+        {% if decision.notes %}<div class="small mt-3">{{ decision.notes|linebreaksbr }}</div>{% endif %}
+        <div class="alert alert-secondary small mt-3 mb-0">При исполнении: {{ effect }}.</div>
+      </div>
+    </div>
+
+    {% if can_approve and decision.status != 'executed' and decision.status != 'cancelled' %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Действия руководителя</h6></div>
+      <div class="card-body">
+        {% if decision.status == 'approval' %}
+        <form method="post" class="row g-3 align-items-end mb-3">
+          {% csrf_token %}<input type="hidden" name="action" value="sign">
+          {% include "property/_field.html" with field=sign_form.act_number col="col-md-5" %}
+          {% include "property/_field.html" with field=sign_form.act_date col="col-md-4" %}
+          <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Подписать</button></div>
+        </form>
+        {% elif decision.status == 'signed' %}
+        <form method="post" class="row g-3 align-items-end mb-3">
+          {% csrf_token %}<input type="hidden" name="action" value="execute">
+          {% include "property/_field.html" with field=day_form.day col="col-md-6" %}
+          <div class="col-md-6"><button class="btn btn-primary w-100" type="submit">Исполнить в реестре</button></div>
+        </form>
+        {% endif %}
+        <form method="post" class="row g-2 align-items-end">
+          {% csrf_token %}<input type="hidden" name="action" value="cancel">
+          <div class="col-md-8"><label class="form-label" for="c-note">Причина отмены</label><input class="form-control" id="c-note" name="note"></div>
+          <div class="col-md-4"><button class="btn btn-outline-danger w-100" type="submit">Отменить</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Состав решения</h6>
+        {% if can_change and decision.status == 'draft' %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="submit"><button class="btn btn-sm btn-primary" type="submit">На согласование</button></form>
+        {% elif can_change and decision.status == 'approval' %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="return"><button class="btn btn-sm btn-outline-secondary" type="submit">Вернуть на доработку</button></form>
+        {% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Объект</th><th>Кадастровый номер</th><th>Площадь</th><th>Результат</th><th></th></tr></thead>
+          <tbody>
+            {% for it in items %}
+            <tr>
+              <td class="small">{% if it.object %}<a href="{% url 'property-object-detail' it.object_id %}">{{ it.object.reg_number }}</a> {{ it.object.name }}{% else %}{{ it.description }}{% endif %}{% if it.new_value %}<div class="text-muted">→ {{ it.new_value }}</div>{% endif %}</td>
+              <td class="small">{{ it.object.cadastral_number|default:it.cadastral_number|default:"—" }}</td>
+              <td class="small">{% if it.area %}{{ it.area }}{% elif it.object %}{{ it.object.area|default:"—" }}{% else %}—{% endif %}</td>
+              <td class="small">{% if it.executed %}<span class="badge bg-label-success">исполнено</span> {{ it.result }}{% else %}—{% endif %}</td>
+              <td class="text-end">{% if can_change %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove_item"><input type="hidden" name="item" value="{{ it.pk }}"><button class="btn btn-sm btn-link text-danger p-0" type="submit">убрать</button></form>{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="5" class="text-muted">Объекты не добавлены.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if can_change and item_form %}
+      <div class="card-body border-top">
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}<input type="hidden" name="action" value="add_item">
+          {% include "property/_field.html" with field=item_form.object col="col-md-4" %}
+          {% if not needs_object %}
+          {% include "property/_field.html" with field=item_form.description col="col-md-4" %}
+          {% include "property/_field.html" with field=item_form.cadastral_number col="col-md-4" %}
+          {% endif %}
+          {% include "property/_field.html" with field=item_form.area col="col-md-3" %}
+          {% if needs_new_value %}{% include "property/_field.html" with field=item_form.new_value col="col-md-5" %}{% endif %}
+          <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Добавить</button></div>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% include "property/_case_log.html" %}
+  </div>
+</div>
+{% endblock %}

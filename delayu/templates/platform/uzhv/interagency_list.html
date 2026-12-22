@@ -6,6 +6,7 @@
   {% if can_create %}
   <a href="{% url 'uzhv-interagency-create' %}" class="btn btn-primary btn-sm"><i class="ri-add-line"></i> Запрос</a>
   {% endif %}
+  <a href="{% url 'uzhv-interagency-exchange' %}" class="btn btn-outline-primary btn-sm">Обмен с ведомствами</a>
   <a href="{% url 'uzhv-report-export' 'otch-8' %}" class="btn btn-outline-primary btn-sm">ОТЧ-8 CSV</a>
   <form method="get" class="d-flex gap-2 uzhv-filter-form">
     <input type="search" name="q" value="{{ request.GET.q }}" class="form-control form-control-sm" placeholder="Номер, адресат…">
@@ -30,9 +31,9 @@
 </div>
 {% endblock %}
 {% block card_body %}
-<p class="text-muted small mb-3">Ручной учёт запросов во внешние ведомства (без СМЭВ на этапе 1).</p>
+<p class="text-muted small mb-3">Ручной учёт запросов во внешние ведомства. Демонстрация обмена с БТИ, ДГХ, АИС УМИ и СМЭВ открывается кнопкой «Обмен с ведомствами».</p>
 {% include "platform/uzhv/_bulk_toolbar.html" %}
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle uzhv-bulk-table">
     <thead>
       <tr>
@@ -59,10 +60,10 @@
         <td>{{ r.sent_at|date:"d.m.Y" }}</td>
         <td>{{ r.due_date|date:"d.m.Y" }}</td>
         <td class="small">{{ r.responsible_label }}</td>
-        <td>{{ r.get_status_display }}</td>
+        <td><span class="badge bg-label-{% if r.is_overdue %}danger{% else %}primary{% endif %} rounded-pill">{{ r.get_status_display }}</span></td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-interagency-modal' r.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-interagency-edit' r.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-interagency-modal' r.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-interagency-edit' r.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}

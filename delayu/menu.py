@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from delayu.models import Organization, Role, Subsystem, SubsystemMembership
 
-
 MENU_SECTIONS = [
     {
         "header": "Главная",
@@ -20,12 +19,14 @@ MENU_SECTIONS = [
             {"url_name": "platform-calendar", "codes": ["M09"], "icon": "ri-calendar-line", "label": "Календарь"},
             {"url_name": "platform-kanban", "codes": ["M10"], "icon": "ri-kanban-view", "label": "Канбан"},
             {"url_name": "platform-gantt", "codes": ["M11"], "icon": "ri-bar-chart-horizontal-line", "label": "Гант"},
+            {"url_name": "platform-mind-maps", "codes": ["M11"], "icon": "ri-node-tree", "label": "Карта задач"},
             {"url_name": "platform-favorites", "codes": ["M13"], "icon": "ri-star-line", "label": "Избранное"},
             {"url_name": "platform-cases", "codes": ["M22"], "icon": "ri-folder-line", "label": "Реестр дел"},
             {"url_name": "platform-inbox", "codes": ["M24"], "icon": "ri-mail-line", "label": "Корреспонденция"},
             {"url_name": "platform-notifications", "codes": ["M12"], "icon": "ri-notification-3-line", "label": "Уведомления"},
             {"url_name": "platform-activity", "codes": ["M14"], "icon": "ri-pulse-line", "label": "Лента активности"},
             {"url_name": "platform-help-center", "codes": [], "icon": "ri-question-line", "label": "Центр помощи"},
+            {"url_name": "platform-system-updates", "codes": [], "icon": "ri-road-map-line", "label": "Обновления и роадмап"},
             {"url_name": "platform-onboarding-checklist", "codes": [], "icon": "ri-guide-line", "label": "Первые шаги"},
         ],
     },
@@ -45,7 +46,7 @@ MENU_SECTIONS = [
         "header": "Данные",
         "items": [
             {"url_name": "platform-registries", "codes": ["M23"], "icon": "ri-database-2-line", "label": "Реестры"},
-            {"url_name": "platform-ai-search", "codes": ["M48"], "icon": "ri-search-line", "label": "Поиск"},
+            {"url_name": "platform-ai-search", "codes": ["M48"], "icon": "ri-search-line", "label": "Семантический поиск"},
         ],
     },
     {
@@ -120,50 +121,57 @@ MENU_SECTIONS = [
         "header": "Топливный пропуск",
         "template": "fuel",
         "items": [
-            {"url_name": "fuel-operator-hub", "codes": ["M22"], "icon": "ri-gas-station-line", "label": "Обзор штаба"},
-            {"url_name": "fuel-operator-dashboard", "codes": ["M15"], "icon": "ri-dashboard-3-line", "label": "Дашборд"},
-            {"url_name": "fuel-operator-leadership", "codes": ["M15"], "icon": "ri-presentation-line", "label": "Руководство"},
-            {"url_name": "fuel-operator-applications", "codes": ["M22"], "icon": "ri-file-list-3-line", "label": "Заявки"},
-            {"url_name": "fuel-operator-azs", "codes": ["M22"], "icon": "ri-map-pin-line", "label": "АЗС"},
-            {"url_name": "fuel-operator-blacklist", "codes": ["M22"], "icon": "ri-forbid-line", "label": "Чёрный список"},
-            {"url_name": "fuel-operator-parity", "codes": ["M22"], "icon": "ri-calendar-check-line", "label": "Чётность ГРЗ"},
-            {"url_name": "fuel-operator-reports", "codes": ["M15"], "icon": "ri-bar-chart-line", "label": "Отчёты"},
-            {"url_name": "fuel-operator-logs-ops", "codes": ["M22"], "icon": "ri-history-line", "label": "Журнал штаб/АЗС"},
-            {"url_name": "fuel-operator-logs-citizen", "codes": ["M22"], "icon": "ri-user-search-line", "label": "Журнал жителей"},
-            {"url_name": "fuel-operator-support", "codes": ["M22"], "icon": "ri-customer-service-2-line", "label": "Обращения ТП"},
-            {"url_name": "fuel-operator-settings", "codes": ["M22"], "icon": "ri-settings-3-line", "label": "Настройки прогноза"},
-            {"url_name": "fuel-operator-demo", "codes": ["M15"], "icon": "ri-speed-line", "label": "Нагрузка и health"},
-            {"url_name": "fuel-operator-security", "codes": ["M15"], "icon": "ri-shield-check-line", "label": "Безопасность"},
+            {"url_name": "fuel-operator-hub", "codes": ["F01"], "icon": "ri-gas-station-line", "label": "Обзор штаба"},
+            {"url_name": "fuel-operator-dashboard", "codes": ["F02"], "icon": "ri-dashboard-3-line", "label": "Дашборд"},
+            {"url_name": "fuel-operator-leadership", "codes": ["F02"], "icon": "ri-presentation-line", "label": "Руководство"},
+            {"url_name": "fuel-operator-applications", "codes": ["F01"], "icon": "ri-file-list-3-line", "label": "Заявки"},
+            {"url_name": "fuel-operator-azs", "codes": ["F01"], "icon": "ri-map-pin-line", "label": "АЗС"},
+            {"url_name": "fuel-operator-blacklist", "codes": ["F01"], "icon": "ri-forbid-line", "label": "Чёрный список"},
+            {"url_name": "fuel-operator-parity", "codes": ["F01"], "icon": "ri-calendar-check-line", "label": "Чётность ГРЗ"},
+            {"url_name": "fuel-operator-reports", "codes": ["F02"], "icon": "ri-bar-chart-line", "label": "Отчёты"},
+            {"url_name": "fuel-operator-logs-ops", "codes": ["F01"], "icon": "ri-history-line", "label": "Журнал штаб/АЗС"},
+            {"url_name": "fuel-operator-logs-citizen", "codes": ["F01"], "icon": "ri-user-search-line", "label": "Журнал жителей"},
+            {"url_name": "fuel-operator-support", "codes": ["F01"], "icon": "ri-customer-service-2-line", "label": "Обращения ТП"},
+            {"url_name": "fuel-operator-settings", "codes": ["F01"], "icon": "ri-settings-3-line", "label": "Настройки прогноза"},
+            {"url_name": "fuel-operator-demo", "codes": ["F02"], "icon": "ri-speed-line", "label": "Нагрузка и health"},
+            {"url_name": "fuel-operator-security", "codes": ["F02"], "icon": "ri-shield-check-line", "label": "Безопасность"},
         ],
     },
     {
         "header": "АИС УЖВ",
         "template": "uzhv",
         "items": [
-            {"url_name": "uzhv-hub", "codes": ["M22"], "icon": "ri-home-smile-line", "label": "Обзор УЖВ"},
-            {"url_name": "uzhv-create-hub", "codes": ["M22"], "icon": "ri-magic-line", "label": "Мастер создания"},
-            {"url_name": "uzhv-deadlines", "codes": ["M22"], "icon": "ri-calendar-event-line", "label": "Сроки"},
-            {"url_name": "uzhv-cases", "codes": ["M22"], "icon": "ri-file-list-2-line", "label": "Учёт нуждающихся"},
-            {"url_name": "uzhv-young-families", "codes": ["M22"], "icon": "ri-heart-2-line", "label": "Молодые семьи"},
-            {"url_name": "uzhv-orphans", "codes": ["M22"], "icon": "ri-user-star-line", "label": "Дети-сироты"},
-            {"url_name": "uzhv-interagency", "codes": ["M22"], "icon": "ri-exchange-box-line", "label": "Межвед. запросы"},
-            {"url_name": "uzhv-citizens", "codes": ["M22"], "icon": "ri-user-heart-line", "label": "Граждане"},
-            {"url_name": "uzhv-fund", "codes": ["M22"], "icon": "ri-building-4-line", "label": "Жилфонд"},
-            {"url_name": "uzhv-personal-accounts", "codes": ["M22"], "icon": "ri-bank-card-line", "label": "Лицевые счета"},
-            {"url_name": "uzhv-private-premises", "codes": ["M22"], "icon": "ri-home-3-line", "label": "Частный фонд"},
-            {"url_name": "uzhv-inspections", "codes": ["M22"], "icon": "ri-shield-check-line", "label": "Жилконтроль"},
-            {"url_name": "uzhv-inspection-plans", "codes": ["M22"], "icon": "ri-calendar-check-line", "label": "Планы проверок"},
-            {"url_name": "uzhv-inspection-orders", "codes": ["M22"], "icon": "ri-file-list-line", "label": "Предписания на проверку"},
-            {"url_name": "uzhv-enforcement", "codes": ["M22"], "icon": "ri-scales-2-line", "label": "Исп. производства"},
-            {"url_name": "uzhv-prescriptions", "codes": ["M22"], "icon": "ri-file-warning-line", "label": "Предписания"},
-            {"url_name": "uzhv-admin-protocols", "codes": ["M22"], "icon": "ri-file-shield-2-line", "label": "Протоколы об АП"},
-            {"url_name": "uzhv-court-cases", "codes": ["M22"], "icon": "ri-scales-3-line", "label": "Судебные дела"},
-            {"url_name": "uzhv-resettlement", "codes": ["M22"], "icon": "ri-home-gear-line", "label": "Расселение"},
-            {"url_name": "uzhv-reconstruction", "codes": ["M22"], "icon": "ri-building-line", "label": "Реконструкция"},
-            {"url_name": "uzhv-unfit-premises", "codes": ["M22"], "icon": "ri-home-smile-line", "label": "Непригодные"},
-            {"url_name": "uzhv-contracts", "codes": ["M22"], "icon": "ri-file-paper-2-line", "label": "Договоры"},
-            {"url_name": "uzhv-appeals", "codes": ["M24"], "icon": "ri-customer-service-2-line", "label": "Обращения"},
-            {"url_name": "uzhv-reports", "codes": ["M15"], "icon": "ri-file-chart-line", "label": "Отчёты"},
+            {"url_name": "uzhv-hub", "codes": ["U01"], "icon": "ri-home-smile-line", "label": "Обзор УЖВ"},
+            {"url_name": "uzhv-create-hub", "codes": ["U01"], "icon": "ri-magic-line", "label": "Мастер создания"},
+            {"url_name": "uzhv-deadlines", "codes": ["U01"], "icon": "ri-calendar-event-line", "label": "Сроки"},
+            {"url_name": "uzhv-cases", "codes": ["U01"], "icon": "ri-file-list-2-line", "label": "Учёт нуждающихся"},
+            {"url_name": "uzhv-young-families", "codes": ["U01"], "icon": "ri-heart-2-line", "label": "Молодые семьи"},
+            {"url_name": "uzhv-orphans", "codes": ["U01"], "icon": "ri-user-star-line", "label": "Дети-сироты"},
+            {"url_name": "uzhv-interagency", "codes": ["U01"], "icon": "ri-exchange-box-line", "label": "Межвед. запросы"},
+            {"url_name": "uzhv-citizens", "codes": ["U01"], "icon": "ri-user-heart-line", "label": "Граждане"},
+            {"url_name": "uzhv-fund", "codes": ["U01"], "icon": "ri-building-4-line", "label": "Жилфонд"},
+            {"url_name": "uzhv-fund-okrug", "codes": ["U01"], "icon": "ri-community-line", "label": "Реестр округов"},
+            {"url_name": "uzhv-personal-accounts", "codes": ["U01"], "icon": "ri-bank-card-line", "label": "Лицевые счета"},
+            {"url_name": "uzhv-private-premises", "codes": ["U01"], "icon": "ri-home-3-line", "label": "Частный фонд"},
+            {"url_name": "uzhv-inspections", "codes": ["U01"], "icon": "ri-shield-check-line", "label": "Жилконтроль"},
+            {"url_name": "uzhv-inspection-plans", "codes": ["U01"], "icon": "ri-calendar-check-line", "label": "Планы проверок"},
+            {"url_name": "uzhv-inspection-orders", "codes": ["U01"], "icon": "ri-file-list-line", "label": "Предписания на проверку"},
+            {"url_name": "uzhv-enforcement", "codes": ["U01"], "icon": "ri-scales-2-line", "label": "Исп. производства"},
+            {"url_name": "uzhv-prescriptions", "codes": ["U01"], "icon": "ri-file-warning-line", "label": "Предписания"},
+            {"url_name": "uzhv-admin-protocols", "codes": ["U01"], "icon": "ri-file-shield-2-line", "label": "Протоколы об АП"},
+            {"url_name": "uzhv-court-cases", "codes": ["U01"], "icon": "ri-scales-3-line", "label": "Судебные дела"},
+            {"url_name": "uzhv-resettlement", "codes": ["U01"], "icon": "ri-home-gear-line", "label": "Расселение"},
+            {"url_name": "uzhv-resettlement-decrees", "codes": ["U01"], "icon": "ri-file-list-3-line", "label": "Постановления"},
+            {"url_name": "uzhv-reconstruction", "codes": ["U01"], "icon": "ri-building-line", "label": "Реконструкция"},
+            {"url_name": "uzhv-unfit-premises", "codes": ["U01"], "icon": "ri-home-smile-line", "label": "Непригодные"},
+            {"url_name": "uzhv-contracts", "codes": ["U01"], "icon": "ri-file-paper-2-line", "label": "Договоры"},
+            {"url_name": "uzhv-contract-visits", "codes": ["U01"], "icon": "ri-user-received-line", "label": "Обращения за договорами"},
+            {"url_name": "uzhv-contract-privatization", "codes": ["U01"], "icon": "ri-home-heart-line", "label": "Заявления на приватизацию"},
+            {"url_name": "uzhv-contract-links", "codes": ["U01"], "icon": "ri-links-line", "label": "Связи договоров"},
+            {"url_name": "uzhv-contract-mfc", "codes": ["U01"], "icon": "ri-file-transfer-line", "label": "Реестр в МФЦ"},
+            {"url_name": "uzhv-documents", "codes": ["U05"], "icon": "ri-file-text-line", "label": "Документы"},
+            {"url_name": "uzhv-appeals", "codes": ["U02"], "icon": "ri-customer-service-2-line", "label": "Обращения"},
+            {"url_name": "uzhv-reports", "codes": ["U03"], "icon": "ri-file-chart-line", "label": "Отчёты"},
             {"url_name": "uzhv-support", "codes": ["U04", "M22"], "icon": "ri-customer-service-2-line", "label": "Поддержка"},
         ],
     },
@@ -171,29 +179,29 @@ MENU_SECTIONS = [
         "header": "Инвестконтур",
         "template": "invest",
         "items": [
-            {"url_name": "invest-hub", "codes": ["M22"], "icon": "ri-home-smile-line", "label": "Обзор"},
-            {"url_name": "invest-inbox", "codes": ["M22"], "icon": "ri-inbox-line", "label": "Сегодня"},
-            {"url_name": "invest-projects", "codes": ["M22"], "icon": "ri-briefcase-4-line", "label": "Проекты"},
-            {"url_name": "invest-sites", "codes": ["M22"], "icon": "ri-map-pin-line", "label": "Площадки"},
-            {"url_name": "invest-sites-map", "codes": ["M22"], "icon": "ri-map-2-line", "label": "Карта площадок"},
-            {"url_name": "invest-smev-console", "codes": ["M22"], "icon": "ri-government-line", "label": "СМЭВ"},
-            {"url_name": "invest-extracts", "codes": ["M22"], "icon": "ri-file-paper-2-line", "label": "Выписки"},
-            {"url_name": "invest-fgistp", "codes": ["M22"], "icon": "ri-building-4-line", "label": "ФГИС ТП"},
-            {"url_name": "invest-opendata-catalog", "codes": ["M22"], "icon": "ri-database-2-line", "label": "Открытые данные"},
-            {"url_name": "invest-bookings", "codes": ["M22"], "icon": "ri-calendar-check-line", "label": "Брони"},
-            {"url_name": "invest-handoffs", "codes": ["M22"], "icon": "ri-exchange-box-line", "label": "Передачи"},
-            {"url_name": "invest-imports", "codes": ["M22"], "icon": "ri-upload-cloud-2-line", "label": "Импорт"},
+            {"url_name": "invest-hub", "codes": ["I01"], "icon": "ri-home-smile-line", "label": "Обзор"},
+            {"url_name": "invest-inbox", "codes": ["I01"], "icon": "ri-inbox-line", "label": "Сегодня"},
+            {"url_name": "invest-projects", "codes": ["I01"], "icon": "ri-briefcase-4-line", "label": "Проекты"},
+            {"url_name": "invest-sites", "codes": ["I01"], "icon": "ri-map-pin-line", "label": "Площадки"},
+            {"url_name": "invest-sites-map", "codes": ["I01"], "icon": "ri-map-2-line", "label": "Карта площадок"},
+            {"url_name": "invest-smev-console", "codes": ["I01"], "icon": "ri-government-line", "label": "СМЭВ"},
+            {"url_name": "invest-extracts", "codes": ["I01"], "icon": "ri-file-paper-2-line", "label": "Выписки"},
+            {"url_name": "invest-fgistp", "codes": ["I01"], "icon": "ri-building-4-line", "label": "ФГИС ТП"},
+            {"url_name": "invest-opendata-catalog", "codes": ["I01"], "icon": "ri-database-2-line", "label": "Открытые данные"},
+            {"url_name": "invest-bookings", "codes": ["I01"], "icon": "ri-calendar-check-line", "label": "Брони"},
+            {"url_name": "invest-handoffs", "codes": ["I01"], "icon": "ri-exchange-box-line", "label": "Передачи"},
+            {"url_name": "invest-imports", "codes": ["I01"], "icon": "ri-upload-cloud-2-line", "label": "Импорт"},
             {
                 "url_name": "invest-ai-chat",
-                "codes": ["M22"],
+                "codes": ["I01"],
                 "icon": "ri-robot-2-line",
                 "label": "ИИ-чат инвестора",
                 "role_codes": ["invest_agency", "invest_dept", "invest_admin"],
             },
-            {"url_name": "invest-dashboard", "codes": ["M15"], "icon": "ri-dashboard-3-line", "label": "Дашборд"},
+            {"url_name": "invest-dashboard", "codes": ["I02"], "icon": "ri-dashboard-3-line", "label": "Дашборд"},
             {
                 "url_name": "invest-automation",
-                "codes": ["M22"],
+                "codes": ["I01"],
                 "icon": "ri-robot-2-line",
                 "label": "Автоматизация",
                 "role_codes": ["invest_admin"],
@@ -220,6 +228,82 @@ MENU_SECTIONS = [
             {"url_name": "arch-gisogd", "codes": ["A01"], "icon": "ri-database-2-line", "label": "ГИСОГД края"},
             {"url_name": "arch-fgistp", "codes": ["A01"], "icon": "ri-map-2-line", "label": "ФГИС ТП"},
             {"url_name": "arch-ai-chat", "codes": ["A01"], "icon": "ri-chat-smile-2-line", "label": "ИИ-чат"},
+        ],
+    },
+    {
+        "header": "АИС Имущество",
+        "template": "property",
+        "items": [
+            {
+                "url_name": "property-hub",
+                "codes": ["P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08", "P09", "P10", "P11", "P12"],
+                "icon": "ri-home-smile-line",
+                "label": "Обзор",
+            },
+            {"url_name": "property-registry", "codes": ["P01"], "icon": "ri-building-4-line", "label": "Реестр имущества"},
+            {"url_name": "property-map", "codes": ["P01"], "icon": "ri-map-2-line", "label": "Карта объектов"},
+            {"url_name": "property-ops-queue", "codes": ["P01"], "icon": "ri-list-check-2", "label": "Очередь работ"},
+            {"url_name": "property-ops-egrn", "codes": ["P01"], "icon": "ri-file-search-line", "label": "Сверка ЕГРН"},
+            {"url_name": "property-ops-transforms", "codes": ["P01"], "icon": "ri-git-merge-line", "label": "Преобразования"},
+            {"url_name": "property-ops-free-fund", "codes": ["P01"], "icon": "ri-building-line", "label": "Свободный фонд"},
+            {"url_name": "property-ops-revenue", "codes": ["P09"], "icon": "ri-funds-line", "label": "План доходов"},
+            {"url_name": "property-ops-publications", "codes": ["P14"], "icon": "ri-calendar-event-line", "label": "Публикации"},
+            {"url_name": "property-ops-deposits", "codes": ["P14"], "icon": "ri-safe-2-line", "label": "Задатки"},
+            {"url_name": "property-ops-privatization", "codes": ["P14"], "icon": "ri-auction-line", "label": "Ход приватизации"},
+            {"url_name": "property-ops-risks", "codes": ["P15"], "icon": "ri-alert-line", "label": "Риски контроля"},
+            {"url_name": "property-ops-watches", "codes": ["P06"], "icon": "ri-eye-line", "label": "Наблюдение (банкротство)"},
+            {"url_name": "property-ops-campaigns", "codes": ["P08"], "icon": "ri-survey-line", "label": "Инвентаризация балансодержателей"},
+            {"url_name": "property-ops-interagency", "codes": ["P01"], "icon": "ri-exchange-box-line", "label": "Межведомственные пакеты"},
+            {"url_name": "property-ops-esuond", "codes": ["P10"], "icon": "ri-upload-cloud-2-line", "label": "Обмен ЕСУОНД"},
+            {"url_name": "property-ai-ask", "codes": ["P01"], "icon": "ri-chat-search-line", "label": "Спросить реестр"},
+            {"url_name": "property-subjects", "codes": ["P02"], "icon": "ri-contacts-book-2-line", "label": "Субъекты"},
+            {"url_name": "property-extracts", "codes": ["P01"], "icon": "ri-file-list-3-line", "label": "Журнал выписок"},
+            {"url_name": "property-prev-list", "codes": ["P01"], "icon": "ri-search-eye-line", "label": "Ранее учтённые (518-ФЗ)"},
+            {"url_name": "property-import", "codes": ["P01"], "icon": "ri-upload-2-line", "label": "Импорт из XLSX"},
+            {"url_name": "property-contracts", "codes": ["P03"], "icon": "ri-file-paper-2-line", "label": "Договоры"},
+            {"url_name": "property-accruals", "codes": ["P04"], "icon": "ri-calculator-line", "label": "Начисления"},
+            {"url_name": "property-methods", "codes": ["P04"], "icon": "ri-functions", "label": "Методики расчёта"},
+            {"url_name": "property-indexation", "codes": ["P04"], "icon": "ri-line-chart-line", "label": "Индексация"},
+            {"url_name": "property-payments", "codes": ["P05"], "icon": "ri-bank-line", "label": "Поступления"},
+            {"url_name": "property-payment-imports", "codes": ["P05"], "icon": "ri-file-upload-line", "label": "Загрузка выписок"},
+            {"url_name": "property-osv", "codes": ["P05"], "icon": "ri-table-line", "label": "ОСВ"},
+            {"url_name": "property-debts", "codes": ["P05"], "icon": "ri-alarm-warning-line", "label": "Задолженность"},
+            {"url_name": "property-closings", "codes": ["P05"], "icon": "ri-lock-line", "label": "Закрытие периода"},
+            {"url_name": "property-debtors", "codes": ["P06"], "icon": "ri-user-unfollow-line", "label": "Должники"},
+            {"url_name": "property-claims", "codes": ["P06"], "icon": "ri-mail-send-line", "label": "Претензии"},
+            {"url_name": "property-lawsuits", "codes": ["P06"], "icon": "ri-scales-3-line", "label": "Иски"},
+            {"url_name": "property-hearings", "codes": ["P06"], "icon": "ri-calendar-event-line", "label": "Заседания"},
+            {"url_name": "property-restructurings", "codes": ["P06"], "icon": "ri-calendar-schedule-line",
+             "label": "Реструктуризация"},
+            {"url_name": "property-claims-report", "codes": ["P06"], "icon": "ri-file-chart-line",
+             "label": "Сводка по взысканию"},
+            {"url_name": "property-documents", "codes": ["P07"], "icon": "ri-file-text-line", "label": "Документы"},
+            {"url_name": "property-sed", "codes": ["P07"], "icon": "ri-exchange-line", "label": "Обмен с СЭД"},
+            {"url_name": "property-document-routes", "codes": ["P07"], "icon": "ri-route-line", "label": "Маршруты согласования"},
+            {"url_name": "property-cabinet", "codes": ["P08"], "icon": "ri-user-shared-line", "label": "Кабинет балансодержателя"},
+            {"url_name": "property-holder-requests", "codes": ["P08"], "icon": "ri-inbox-archive-line",
+             "label": "Заявки балансодержателей"},
+            {"url_name": "property-reports", "codes": ["P09"], "icon": "ri-file-chart-line", "label": "Отчёты и формы"},
+            {"url_name": "property-report-query", "codes": ["P09"], "icon": "ri-filter-3-line", "label": "Конструктор выборок"},
+            {"url_name": "property-ai-summary", "codes": ["P09"], "icon": "ri-file-list-2-line", "label": "Сводка руководителю"},
+            {"url_name": "property-report-subscriptions", "codes": ["P09"], "icon": "ri-mail-settings-line",
+             "label": "Регламентные отчёты"},
+            {"url_name": "property-integrations", "codes": ["P10"], "icon": "ri-exchange-box-line", "label": "Внешние интеграции"},
+            {"url_name": "property-gisgmp", "codes": ["P10"], "icon": "ri-bank-line", "label": "ГИС ГМП"},
+            {"url_name": "property-gar", "codes": ["P10"], "icon": "ri-map-pin-line", "label": "Адреса ГАР"},
+            {"url_name": "property-migration", "codes": ["P11"], "icon": "ri-database-2-line", "label": "Перенос из SAUMI"},
+            {"url_name": "property-print-templates", "codes": ["P12"], "icon": "ri-file-word-line", "label": "Шаблоны форм"},
+            {"url_name": "property-decisions", "codes": ["P13"], "icon": "ri-quill-pen-line", "label": "Решения"},
+            {"url_name": "property-privatization", "codes": ["P14"], "icon": "ri-hand-coin-line", "label": "Приватизация"},
+            {"url_name": "property-auctions", "codes": ["P14"], "icon": "ri-auction-line", "label": "Торги"},
+            {"url_name": "property-control", "codes": ["P15"], "icon": "ri-shield-check-line", "label": "Контроль использования"},
+            {"url_name": "property-appeals", "codes": ["P16"], "icon": "ri-question-answer-line", "label": "Обращения и услуги"},
+            {"url_name": "property-tenant", "codes": ["P17"], "icon": "ri-store-2-line", "label": "Кабинет арендатора"},
+            {"url_name": "property-budget", "codes": ["P18"], "icon": "ri-book-2-line", "label": "Бюджетный учёт"},
+            {"url_name": "property-taxlist", "codes": ["P18"], "icon": "ri-percent-line", "label": "Перечень 378.2 НК"},
+            {"url_name": "property-special", "codes": ["P19"], "icon": "ri-archive-line", "label": "Особый учёт"},
+            {"url_name": "property-families", "codes": ["P20"], "icon": "ri-parent-line", "label": "Земли многодетным"},
+            {"url_name": "property-stock", "codes": ["P21"], "icon": "ri-stack-line", "label": "Складской учёт"},
         ],
     },
     {
@@ -256,6 +340,13 @@ MENU_SECTIONS = [
             {"url_name": "platform-subsystems", "codes": ["M01"], "icon": "ri-settings-3-line", "label": "Подсистемы"},
             {"url_name": "platform-modules", "codes": ["M01"], "icon": "ri-apps-line", "label": "Каталог модулей"},
             {"url_name": "platform-users", "codes": ["M03"], "icon": "ri-group-line", "label": "Пользователи"},
+            {
+                "url_name": "platform-cabinet-fields",
+                "codes": ["M03"],
+                "icon": "ri-input-field",
+                "label": "Поля личного кабинета",
+                "admin_only": True,
+            },
             {"url_name": "platform-roles", "codes": ["M02"], "icon": "ri-shield-user-line", "label": "Роли и права"},
             {"url_name": "platform-structure", "codes": ["M04"], "icon": "ri-organization-chart", "label": "Структура (ШР)"},
             {"url_name": "platform-integrations", "codes": ["M42"], "icon": "ri-plug-line", "label": "Шлюз интеграций"},
@@ -276,6 +367,7 @@ MENU_SECTIONS = [
             {"url_name": "platform-pii", "codes": ["M80"], "icon": "ri-eye-off-line", "label": "Маскирование ПДн"},
             {"url_name": "platform-backups", "codes": ["M81"], "icon": "ri-database-2-line", "label": "Бэкапы"},
             {"url_name": "platform-health", "codes": ["M82"], "icon": "ri-heart-pulse-line", "label": "Мониторинг"},
+            {"url_name": "platform-module-hints", "codes": ["M78"], "icon": "ri-lightbulb-line", "label": "Подсказки модулей"},
         ],
     },
     {
@@ -307,6 +399,22 @@ def _role_view_codes(membership: SubsystemMembership) -> set[str]:
     )
 
 
+def _apply_contour_fallback(membership, enabled: set[str], allowed: set[str]) -> None:
+    """Пункт нового кода виден, пока у роли нет своей строки и действует прежний код."""
+    from delayu.services.access import CONTOUR_ROLE_FALLBACK
+
+    configured = set(
+        membership.role.module_permissions.values_list("module__code", flat=True)
+    )
+    for new_code, legacy_code in CONTOUR_ROLE_FALLBACK.items():
+        if new_code in configured:
+            continue
+        if legacy_code in enabled:
+            enabled.add(new_code)
+        if legacy_code in allowed:
+            allowed.add(new_code)
+
+
 def build_menu_for_membership(membership: SubsystemMembership) -> list[dict]:
     from delayu.services import studio
     from delayu.services.scope import filter_menu_for_user, menu_item_allowed
@@ -319,9 +427,13 @@ def build_menu_for_membership(membership: SubsystemMembership) -> list[dict]:
             from delayu.services.scope import filter_menu_for_user
 
             filtered = filter_menu_for_user(custom, membership.user)
+            from delayu.services.uzhv_menu_empty import reorder_empty_uzhv_menu
+
+            filtered = reorder_empty_uzhv_menu(filtered, membership.subsystem)
             return apply_menu_badges(filtered, membership.user, membership.subsystem)
     enabled = _enabled_codes(membership)
     allowed = _role_view_codes(membership)
+    _apply_contour_fallback(membership, enabled, allowed)
     is_admin = membership.user.is_superuser
     template = membership.subsystem.industry_template
     menu: list[dict] = []
@@ -332,6 +444,11 @@ def build_menu_for_membership(membership: SubsystemMembership) -> list[dict]:
         for item in section["items"]:
             if not menu_item_allowed(membership.user, item["url_name"]):
                 continue
+            if item.get("admin_only"):
+                from delayu.services.cabinet_fields import user_configures_cabinet
+
+                if not user_configures_cabinet(membership.user, membership):
+                    continue
             codes = item.get("codes") or []
             if codes and not any(
                 c in enabled and (c in allowed or is_admin) for c in codes
@@ -370,12 +487,83 @@ def build_menu_for_membership(membership: SubsystemMembership) -> list[dict]:
             )
         if section_items:
             header_class = _section_header_class(section)
+            role_code = (membership.role.code or "").lower()
+            contour_admin = membership.user.is_superuser or role_code == "admin" or role_code.endswith("_admin")
+            fold_headers = {
+                "НСИ и операции",
+                "ИИ",
+                "Инфраструктура",
+                "Администрирование",
+                "Эксплуатация",
+                "UX и лицензии",
+            }
+            work_headers = {
+                "Главная",
+                "Ежедневная работа",
+                "Документы",
+                "Данные",
+                "Процессы",
+                "Коммуникации",
+                "Аналитика",
+                "Топливный пропуск",
+                "АИС УЖВ",
+                "Инвестконтур",
+                "Сервисный контур",
+                "АИС Имущество",
+            }
+            floor = "menu-header--work" if section["header"] in work_headers else "menu-header--settings"
+            header_class = (header_class + " " + floor).strip()
+            if section["header"] in fold_headers and not contour_admin:
+                header_class = (header_class + " menu-header--fold").strip()
             item_class = _section_item_class(header_class)
             for entry in section_items:
                 entry["menu_li_class"] = item_class
             menu.append({"menu_header": section["header"], "menu_header_class": header_class})
             menu.extend(section_items)
-    return filter_menu_for_user(menu, membership.user)
+    from delayu.services.uzhv_menu_empty import reorder_empty_uzhv_menu
+
+    return reorder_empty_uzhv_menu(filter_menu_for_user(menu, membership.user), membership.subsystem)
+
+
+def annotate_menu(menu: list[dict], request) -> tuple[str, str, str]:
+    """Отмечает пункт меню на вложенной странице и возвращает раздел, пункт и ссылку."""
+    path = request.path or "/"
+    if not path.endswith("/"):
+        path += "/"
+    query = request.META.get("QUERY_STRING") or ""
+    match = getattr(request, "resolver_match", None)
+    url_name = getattr(match, "url_name", "") or ""
+    best_i = None
+    best_score = -1
+    header = ""
+    headers: dict[int, str] = {}
+    for index, item in enumerate(menu):
+        if "menu_header" in item:
+            header = item.get("menu_header") or ""
+            continue
+        headers[index] = header
+        raw = item.get("url_href") or ""
+        href, _, item_query = raw.partition("?")
+        if href and not href.endswith("/"):
+            href += "/"
+        score = -1
+        if item.get("url") == url_name:
+            score = 100000 + len(href)
+        elif href and href != "/" and (path == href or path.startswith(href)):
+            if item_query and item_query not in query:
+                score = -1
+            else:
+                score = len(href) + (1 if item_query else 0)
+        if score > best_score:
+            best_score = score
+            best_i = index
+    for index, item in enumerate(menu):
+        if "menu_header" not in item:
+            item["active"] = index == best_i and best_score >= 0
+    if best_i is None:
+        return "", "", ""
+    current = menu[best_i]
+    return headers.get(best_i, ""), current.get("name") or "", current.get("url_href") or ""
 
 
 def _section_header_class(section: dict) -> str:
@@ -390,12 +578,24 @@ def _section_item_class(header_class: str) -> str:
     return ""
 
 
-def _lookup_membership(user, subsystem_id=None) -> SubsystemMembership | None:
+def memberships_for_user(user):
+    """Контуры пользователя. Сотрудник контура имущества без прав платформы видит только имущество."""
     if not getattr(user, "is_authenticated", False):
-        return None
+        return SubsystemMembership.objects.none()
     qs = SubsystemMembership.objects.filter(user=user).select_related(
         "subsystem", "organization", "role"
     )
+    if getattr(user, "is_superuser", False):
+        return qs
+    if qs.filter(subsystem__industry_template="property").exists():
+        return qs.filter(subsystem__industry_template="property")
+    return qs
+
+
+def _lookup_membership(user, subsystem_id=None) -> SubsystemMembership | None:
+    if not getattr(user, "is_authenticated", False):
+        return None
+    qs = memberships_for_user(user)
     if subsystem_id:
         return qs.filter(subsystem_id=subsystem_id).first()
     return qs.filter(is_default=True).first() or qs.first()
@@ -456,6 +656,9 @@ def ensure_superuser_membership(user) -> SubsystemMembership | None:
 def get_active_membership(user, subsystem_id=None) -> SubsystemMembership | None:
     if not getattr(user, "is_authenticated", False):
         return None
+    from delayu.services.uzhv_roles import ensure_hide_privatization_column
+
+    ensure_hide_privatization_column()
     membership = _lookup_membership(user, subsystem_id=subsystem_id)
     if membership or subsystem_id:
         return membership

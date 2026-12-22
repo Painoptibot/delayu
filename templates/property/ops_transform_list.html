@@ -1,0 +1,30 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div><h4 class="mb-1">{{ page_title }}</h4><p class="text-muted mb-0">Раздел, слияние, выделение части с записью в реестре.</p></div>
+  {% if can_change %}<a class="btn btn-primary" href="{% url 'property-ops-transform-new' %}"><i class="icon-base ri ri-add-line icon-18px me-1"></i>Новое</a>{% endif %}
+</div>
+{% include "property/_messages.html" %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Номер</th><th>Вид</th><th>Дата</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+        {% for t in transforms %}
+        <tr>
+          <td><a href="{% url 'property-ops-transform-detail' t.pk %}">{{ t.number }}</a></td>
+          <td>{{ t.get_kind_display }}</td>
+          <td class="text-nowrap">{{ t.day|date:'d.m.Y' }}</td>
+          <td>{{ t.get_status_display }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'property-ops-transform-detail' t.pk %}">Открыть</a></td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Преобразований нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

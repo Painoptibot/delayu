@@ -38,9 +38,31 @@ document.querySelectorAll('input[name="avatar_preset"]').forEach(function (r) {
 
     if (img && next) img.src = next.src;
 
+    var file = document.querySelector('input[name="avatar"]');
+
+    if (file) file.value = '';
+
   });
 
 });
+
+var avatarFile = document.querySelector('input[name="avatar"]');
+
+if (avatarFile) {
+
+  avatarFile.addEventListener('change', function () {
+
+    document.querySelectorAll('input[name="avatar_preset"]').forEach(function (r) { r.checked = false; });
+
+    var img = document.getElementById('cabinetAvatarPreview');
+
+    var chosen = avatarFile.files && avatarFile.files[0];
+
+    if (img && chosen) img.src = URL.createObjectURL(chosen);
+
+  });
+
+}
 
 </script>
 
@@ -64,11 +86,13 @@ document.querySelectorAll('input[name="avatar_preset"]').forEach(function (r) {
 
       <div class="d-flex align-items-start align-items-sm-center gap-6 flex-wrap mb-4">
 
-        <img src="{{ avatar_url }}" alt="Аватар" class="rounded-4" width="100" height="100" id="cabinetAvatarPreview" />
+        <img src="{{ avatar_url }}" alt="Аватар" class="rounded-4" width="100" height="100" id="cabinetAvatarPreview" style="object-fit:cover" />
 
         <div class="flex-grow-1">
 
           <h5 class="mb-1 delayu-pii">{{ profile.full_name }}</h5>
+
+          {% if can_configure_fields %}<p class="mb-1"><a href="{% url 'platform-cabinet-fields' %}">Настроить поля</a></p>{% endif %}
 
           <p class="mb-1 text-muted delayu-pii">{{ request.user.username }} · {{ active_role }}{% if active_org %} · {{ active_org }}{% endif %}</p>
 

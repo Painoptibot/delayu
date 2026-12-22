@@ -1,0 +1,301 @@
+{% if backlog_vote %}
+<style>
+  #delayuBacklogVote {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 1100;
+    width: min(26rem, calc(100vw - 2rem));
+    font-family: Inter, sans-serif;
+  }
+  #delayuBacklogVote.is-inline {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    z-index: auto;
+    width: 100%;
+  }
+  #delayuBacklogVote.is-inline #delayuBacklogVotePanel {
+    max-height: 22rem;
+  }
+  #delayuBacklogVotePanel,
+  #delayuBacklogVoteOpen {
+    background: #fff;
+    color: #384551;
+    border: 1px solid rgba(56, 69, 81, 0.22);
+    border-radius: 0.625rem;
+    box-shadow: 0 0.5rem 1.5rem rgba(34, 48, 62, 0.18);
+  }
+  #delayuBacklogVotePanel {
+    display: flex;
+    flex-direction: column;
+    max-height: min(32rem, calc(100vh - 2.5rem));
+    overflow: hidden;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem 0.85rem 0;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__kicker {
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #666cff;
+    font-weight: 600;
+  }
+  #delayuBacklogVote h6 { margin: 0; font-size: 1rem; }
+  #delayuBacklogVote .delayu-backlog-vote__footer {
+    margin: 0;
+    padding: 0.45rem 0.85rem 0;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: #6d788d;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__totals {
+    display: flex;
+    gap: 1rem;
+    padding: 0.45rem 0.85rem 0.35rem;
+    font-size: 0.8rem;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__list {
+    list-style: none;
+    margin: 0;
+    padding: 0 0.45rem 0.45rem;
+    overflow: auto;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__item {
+    padding: 0.45rem 0.35rem 0.4rem;
+    border-top: 1px solid rgba(56, 69, 81, 0.12);
+  }
+  #delayuBacklogVote .delayu-backlog-vote__title {
+    display: flex;
+    gap: 0.45rem;
+    align-items: baseline;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    color: #384551;
+    font-weight: 600;
+    font-size: 0.82rem;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__num { color: #666cff; flex: 0 0 auto; }
+  #delayuBacklogVote .delayu-backlog-vote__body {
+    margin: 0.35rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: #6d788d;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__actions { display: flex; gap: 0.4rem; margin-top: 0.35rem; }
+  #delayuBacklogVote .delayu-backlog-vote__choice {
+    border: 1px solid rgba(56, 69, 81, 0.25);
+    background: #fff;
+    color: #384551;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    padding: 0.15rem 0.7rem;
+    cursor: pointer;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__choice.is-yes {
+    background: rgba(40, 199, 111, 0.16);
+    border-color: #28c76f;
+    color: #1f8f52;
+    font-weight: 600;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__choice.is-no {
+    background: rgba(255, 76, 81, 0.12);
+    border-color: #ff4c51;
+    color: #d03a3e;
+    font-weight: 600;
+  }
+  #delayuBacklogVote .delayu-backlog-vote__footer {
+    padding-bottom: 0.7rem;
+    border-top: 1px solid rgba(56, 69, 81, 0.12);
+    margin-top: 0.2rem;
+  }
+  #delayuBacklogVoteOpen {
+    border: 1px solid rgba(56, 69, 81, 0.22);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.45rem 0.8rem;
+    cursor: pointer;
+  }
+  #delayuBacklogVote .delayu-module-hint-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    background: transparent;
+    border-radius: 0.375rem;
+    color: #384551;
+    cursor: pointer;
+  }
+  @media (max-width: 575.98px) {
+    #delayuBacklogVote { right: 0.75rem; left: 0.75rem; width: auto; }
+  }
+</style>
+<div class="delayu-backlog-vote{% if vote_inline %} is-inline{% endif %}" id="delayuBacklogVote" data-vote-url="{% url 'uzhv-backlog-vote' %}">
+  {% csrf_token %}
+  <div class="delayu-backlog-vote__panel" id="delayuBacklogVotePanel">
+    <div class="delayu-backlog-vote__header">
+      <div>
+        <div class="delayu-backlog-vote__kicker">АИС УЖВ</div>
+        <h6 class="mb-0" id="delayuBacklogVoteTitle">Что брать в работу</h6>
+      </div>
+      <button type="button" class="delayu-module-hint-close" id="delayuBacklogVoteClose" aria-label="Скрыть голосование">
+        <i class="ri ri-close-line"></i>
+      </button>
+    </div>
+    <div class="delayu-backlog-vote__totals" id="delayuBacklogVoteTotals">
+      <span><strong data-total="yes">{{ backlog_vote.yes_total }}</strong> за</span>
+      <span><strong data-total="no">{{ backlog_vote.no_total }}</strong> отказов</span>
+    </div>
+    <ol class="delayu-backlog-vote__list">
+      {% for item in backlog_vote.items %}
+      <li class="delayu-backlog-vote__item" data-item="{{ item.code }}">
+        <button type="button" class="delayu-backlog-vote__title" aria-expanded="false">
+          <span class="delayu-backlog-vote__num">{{ item.number }}</span>
+          {{ item.title }}
+        </button>
+        <p class="delayu-backlog-vote__body" hidden>{{ item.body }}</p>
+        <div class="delayu-backlog-vote__actions">
+          <button type="button" class="delayu-backlog-vote__choice{% if item.mine == 'yes' %} is-yes{% endif %}" data-choice="yes" aria-pressed="{% if item.mine == 'yes' %}true{% else %}false{% endif %}">
+            За <span data-count="yes">{{ item.yes }}</span>
+          </button>
+          <button type="button" class="delayu-backlog-vote__choice{% if item.mine == 'no' %} is-no{% endif %}" data-choice="no" aria-pressed="{% if item.mine == 'no' %}true{% else %}false{% endif %}">
+            Отказ <span data-count="no">{{ item.no }}</span>
+          </button>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+    <div class="delayu-backlog-vote__footer">
+      Жилищные сертификаты и проекты правовых актов в этот список не входят: своего места в контуре у них пока нет.
+    </div>
+  </div>
+  <button type="button" class="delayu-backlog-vote__launcher" id="delayuBacklogVoteOpen" hidden>
+    {{ backlog_vote.item_count }} пунктов · <span data-total="yes">{{ backlog_vote.yes_total }}</span> за
+  </button>
+</div>
+<script>
+(function () {
+  var root = document.getElementById('delayuBacklogVote');
+  if (!root) return;
+  var panel = document.getElementById('delayuBacklogVotePanel');
+  var openBtn = document.getElementById('delayuBacklogVoteOpen');
+  var key = 'delayuBacklogVoteDismiss';
+  var tokenInput = root.querySelector('input[name=csrfmiddlewaretoken]');
+  var url = root.getAttribute('data-vote-url');
+
+  function visibleHintHeight() {
+    var hint = document.getElementById('delayuModuleHint');
+    if (!hint) return 0;
+    var style = window.getComputedStyle(hint);
+    if (style.display === 'none' || style.visibility === 'hidden') return 0;
+    return hint.getBoundingClientRect().height;
+  }
+  function placeAboveHint() {
+    if (root.classList.contains("is-inline")) return;
+    var hintHeight = visibleHintHeight();
+    var gap = hintHeight ? 12 : 0;
+    root.style.bottom = hintHeight ? (20 + gap + hintHeight) + 'px' : '';
+    if (panel && !panel.hidden) {
+      panel.style.maxHeight = 'calc(100vh - ' + (36 + gap + hintHeight) + 'px)';
+    }
+  }
+  function setHidden(hidden) {
+    panel.hidden = hidden;
+    openBtn.hidden = !hidden;
+    placeAboveHint();
+  }
+  function schedulePlace() {
+    placeAboveHint();
+    requestAnimationFrame(function () {
+      placeAboveHint();
+      requestAnimationFrame(placeAboveHint);
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', schedulePlace);
+  } else {
+    schedulePlace();
+  }
+  window.addEventListener('resize', schedulePlace);
+  document.addEventListener('delayu-module-hint-changed', schedulePlace);
+  var hintWasVisible = visibleHintHeight() > 0;
+  if (window.MutationObserver && document.body) {
+    var hintObserver = new MutationObserver(function () {
+      var visible = visibleHintHeight() > 0;
+      if (visible !== hintWasVisible) {
+        hintWasVisible = visible;
+        schedulePlace();
+      }
+    });
+    hintObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  }
+  if (!root.classList.contains("is-inline") && sessionStorage.getItem(key) !== "0") setHidden(true);
+
+  document.getElementById('delayuBacklogVoteClose').addEventListener('click', function () {
+    sessionStorage.setItem(key, '1');
+    setHidden(true);
+  });
+  openBtn.addEventListener('click', function () {
+    sessionStorage.setItem(key, '0');
+    setHidden(false);
+  });
+
+  root.querySelectorAll('.delayu-backlog-vote__title').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var body = btn.parentElement.querySelector('.delayu-backlog-vote__body');
+      var open = body.hidden;
+      body.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+
+  function paint(item, data) {
+    item.querySelector('[data-count="yes"]').textContent = data.yes;
+    item.querySelector('[data-count="no"]').textContent = data.no;
+    item.querySelectorAll('.delayu-backlog-vote__choice').forEach(function (btn) {
+      var on = btn.getAttribute('data-choice') === data.mine;
+      btn.classList.toggle('is-yes', on && data.mine === 'yes');
+      btn.classList.toggle('is-no', on && data.mine === 'no');
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var yes = 0;
+    var no = 0;
+    root.querySelectorAll('.delayu-backlog-vote__item').forEach(function (row) {
+      yes += Number(row.querySelector('[data-count="yes"]').textContent) || 0;
+      no += Number(row.querySelector('[data-count="no"]').textContent) || 0;
+    });
+    root.querySelectorAll('[data-total="yes"]').forEach(function (el) { el.textContent = yes; });
+    root.querySelectorAll('[data-total="no"]').forEach(function (el) { el.textContent = no; });
+  }
+
+  root.querySelectorAll('.delayu-backlog-vote__choice').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var item = btn.closest('.delayu-backlog-vote__item');
+      var body = new FormData();
+      body.append('item', item.getAttribute('data-item'));
+      body.append('choice', btn.getAttribute('data-choice'));
+      body.append('csrfmiddlewaretoken', tokenInput ? tokenInput.value : '');
+      btn.disabled = true;
+      fetch(url, { method: 'POST', body: body, credentials: 'same-origin' })
+        .then(function (response) { return response.json().then(function (data) { return { ok: response.ok, data: data }; }); })
+        .then(function (result) {
+          if (result.ok && result.data.ok) paint(item, result.data);
+        })
+        .finally(function () { btn.disabled = false; });
+    });
+  });
+})();
+</script>
+{% endif %}

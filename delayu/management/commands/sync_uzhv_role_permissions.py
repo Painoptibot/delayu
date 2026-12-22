@@ -3,7 +3,7 @@ from django.core.management.base import BaseCommand
 
 from delayu.models import ModuleCatalog, Role, RoleModulePermission, Subsystem, SubsystemModule
 from delayu.services.scope import UZHV_MODULE_CODES
-from delayu.services.uzhv_roles import perm_for_role
+from delayu.services.uzhv_roles import ROLE_SPECS, perm_for_role
 
 
 class Command(BaseCommand):
@@ -20,6 +20,12 @@ class Command(BaseCommand):
                 subsystem=subsystem,
                 module=mod,
                 defaults={"enabled": True},
+            )
+        for code, spec in ROLE_SPECS.items():
+            Role.objects.update_or_create(
+                subsystem=subsystem,
+                code=code,
+                defaults={"name": spec["label"], "is_system": bool(spec.get("system"))},
             )
         roles = Role.objects.filter(subsystem=subsystem)
         modules = list(ModuleCatalog.objects.all())

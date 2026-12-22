@@ -5,7 +5,7 @@
 {% block content %}
 <div class="fuel-card">
   <h1>Вход в портал</h1>
-  <p class="fuel-muted">Укажите телефон и ФИО — отправим код подтверждения по SMS{% if max_available %} или в MAX{% endif %}.</p>
+  <p class="fuel-muted">Это вход жителя. Укажите телефон и ФИО — отправим код подтверждения по SMS{% if max_available %} или в MAX{% endif %}. Кабинет сотрудника открывается с другой страницы входа.</p>
   {% if form.non_field_errors %}
     <div class="fuel-error">{{ form.non_field_errors }}</div>
   {% endif %}

@@ -33,6 +33,198 @@
     {% endif %}
     {% endfor %}
   </ul>
+  {% autoescape off %}
+  <script>
+    document.querySelectorAll(".menu-header--fold").forEach(function (header) {
+      function items() {
+        var rows = [];
+        var node = header.nextElementSibling;
+        while (node && !node.classList.contains("menu-header")) {
+          rows.push(node);
+          node = node.nextElementSibling;
+        }
+        return rows;
+      }
+      var open = items().some(function (row) { return row.querySelector(".active"); });
+      function apply(hidden) {
+        items().forEach(function (row) { row.classList.toggle("d-none", hidden); });
+      }
+      apply(!open);
+      header.style.cursor = "pointer";
+      header.addEventListener("click", function () {
+        var hidden = items().some(function (row) { return row.classList.contains("d-none"); });
+        apply(!hidden);
+      });
+    });
+    document.addEventListener("keydown", function (event) {
+      var tag = (event.target.tagName || "").toLowerCase();
+      if (event.key === "/" && tag !== "input" && tag !== "textarea" && tag !== "select") {
+        var field = document.querySelector("input[name='q']");
+        if (field) { event.preventDefault(); field.focus(); }
+      }
+      if (event.key === "Escape") {
+        var modal = document.querySelector(".modal.show");
+        if (modal && window.bootstrap) {
+          var instance = window.bootstrap.Modal.getInstance(modal);
+          if (instance) instance.hide();
+        }
+      }
+    });
+    document.querySelectorAll("form[method='post']").forEach(function (form) {
+      var dirty = false;
+      form.addEventListener("input", function () { dirty = true; });
+      form.addEventListener("submit", function () { dirty = false; });
+      window.addEventListener("beforeunload", function (event) {
+        if (!dirty) return;
+        event.preventDefault();
+        event.returnValue = "";
+      });
+    });
+  </script>
+  <script>
+    (function () {
+      var menu = document.getElementById("layout-menu");
+      var inner = menu && menu.querySelector(".menu-inner");
+      if (!menu || !inner) return;
+      var reduce = false;
+      try {
+        reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      } catch (e) {}
+      var pill = document.createElement("span");
+      pill.className = "delayu-menu-pill";
+      pill.setAttribute("aria-hidden", "true");
+      inner.appendChild(pill);
+      var KEY = "delayuMenuFrom";
+      var SETTLED = "delayuMenuSettled";
+      var hoverLink = null;
+      var busy = false;
 
+      function leaf() {
+        var nodes = inner.querySelectorAll(".menu-item.active > .menu-link:not(.menu-toggle)");
+        return nodes.length ? nodes[nodes.length - 1] : null;
+      }
 
+      function box(link) {
+        var a = link.getBoundingClientRect();
+        var b = inner.getBoundingClientRect();
+        return {
+          top: a.top - b.top + inner.scrollTop,
+          left: a.left - b.left,
+          width: a.width,
+          height: a.height
+        };
+      }
+
+      function apply(rect, animate) {
+        if (!animate || reduce) pill.style.transition = "none";
+        pill.style.width = rect.width + "px";
+        pill.style.height = rect.height + "px";
+        pill.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
+        pill.classList.add("is-on");
+        if (!animate || reduce) {
+          pill.offsetHeight;
+          pill.style.transition = "";
+        }
+      }
+
+      function remember(link) {
+        if (!link) return;
+        try {
+          var rect = box(link);
+          rect.href = link.href || "";
+          sessionStorage.setItem(KEY, JSON.stringify(rect));
+        } catch (e) {}
+      }
+
+      var current = leaf();
+      var from = null;
+      var settled = "";
+      try { from = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
+      try { settled = sessionStorage.getItem(SETTLED) || ""; } catch (e) {}
+      try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(SETTLED); } catch (e) {}
+      if (current) {
+        var here = box(current);
+        var arrived = settled && current.href && settled.split("#")[0] === current.href.split("#")[0];
+        if (!reduce && from && from.top != null && !arrived) {
+          busy = true;
+          apply(from, false);
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              apply(here, true);
+              window.setTimeout(function () { busy = false; }, 520);
+            });
+          });
+        } else {
+          apply(here, false);
+        }
+      }
+
+      inner.addEventListener("pointerover", function (event) {
+        if (reduce || busy || menu.classList.contains("is-sliding")) return;
+        var link = event.target.closest("a.menu-link");
+        if (!link || !inner.contains(link) || link === hoverLink) return;
+        hoverLink = link;
+        var home = !current || link === current;
+        menu.classList.toggle("is-following", !home);
+        pill.classList.toggle("is-hover", !home);
+        apply(box(link), true);
+      });
+
+      inner.addEventListener("pointerleave", function () {
+        if (reduce || menu.classList.contains("is-sliding")) return;
+        hoverLink = null;
+        menu.classList.remove("is-following");
+        pill.classList.remove("is-hover");
+        if (current) apply(box(current), true);
+      });
+
+      inner.addEventListener("click", function (event) {
+        var link = event.target.closest("a.menu-link");
+        if (!link || !inner.contains(link)) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        if (link.target === "_blank") return;
+        var href = link.getAttribute("href") || "";
+        if (!href || href.charAt(0) === "#" || href.indexOf("javascript:") === 0) return;
+        if (current && link === current) return;
+        if (reduce) {
+          remember(current);
+          return;
+        }
+        event.preventDefault();
+        remember(current || link);
+        try { sessionStorage.setItem(SETTLED, link.href); } catch (e) {}
+        menu.classList.add("is-sliding");
+        menu.classList.remove("is-following");
+        pill.classList.remove("is-hover");
+        inner.querySelectorAll(".is-going").forEach(function (node) { node.classList.remove("is-going"); });
+        var item = link.closest(".menu-item");
+        if (item) item.classList.add("is-going");
+        var now = pill.getBoundingClientRect();
+        var next = link.getBoundingClientRect();
+        var near = Math.abs(now.top - next.top) < 4 && Math.abs(now.left - next.left) < 4;
+        apply(box(link), true);
+        var gone = false;
+        function go() {
+          if (gone) return;
+          gone = true;
+          window.location.href = link.href;
+        }
+        if (near) {
+          window.setTimeout(go, 180);
+          return;
+        }
+        pill.addEventListener("transitionend", function (ev) {
+          if (ev.propertyName === "transform") go();
+        });
+        window.setTimeout(go, 680);
+      });
+
+      window.addEventListener("resize", function () {
+        if (menu.classList.contains("is-sliding")) return;
+        var link = leaf();
+        if (link) apply(box(link), false);
+      });
+    })();
+  </script>
+  {% endautoescape %}
 </aside>

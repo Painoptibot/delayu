@@ -5,7 +5,7 @@
 <h4 class="mb-4">{{ page_title }}</h4>
 <div class="card col-lg-8">
   <div class="card-body">
-    <p class="small text-muted">Координаты можно оставить пустыми — будут рассчитаны по адресу (демо).</p>
+    <p class="small text-muted">Пустые координаты заполняет геокодер. Если он не настроен, укажите широту и долготу сами.</p>
     <form method="post">{% csrf_token %}
       {{ form.as_p }}
       <button type="submit" class="btn btn-primary">Сохранить</button>

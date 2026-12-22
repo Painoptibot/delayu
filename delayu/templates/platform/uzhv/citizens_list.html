@@ -10,6 +10,7 @@
   {% endif %}
   <form method="get" class="d-flex gap-2 flex-wrap uzhv-filter-form">
     <input type="search" name="q" value="{{ request.GET.q }}" class="form-control form-control-sm" placeholder="ФИО, СНИЛС…">
+    {% if page_size %}<input type="hidden" name="per_page" value="{{ page_size }}">{% endif %}
     <div class="form-check mt-1">
       <input class="form-check-input" type="checkbox" name="has_cases" value="1" id="hasCasesChk" {% if filter_has_cases == "1" %}checked{% endif %} onchange="this.form.submit()">
       <label class="form-check-label small" for="hasCasesChk">С учётными делами</label>
@@ -19,7 +20,7 @@
 {% endblock %}
 {% block card_body %}
 {% include "platform/uzhv/_bulk_toolbar.html" %}
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle uzhv-bulk-table">
     <thead>
       <tr>
@@ -42,8 +43,8 @@
         <td class="text-truncate" style="max-width:280px">{{ c.reg_address|mask_pii:request.user|default:"—" }}</td>
         <td>{{ c.case_count }}</td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-citizen-modal' c.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-citizen-edit' c.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-citizen-modal' c.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-citizen-edit' c.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}
@@ -53,6 +54,7 @@
   </table>
 </div>
 {% include "platform/uzhv/_pagination.html" %}
+{% include "platform/uzhv/_section_map.html" with map_title="Дома граждан на карте" map_link_url="/uzhv/fund/map/" map_height=280 %}
 {% include "platform/uzhv/_list_modal.html" with modal_title="Гражданин" %}
 {% endblock %}
 {% block page_js %}{{ block.super }}{% include "platform/uzhv/_list_modal_js.html" %}{% endblock %}

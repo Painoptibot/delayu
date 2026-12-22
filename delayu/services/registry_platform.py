@@ -19,7 +19,7 @@ def product_stack() -> list[dict]:
     return [
         {"layer": "Backend", "tech": "Python 3.12+, Django 5.x"},
         {"layer": "БД", "tech": "PostgreSQL 14+"},
-        {"layer": "Frontend", "tech": "Materialize, server-side templates, JS"},
+        {"layer": "Frontend", "tech": "Vuexy (Bootstrap 5), серверные шаблоны, JS"},
         {"layer": "API", "tech": "REST /api/v1/, OpenAPI"},
         {"layer": "Развёртывание", "tech": "Docker, Nginx, Astra Linux / Windows (dev)"},
         {"layer": "ИИ", "tech": "M47–M56, политика AiPolicy, RAG-ready"},
@@ -402,8 +402,10 @@ def build_tariff_policy() -> dict:
             {
                 "title": "Лицензия на использование",
                 "text": (
-                    "Предоставление права использования платформы «ДелаЮ» и выбранных модулей "
-                    "(M01–M86) и отраслевых конфигураций (в т.ч. «АИС УЖВ»). "
+                    "Предоставление права использования платформы «ДелаЮ», выбранных модулей "
+                    "(M01–M86, коды контуров U01–U03, I01–I02, F01–F02) и отраслевых конфигураций "
+                    "(«АИС УЖВ», инвестконтур, топливный пропуск). "
+                    "Лицензия заказчика задаёт число мест, срок и состав модулей. "
                     "Модель: годовая или бессрочная лицензия — по договору."
                 ),
             },
@@ -605,7 +607,9 @@ def build_registry_application(subsystem: Subsystem | None = None) -> dict:
         "формирования отчётности и администрирования пользователей в веб-среде. "
         "Отраслевая конфигурация «АИС УЖВ» обеспечивает жилищный учёт: малоимущие граждане, "
         "очередь, жилфонд, договоры, обращения граждан (SLA 30 дней), жилищный контроль, отчёты. "
-        "Платформа имеет модульную архитектуру (M01–M86), REST API, журнал аудита, ролевую модель."
+        "Платформа имеет модульную архитектуру (M01–M86 и коды контуров U01–U03, I01–I02, F01–F02), "
+        "REST API, журнал аудита и ролевую модель. Контур заказчика включает лицензию с местами, "
+        "пакет конфигурации, архив своих учётных данных и политику подписи."
     )
 
     rospatent = getattr(settings, "DELAYU_ROSPATENT_NUMBER", "") or "№ ___ (свидетельство Роспатент)"
@@ -748,6 +752,47 @@ def export_demo_guide_pdf(subsystem: Subsystem | None) -> HttpResponse:
     return resp
 
 
+def _contour_facts(subsystem: Subsystem | None) -> dict:
+    """Цифры паспорта считаются по текущей базе, без ручной подстановки."""
+    import sys
+
+    import django
+
+    facts = {
+        "python": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
+        "django": django.get_version(),
+        "staff": 0,
+        "modules": 0,
+        "cases": 0,
+        "contracts": 0,
+        "citizens": 0,
+        "appeals": 0,
+    }
+    if subsystem is None:
+        return facts
+    from delayu.models import SubsystemMembership
+
+    facts["staff"] = SubsystemMembership.objects.filter(
+        subsystem=subsystem, user__is_active=True
+    ).count()
+    facts["modules"] = SubsystemModule.objects.filter(subsystem=subsystem, enabled=True).count()
+    try:
+        from delayu.models_uzhv import (
+            HousingAppeal,
+            HousingCitizen,
+            HousingContract,
+            HousingQueueCase,
+        )
+
+        facts["cases"] = HousingQueueCase.objects.filter(subsystem=subsystem).count()
+        facts["contracts"] = HousingContract.objects.filter(subsystem=subsystem).count()
+        facts["citizens"] = HousingCitizen.objects.filter(subsystem=subsystem).count()
+        facts["appeals"] = HousingAppeal.objects.filter(subsystem=subsystem).count()
+    except Exception:
+        pass
+    return facts
+
+
 def build_product_passport(subsystem: Subsystem | None) -> dict:
     from delayu.models import GlossaryTerm, PlatformReleaseVersion
 
@@ -770,11 +815,12 @@ def build_product_passport(subsystem: Subsystem | None) -> dict:
 
     return {
         "product_name": "ДелаЮ",
-        "vendor": "ЮГИт",
+        "vendor": "ООО «ЮГИТ»",
         "version": current.version if current else platform_version(),
         "version_title": current.title if current else "Платформа управления делами",
         "released_at": current.released_at if current else None,
-        "registry_class": "09.01 — Системы управления бизнес-процессами (BPM)",
+        "registry_class": "(12.16) — программное обеспечение для решения отраслевых задач в области жилищно-коммунального хозяйства; (09.01) — системы управления бизнес-процессами",
+        "live": _contour_facts(subsystem),
         "okpd2": "62.01.29.000 — услуги по проектированию и разработке прикладного ПО на заказ",
         "demo_base_url": base_url or "— (задайте DELAYU_DEMO_BASE_URL)",
         "rospatent": rospatent or "— (задайте DELAYU_ROSPATENT_NUMBER)",

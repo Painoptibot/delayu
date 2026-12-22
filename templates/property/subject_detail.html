@@ -1,0 +1,115 @@
+{% extends layout_path %}
+
+{% block title %}{{ subject }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ subject.get_kind_display }}{% if subject.legal_form %} · {{ subject.get_legal_form_display }}{% endif %}</div>
+    <h4 class="mb-1">{{ subject.name }}</h4>
+    {% if subject.is_balance_holder %}<span class="badge bg-label-primary">Балансодержатель</span>{% endif %}
+    {% if not subject.is_active %}<span class="badge bg-label-secondary">Не действует</span>{% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-subjects' %}">← К субъектам</a>
+    {% if can_egrul %}<form method="post" action="{% url 'property-egrul-request' subject.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" type="submit">Запросить {% if subject.inn|length == 12 %}ЕГРИП{% else %}ЕГРЮЛ{% endif %}</button></form>{% endif %}
+    {% if can_change %}<a class="btn btn-primary" href="{% url 'property-subject-edit' subject.pk %}">Изменить</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Реквизиты</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% if pii_hidden %}
+            <tr><td colspan="2" class="text-muted small">Персональные данные физического лица видны сотрудникам, ведущим субъектов.</td></tr>
+            {% else %}
+            <tr><th class="fw-normal text-muted">ИНН</th><td>{{ subject.inn|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">КПП</th><td>{{ subject.kpp|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">ОГРН</th><td>{{ subject.ogrn|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Адрес</th><td>{{ subject.legal_address|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Телефон</th><td>{{ subject.phone|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Эл. почта</th><td>{{ subject.email|default:"—" }}</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if not pii_hidden %}
+    <div class="card mt-4" data-testid="subject-history">
+      <div class="card-header"><h6 class="mb-0">История реквизитов</h6></div>
+      <div class="card-body">
+        {% for row in history_rows %}
+        <div class="mb-3">
+          <div class="small text-muted">До {{ row.version.valid_to|date:'d.m.Y' }}{% if row.version.note %} · {{ row.version.note }}{% endif %}{% if row.version.author %} · {{ row.version.author }}{% endif %}</div>
+          {% for ch in row.changes %}<div class="small"><span class="text-muted">{{ ch.label }}:</span> {{ ch.old }} → {{ ch.new }}</div>{% endfor %}
+        </div>
+        {% empty %}<div class="text-muted small">Реквизиты не менялись.</div>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% if can_persons %}
+    <div class="card mt-4">
+      <div class="card-header"><h6 class="mb-0">Запросы через СМЭВ</h6></div>
+      <div class="card-body">
+        <form method="post" action="{% url 'property-person-request' subject.pk %}" class="row g-2">{% csrf_token %}
+          <div class="col-12"><select class="form-select form-select-sm" name="service" aria-label="Сервис">
+            {% if subject.kind == 'person' %}<option value="zags_death">ЕГР ЗАГС: сведения о смерти</option><option value="sfr_snils">СФР: СНИЛС</option><option value="mvd_passport">МВД: действительность паспорта</option>{% endif %}
+            <option value="egrn_rights">Витрина ЕГРН: права лица</option><option value="gospochta">Госпочта: заказное письмо</option>
+          </select></div>
+          {% if subject.kind == 'person' %}<div class="col-12"><input class="form-control form-control-sm" name="passport" placeholder="Серия и номер паспорта (для МВД)"></div>{% endif %}
+          <div class="col-12"><input class="form-control form-control-sm" name="document_title" placeholder="Документ (для Госпочты)"></div>
+          <div class="col-12"><button class="btn btn-sm btn-outline-primary" type="submit">Отправить запрос</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+    {% if egrul_exchanges %}
+    <div class="card mt-4">
+      <div class="card-header"><h6 class="mb-0">Обмен с ведомствами</h6></div>
+      <div class="card-body">
+        {% for e in egrul_exchanges %}<div class="small mb-1"><a href="{% url 'property-integration' e.pk %}">{{ e.created_at|date:'d.m.Y H:i' }}</a> — {{ e.get_service_display }}: {{ e.get_status_display }}{% if e.status == 'answered' and e.diff %}, расхождений: {{ e.diff|length }}{% endif %}</div>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Объекты у правообладателя ({{ held_objects|length }})</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% for o in held_objects %}<tr><td class="text-nowrap"><a href="{% url 'property-object-detail' o.pk %}">{{ o.reg_number }}</a></td><td>{{ o.name }}</td><td class="small">{{ o.address }}</td></tr>
+            {% empty %}<tr><td class="text-muted">Нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Права</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% for r in rights %}<tr class="{% if r.date_to %}text-muted{% endif %}"><td>{{ r.get_kind_display }}</td><td><a href="{% url 'property-object-detail' r.object_id %}">{{ r.object.reg_number }}</a> {{ r.object.name }}</td><td class="text-nowrap">{{ r.date_from|date:'d.m.Y' }} — {{ r.date_to|date:'d.m.Y'|default:"н. в." }}</td></tr>
+            {% empty %}<tr><td class="text-muted">Нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Обременения в пользу субъекта</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% for e in encumbrances %}<tr><td>{{ e.get_kind_display }}</td><td><a href="{% url 'property-object-detail' e.object_id %}">{{ e.object.reg_number }}</a> {{ e.object.name }}</td><td class="text-nowrap">{{ e.date_from|date:'d.m.Y' }} — {{ e.date_to|date:'d.m.Y'|default:"н. в." }}</td></tr>
+            {% empty %}<tr><td class="text-muted">Нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

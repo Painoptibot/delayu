@@ -1,0 +1,55 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <h4 class="mb-0">{{ page_title }}</h4>
+  <a class="btn btn-outline-secondary" href="{% if contract %}{% url 'property-contract-detail' contract.pk %}{% else %}{% url 'property-contracts' %}{% endif %}">← Назад</a>
+</div>
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="card mb-4">
+    <div class="card-header"><h6 class="mb-0">Реквизиты договора</h6></div>
+    <div class="card-body row g-3">
+      {% if form.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ form.non_field_errors }}</div></div>{% endif %}
+      {% for field in form %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+    </div>
+  </div>
+  {% if ob_form %}
+  <div class="card mb-4">
+    <div class="card-header"><h6 class="mb-0">Объект и условия платы</h6></div>
+    <div class="card-body row g-3">
+      {% if ob_form.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ ob_form.non_field_errors }}</div></div>{% endif %}
+      {% for field in ob_form.main_fields %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+      <div class="col-12"><div class="text-muted small">Параметры расчёта на дату начала договора. Для безвозмездного пользования и рассрочки не заполняются: график рассрочки формируется в карточке.</div></div>
+      {% for field, owners in ob_form.param_fields %}
+      <div class="col-md-3" data-param-for="{{ owners }}">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  <button class="btn btn-primary" type="submit">Сохранить</button>
+</form>
+{% if ob_form %}
+<script>
+(function () {
+  var select = document.getElementById("{{ ob_form.method.id_for_label }}");
+  function sync() {
+    var value = select.value;
+    document.querySelectorAll("[data-param-for]").forEach(function (el) {
+      var owners = (el.getAttribute("data-param-for") || "").split(" ");
+      var visible = value ? owners.indexOf(value) !== -1 : owners.indexOf("") !== -1;
+      el.style.display = visible ? "" : "none";
+    });
+  }
+  select.addEventListener("change", sync);
+  sync();
+})();
+</script>
+{% endif %}
+{% endblock %}

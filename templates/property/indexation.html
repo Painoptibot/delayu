@@ -1,0 +1,66 @@
+{% extends layout_path %}
+
+{% block title %}Индексация — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Индексация</h4>
+    <p class="text-muted mb-0">Массовое изменение параметра договоров с даты: предпросмотр, применение с перерасчётом, отмена.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-accruals' %}">← Начисления</a>
+</div>
+{% include "property/_messages.html" %}
+{% if can_change %}
+<form method="post" class="card mb-4" novalidate>
+  {% csrf_token %}
+  <div class="card-body row g-3">
+    {% for field in form %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+  </div>
+  <div class="card-footer d-flex gap-2">
+    <button class="btn btn-outline-primary" type="submit" name="action" value="preview">Предпросмотр</button>
+    {% if preview %}<button class="btn btn-primary" type="submit" name="action" value="apply" onclick="return confirm('Применить индексацию к отобранным договорам?')">Применить</button>{% endif %}
+  </div>
+</form>
+{% endif %}
+{% if preview is not None %}
+<div class="card mb-4">
+  <div class="card-header"><h6 class="mb-0">Предпросмотр: {{ preview|length }} обязательств</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Договор</th><th>Контрагент</th><th class="text-end">Было</th><th class="text-end">Станет</th><th class="text-end">Годовая плата было</th><th class="text-end">станет</th><th></th></tr></thead>
+      <tbody>
+        {% for r in preview %}
+        <tr {% if r.error or r.conflict %}class="text-muted"{% endif %}>
+          <td><a href="{% url 'property-contract-detail' r.obligation.contract_id %}">{{ r.obligation.contract.number }}</a></td>
+          <td class="small">{{ r.obligation.contract.tenant }}</td>
+          <td class="text-end">{{ r.old }}</td><td class="text-end">{{ r.new }}</td>
+          <td class="text-end">{{ r.old_annual|default:"" }}</td><td class="text-end">{{ r.new_annual|default:"" }}</td>
+          <td class="small">{% if r.error %}{{ r.error }}{% elif r.conflict %}есть редакция на эту дату — будет пропущен{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Под отбор договоры не попали.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Проведённые индексации</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Дата</th><th>Параметр</th><th>Коэффициент</th><th>Обязательств</th><th>Основание</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+        {% for run in runs %}
+        <tr>
+          <td>{{ run.effective_from|date:'d.m.Y' }}<div class="small text-muted">{{ run.created_at|date:'d.m.Y H:i' }} {{ run.author|default:"" }}</div></td>
+          <td><code>{{ run.param_code }}</code></td><td>{{ run.coefficient.normalize }}</td><td>{{ run.items|length }}</td>
+          <td class="small">{{ run.note|default:"—" }}</td>
+          <td>{{ run.get_status_display }}</td>
+          <td>{% if run.status == 'applied' %}<a class="btn btn-sm btn-outline-primary mb-1" href="{% url 'property-report' 'rent_notices' %}?start={{ run.effective_from|date:'Y-m-d' }}&end={{ run.effective_from|date:'Y-m-d' }}&run=1">Уведомления</a>{% endif %}{% if can_change and run.status == 'applied' %}<form method="post" action="{% url 'property-rent-notice-email' %}" class="mb-1">{% csrf_token %}<input type="hidden" name="start" value="{{ run.effective_from|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ run.effective_from|date:'Y-m-d' }}"><button class="btn btn-sm btn-outline-primary" type="submit" onclick="return confirm('Разослать уведомления арендаторам по электронной почте?')">Разослать по почте</button></form>{% endif %}{% if can_change and run.status == 'applied' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="rollback"><input type="hidden" name="run" value="{{ run.pk }}"><button class="btn btn-sm btn-outline-danger" type="submit" onclick="return confirm('Отменить индексацию и пересчитать начисления?')">Отменить</button></form>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Индексаций не было.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

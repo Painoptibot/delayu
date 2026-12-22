@@ -18,7 +18,7 @@
 {% endblock %}
 {% block card_body %}
 {% include "platform/uzhv/_bulk_toolbar.html" %}
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle uzhv-bulk-table">
     <thead>
       <tr>
@@ -39,14 +39,14 @@
         <td>{{ r.case.citizen.full_name }}</td>
         <td>{{ r.mintrud_decision_number|default:"—" }}</td>
         <td>{{ r.mintrud_decision_date|date:"d.m.Y"|default:"—" }}</td>
-        <td>{{ r.get_housing_status_display }}</td>
+        <td><span class="badge bg-label-primary rounded-pill">{{ r.get_housing_status_display }}</span></td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-orphan-modal' r.case.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-orphan-edit' r.case.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-orphan-modal' r.case.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-orphan-edit' r.case.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="7" class="text-muted text-center py-4">Нет дел категории «Дети-сироты»</td></tr>
+      <tr><td colspan="7" class="text-muted text-center py-4">Дел детей-сирот пока нет. Они появятся из учётных дел этой категории. Договоры найма в этот список сами не переносятся.</td></tr>
       {% endfor %}
     </tbody>
   </table>

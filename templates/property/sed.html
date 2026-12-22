@@ -1,0 +1,89 @@
+{% extends layout_path %}
+
+{% block title %}Обмен с СЭД — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Обмен с СЭД</h4>
+    <p class="text-muted mb-0">Транспортные пакеты по ГОСТ Р 53898-2013: «Документ», «Уведомление», «Квитанция». {% if is_emulator %}Работает встроенный эмулятор СЭД.{% else %}Каталог обмена шлюза СЭД.{% endif %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-documents' %}">← К документам</a>
+    {% if can_change %}
+    {% if is_emulator %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="demo_incoming"><button class="btn btn-outline-primary" type="submit">Входящий от эмулятора</button></form>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="exchange"><button class="btn btn-primary" type="submit" {% if not ep.is_active %}disabled{% endif %}>Выполнить обмен</button></form>
+    {% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+{% if not ep.is_active %}<div class="alert alert-warning">Обмен с СЭД отключён в настройках.</div>{% endif %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="?status=pending"><div class="card-body py-3"><div class="text-muted small">В очереди</div><h5 class="mb-0">{{ stats.pending|default:0 }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="?status=sent"><div class="card-body py-3"><div class="text-muted small">Отправлено</div><h5 class="mb-0">{{ stats.sent|default:0 }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="?status=received"><div class="card-body py-3"><div class="text-muted small">Получено</div><h5 class="mb-0">{{ stats.received|default:0 }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset {% if filters.status == 'failed' %}border-primary{% endif %}" href="?status=failed"><div class="card-body py-3"><div class="text-muted small">Ошибки</div><h5 class="mb-0 {% if stats.failed %}text-danger{% endif %}">{{ stats.failed|default:0 }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="?status=dead_letter"><div class="card-body py-3"><div class="text-muted small">Исчерпаны повторы</div><h5 class="mb-0 {% if stats.dead_letter %}text-danger{% endif %}">{{ stats.dead_letter|default:0 }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="{% url 'property-documents' %}?mine=overdue"><div class="card-body py-3"><div class="text-muted small">Входящие с истёкшим сроком</div><h5 class="mb-0 {% if overdue %}text-danger{% endif %}">{{ overdue }}</h5></div></a></div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="f-dir">Направление</label><select class="form-select" id="f-dir" name="direction"><option value="">Все</option><option value="out" {% if filters.direction == 'out' %}selected{% endif %}>В СЭД</option><option value="in" {% if filters.direction == 'in' %}selected{% endif %}>Из СЭД</option></select></div>
+      <div class="col-md-3"><label class="form-label" for="f-pk">Пакет</label><select class="form-select" id="f-pk" name="packet"><option value="">Все</option>{% for p in packets %}<option value="{{ p }}" {% if filters.packet == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label" for="f-st">Статус</label><select class="form-select" id="f-st" name="status"><option value="">Все</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Показать</button></div>
+    </form>
+  </div>
+</div>
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between"><h6 class="mb-0">Журнал обмена</h6><span class="small text-muted">последние 200 · в каталоге приёма {{ in_folder }}</span></div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Время</th><th></th><th>Пакет</th><th>Документ</th><th>Статус</th><th class="text-end">Попыток</th><th></th></tr></thead>
+      <tbody>
+        {% for m, d in rows %}
+        <tr>
+          <td class="small text-nowrap">{{ m.created_at|date:'d.m.Y H:i:s' }}</td>
+          <td class="small text-nowrap">{% if m.direction == 'out' %}→ СЭД{% else %}← СЭД{% endif %}</td>
+          <td class="small">{{ m.payload.packet|default:"—" }}{% if m.payload.note %} «{{ m.payload.note }}»{% endif %}{% if m.payload.number %}<div class="text-muted">№ {{ m.payload.number }}</div>{% endif %}{% if m.payload.ack %}<div class="text-muted">квитанция: {% if m.payload.ack.accepted %}принят{% else %}не принят{% endif %}</div>{% endif %}</td>
+          <td class="small">{% if d %}<a href="{% url 'property-document-detail' d.pk %}">{{ d.reg_number|default:"проект" }}</a> {{ d.title|truncatechars:60 }}{% elif m.payload.annotation %}{{ m.payload.annotation|truncatechars:60 }}{% else %}—{% endif %}</td>
+          <td class="small"><span class="{% if m.status == 'failed' or m.status == 'dead_letter' %}text-danger{% endif %}">{{ m.get_status_display }}</span>{% if m.error_text %}<div class="text-danger">{{ m.error_text|truncatechars:140 }}</div>{% endif %}</td>
+          <td class="text-end small">{{ m.retry_count }}</td>
+          <td class="text-end text-nowrap">{% if m.payload.xml %}<a class="small me-2" href="?xml={{ m.pk }}" target="_blank" rel="noopener">XML</a>{% endif %}
+            {% if can_change and m.direction == 'out' %}{% if m.status == 'failed' or m.status == 'dead_letter' %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="retry"><input type="hidden" name="message" value="{{ m.pk }}"><button class="btn btn-sm btn-outline-primary" type="submit">Повторить</button></form>{% endif %}{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Обмена ещё не было.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Настройки обмена</h6></div>
+  <div class="card-body">
+    {% if can_admin %}
+    <form method="post" class="row g-3">{% csrf_token %}<input type="hidden" name="action" value="settings">
+      {% include "property/_field.html" with field=form.is_active col="col-md-3" %}
+      {% include "property/_field.html" with field=form.transport col="col-md-3" %}
+      {% include "property/_field.html" with field=form.max_retries col="col-md-2" %}
+      {% include "property/_field.html" with field=form.folder col="col-md-4" %}
+      {% include "property/_field.html" with field=form.org_name col="col-md-4" %}
+      {% include "property/_field.html" with field=form.org_uid col="col-md-4" %}
+      {% include "property/_field.html" with field=form.peer_name col="col-md-4" %}
+      {% include "property/_field.html" with field=form.default_assignee col="col-md-4" %}
+      {% include "property/_field.html" with field=form.service_user col="col-md-4" %}
+      <div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary" type="submit">Сохранить</button></div>
+    </form>
+    {% else %}
+    <table class="table table-sm mb-0"><tbody>
+      <tr><th class="fw-normal text-muted">Режим</th><td>{% if is_emulator %}Встроенный эмулятор СЭД{% else %}Каталоги обмена{% endif %}</td></tr>
+      <tr><th class="fw-normal text-muted">Получатель</th><td>{{ ep.config.peer_name }}</td></tr>
+      <tr><th class="fw-normal text-muted">Повторов при ошибке</th><td>{{ ep.max_retries }}</td></tr>
+    </tbody></table>
+    {% endif %}
+    <div class="small text-muted mt-3">Регламентный обмен — команда <code>manage.py property_sed_exchange</code> по расписанию (например, каждые 5 минут). Пакет с ошибкой отправляется повторно при каждом обмене до исчерпания числа повторов.</div>
+  </div>
+</div>
+{% endblock %}

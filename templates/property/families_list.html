@@ -1,0 +1,71 @@
+{% extends layout_path %}
+
+{% block title %}Земли многодетным семьям — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Земли многодетным семьям</h4>
+    <p class="text-muted mb-0">Учёт семей, имеющих трёх и более детей, фонд участков, предоставление в собственность бесплатно или денежная выплата.</p>
+  </div>
+  <div class="d-flex gap-2 flex-shrink-0 text-nowrap">
+    <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}export=xlsx">Очередь (XLSX)</a>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'property-family-create' %}">Поставить на учёт</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-2"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">На учёте</div><h5 class="mb-0">{{ summary.queued }}</h5></div></div></div>
+  <div class="col-6 col-md-2"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Предложен участок</div><h5 class="mb-0">{{ summary.offered }}</h5></div></div></div>
+  <div class="col-6 col-md-2"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Предоставлено</div><h5 class="mb-0">{{ summary.allotted }}</h5></div></div></div>
+  <div class="col-6 col-md-2"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Выплата</div><h5 class="mb-0">{{ summary.payment }}</h5></div></div></div>
+  <div class="col-6 col-md-2"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Свободных участков</div><h5 class="mb-0">{{ summary.fund }}</h5></div></div></div>
+  <div class="col-6 col-md-2"><div class="card h-100 {% if summary.overdue %}border-warning{% endif %}"><div class="card-body py-3"><div class="text-muted small">Истёк срок ответа</div><h5 class="mb-0">{{ summary.overdue }}</h5></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <ul class="nav nav-pills mb-3">
+      {% for v, l in statuses %}<li class="nav-item"><a class="nav-link {% if current == v %}active{% endif %}" href="?status={{ v }}">{{ l }}</a></li>{% endfor %}
+    </ul>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>№</th><th>Заявитель</th><th>Детей</th><th>Цель</th><th>Заявление</th><th>Статус</th></tr></thead>
+          <tbody>
+            {% for f in families %}
+            <tr>
+              <td><a href="{% url 'property-family-detail' f.pk %}">{{ f.queue_number }}</a></td>
+              <td>{{ f.applicant }}<div class="small text-muted">{{ f.address }}</div></td>
+              <td>{{ f.children }}</td>
+              <td class="small">{{ f.get_purpose_display }}</td>
+              <td class="small text-nowrap">{{ f.applied_at|date:'d.m.Y' }}</td>
+              <td><span class="badge bg-label-primary">{{ f.get_status_display }}</span>{% if f.plot %}<div class="small text-muted">{{ f.plot.cadastral_number }}</div>{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="6" class="text-muted">Записей нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include "property/_pagination.html" %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Фонд участков</h6></div>
+      <ul class="list-group list-group-flush">
+        {% for o in fund %}<li class="list-group-item small"><a href="{% url 'property-object-detail' o.pk %}">{{ o.reg_number }}</a> {{ o.cadastral_number }}<div class="text-muted">{{ o.address }}{% if o.area %}, {{ o.area }} кв. м{% endif %}</div></li>
+        {% empty %}<li class="list-group-item small text-muted">Свободных участков нет.</li>{% endfor %}
+      </ul>
+      {% if can_change %}
+      <div class="card-body">
+        <form method="post" class="d-flex gap-2">{% csrf_token %}
+          <input class="form-control form-control-sm" name="plot" placeholder="Реестровый или кадастровый номер" aria-label="Участок">
+          <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit">В фонд</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

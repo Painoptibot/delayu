@@ -50,6 +50,10 @@ echo "==> Миграции"
 echo "==> Сервисный контур"
 "${VENV}/bin/python" manage.py install_service_contour || echo "service contour: не поставлен"
 
+echo "==> Контур имущества без демонстрационных данных"
+"${VENV}/bin/python" manage.py seed_property --no-users --no-demo-data
+"${VENV}/bin/python" manage.py restrict_property_access
+
 echo "==> Топливный пропуск (Новороссийск)"
 "${VENV}/bin/python" manage.py seed_fuel_novorossiysk || true
 

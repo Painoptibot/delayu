@@ -1,0 +1,43 @@
+{% extends layout_path %}
+
+{% block title %}Доступ арендаторов — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h4 class="mb-1">Доступ арендаторов к кабинету</h4>
+  <p class="text-muted mb-0">Заявки пользователей на подключение к договорам арендатора. Проверьте полномочия (доверенность, выписка ЕГРЮЛ) перед одобрением.</p>
+</div>
+{% include "property/_messages.html" %}
+
+<ul class="nav nav-pills mb-3">
+  {% for v, l in statuses %}<li class="nav-item"><a class="nav-link {% if current == v %}active{% endif %}" href="?status={{ v }}">{{ l }}</a></li>{% endfor %}
+</ul>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Пользователь</th><th>Арендатор</th><th>Подтверждение</th><th>Подана</th><th>Решение</th><th></th></tr></thead>
+      <tbody>
+        {% for a in accesses %}
+        <tr>
+          <td>{{ a.user.get_full_name|default:a.user.username }}<div class="small text-muted">{{ a.user.email }}{% if a.via_esia %} · вход через ЕСИА{% endif %}</div></td>
+          <td>{{ a.subject.name }}<div class="small text-muted">ИНН {{ a.subject.inn }}</div></td>
+          <td class="small">{{ a.evidence }}</td>
+          <td class="small text-nowrap">{{ a.requested_at|date:'d.m.Y H:i' }}</td>
+          <td class="small">{% if a.decided_at %}{{ a.decided_by }} {{ a.decided_at|date:'d.m.Y' }}{% if a.note %}<div class="text-muted">{{ a.note }}</div>{% endif %}{% else %}—{% endif %}</td>
+          <td class="text-nowrap">
+            {% if a.status == 'pending' %}
+            <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="access" value="{{ a.pk }}"><input type="hidden" name="back" value="{{ current }}"><input type="hidden" name="action" value="approve"><button class="btn btn-sm btn-primary" type="submit">Одобрить</button></form>
+            <form method="post" class="d-inline-flex gap-1 mt-1">{% csrf_token %}<input type="hidden" name="access" value="{{ a.pk }}"><input type="hidden" name="back" value="{{ current }}"><input type="hidden" name="action" value="reject"><input class="form-control form-control-sm" name="note" placeholder="Причина"><button class="btn btn-sm btn-outline-danger" type="submit">Отклонить</button></form>
+            {% elif a.status == 'active' %}
+            <form method="post" class="d-inline-flex gap-1">{% csrf_token %}<input type="hidden" name="access" value="{{ a.pk }}"><input type="hidden" name="back" value="{{ current }}"><input type="hidden" name="action" value="revoke"><input class="form-control form-control-sm" name="note" placeholder="Основание"><button class="btn btn-sm btn-outline-danger" type="submit">Отозвать</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Заявок нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

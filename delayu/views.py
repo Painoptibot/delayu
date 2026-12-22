@@ -23,6 +23,7 @@ from delayu.views_m01 import *  # noqa: F401, F403
 from delayu.views_archive import *  # noqa: F401, F403
 from delayu.views_documents import *  # noqa: F401, F403
 from delayu.views_workplace import *  # noqa: F401, F403
+from delayu.views_mind_map import *  # noqa: F401, F403
 from delayu.views_help import *  # noqa: F401, F403
 from delayu.views_analytics import *  # noqa: F401, F403
 from delayu.views_cases import *  # noqa: F401, F403
@@ -146,15 +147,39 @@ def switch_subsystem(request):
     if request.method != "POST":
         return redirect("platform-home")
     mid = request.POST.get("membership_id")
-    membership = get_object_or_404(SubsystemMembership, pk=mid, user=request.user)
+    from delayu.menu import memberships_for_user
+
+    membership = get_object_or_404(memberships_for_user(request.user), pk=mid)
     SubsystemMembership.objects.filter(user=request.user).update(is_default=False)
     membership.is_default = True
     membership.save(update_fields=["is_default"])
+    from delayu.services.audit import log_action
+
+    log_action(
+        request.user,
+        membership.subsystem,
+        "contour.switch",
+        "Subsystem",
+        membership.subsystem_id,
+        {"membership": membership.pk},
+        request,
+    )
     messages.success(request, f"Активный контур: {membership.subsystem.name}")
+    next_path = (request.POST.get("next") or "").strip()
+    industry_prefixes = ("/uzhv/", "/invest/", "/fuel/", "/service/", "/property/", "/arch/")
+    if (
+        next_path.startswith("/")
+        and not next_path.startswith("//")
+        and not next_path.startswith(industry_prefixes)
+    ):
+        return redirect(next_path)
     subsystem_home = {
         "uzhv": "uzhv-hub",
         "fuel": "fuel-operator-hub",
         "invest": "invest-hub",
+        "service": "service-hub",
+        "property": "property-hub",
+        "arch": "arch-hub",
     }.get(membership.subsystem.industry_template, "platform-home")
     return redirect(subsystem_home)
 

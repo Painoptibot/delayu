@@ -12,6 +12,9 @@
   <a href="?status=rejected" class="btn btn-sm {% if filter_status == 'rejected' %}btn-primary{% else %}btn-outline-primary{% endif %}">Отклонено</a>
   <a href="?" class="btn btn-sm btn-outline-secondary">Все</a>
 </div>
+{% if applications_total > applications|length %}
+<p class="small text-muted">Показаны первые {{ applications|length }} из {{ applications_total }}. Сузьте статус, чтобы увидеть остальные.</p>
+{% endif %}
 <div class="table-responsive">
   <table class="table">
     <thead>

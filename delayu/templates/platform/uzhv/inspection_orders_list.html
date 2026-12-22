@@ -24,7 +24,7 @@
 {% endblock %}
 {% block card_body %}
 <p class="text-muted small">Регистрация предписаний на проведение проверок (ТЗ п. 322), отдельно от предписаний об устранении нарушений.</p>
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle">
     <thead>
       <tr><th>№</th><th>Адресат</th><th>Предмет</th><th>Выдано</th><th>Срок проверки</th><th>Проверка</th><th>Статус</th><th></th></tr>
@@ -38,11 +38,11 @@
         <td>{{ o.issued_at|date:"d.m.Y" }}</td>
         <td>{{ o.conduct_by|date:"d.m.Y" }}</td>
         <td>{% if o.inspection %}<a href="{% url 'uzhv-inspection-edit' o.inspection_id %}">{{ o.inspection.inspection_number }}</a>{% else %}—{% endif %}</td>
-        <td>{{ o.get_status_display }}</td>
-        <td class="text-end">{% if can_change %}<a href="{% url 'uzhv-inspection-order-edit' o.pk %}" class="btn btn-sm btn-icon btn-text-secondary"><i class="ri-pencil-line"></i></a>{% endif %}</td>
+        <td><span class="badge bg-label-{% if o.is_overdue %}warning{% else %}primary{% endif %} rounded-pill">{{ o.get_status_display }}</span></td>
+        <td class="text-end">{% if can_change %}<a href="{% url 'uzhv-inspection-order-edit' o.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}</td>
       </tr>
       {% empty %}
-      <tr><td colspan="8" class="text-muted text-center py-4">Предписаний нет</td></tr>
+      <tr><td colspan="8" class="text-muted text-center py-4">Предписаний по проверкам пока нет. Раздел откроется, когда появятся свои записи.</td></tr>
       {% endfor %}
     </tbody>
   </table>

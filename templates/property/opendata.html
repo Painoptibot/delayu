@@ -1,0 +1,210 @@
+{% extends layout_path %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_css %}
+{{ block.super }}
+<style>
+.open-data { max-width: 1240px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+@media print {
+  .open-data { max-width: none; padding: 0; }
+  .nav, #open-map-layers, .btn, header p { display: none !important; }
+  #open-map { height: 180mm !important; }
+}
+</style>
+{% endblock %}
+{% block content %}
+<div class="open-data">
+  <header class="mb-4">
+    <div class="text-muted small">{{ publisher }}</div>
+    <h1 class="h3 mb-1">Открытые сведения о муниципальном имуществе</h1>
+    <p class="text-muted small mb-0">Сведения на {{ day|date:'d.m.Y' }}. Персональные данные правообладателей — физических лиц не публикуются.</p>
+  </header>
+
+  <ul class="nav nav-tabs mb-3">
+    {% for code, t in tabs.items %}<li class="nav-item"><a class="nav-link {% if tab == code %}active{% endif %}" href="?tab={{ code }}">{{ t.0 }}</a></li>{% endfor %}
+  </ul>
+
+  <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-3">
+    {% if tab == 'map' %}
+    <p class="small text-muted mb-0">На карте объекты открытого реестра, у которых есть точка или контур.
+      Перечень для МСП — отдельный слой. Персональные данные и внутренние карточки сюда не попадают.</p>
+    {% elif tab == 'registry' %}
+    <form method="get" class="d-flex gap-2 flex-wrap">
+      <input type="hidden" name="tab" value="registry">
+      <input class="form-control" name="q" value="{{ filters.q }}" placeholder="Номер, наименование, адрес, кадастровый номер" aria-label="Поиск" style="min-width: 320px">
+      <select class="form-select" name="kind" aria-label="Вид объекта"><option value="">Все виды</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <button class="btn btn-primary" type="submit">Найти</button>
+    </form>
+    {% else %}
+    <p class="small text-muted mb-0">Имущество, свободное от прав третьих лиц, предназначенное для предоставления субъектам МСП
+      и самозанятым (ч. 4 ст. 18 Федерального закона № 209-ФЗ).</p>
+    {% endif %}
+    <div class="d-flex gap-2">
+      {% if tab == 'map' %}
+      <button class="btn btn-outline-secondary" type="button" id="open-map-print">Печать вида</button>
+      <button class="btn btn-outline-secondary" type="button" id="open-map-export">Скачать вид (GeoJSON)</button>
+      <a class="btn btn-outline-secondary" href="?format=geojson&amp;download=1">Весь реестр (GeoJSON)</a>
+      {% else %}
+      <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}format=csv">CSV</a>
+      <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}format=json">JSON</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if tab == 'map' %}
+  <div class="row g-4" id="open-map-wrap">
+    <div class="col-lg-3">
+      <div class="card">
+        <div class="card-header pb-2"><h6 class="mb-0">Слои</h6></div>
+        <div class="card-body pt-0" id="open-map-layers">
+          {% for layer in public_layers %}
+          <div class="form-check d-flex align-items-center gap-2 mb-2">
+            <input class="form-check-input mt-0" type="checkbox" id="open-layer-{{ layer.code }}" data-layer="{{ layer.code }}" checked>
+            <span class="rounded-circle flex-shrink-0" style="width:10px;height:10px;background:{{ layer.color }}"></span>
+            <label class="form-check-label flex-grow-1" for="open-layer-{{ layer.code }}">{{ layer.label }}</label>
+            <span class="text-muted small">{{ layer.count }}</span>
+          </div>
+          {% endfor %}
+          <p class="small text-muted mb-0">Без координат: {{ map_counts.unplaced }}.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-9">
+      <div class="card"><div id="open-map" style="height:620px" class="rounded"></div></div>
+    </div>
+  </div>
+  {{ public_layers|json_script:"open-layer-list" }}
+  {% else %}
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Реестровый номер</th><th>Объект</th><th>Адрес</th><th>Кадастровый номер</th><th class="text-end">Площадь, кв. м</th>{% if tab == 'smp' %}<th>Включён</th>{% else %}<th>Правообладатель</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td class="text-nowrap">{{ r.reg_number }}</td>
+            <td class="small">{{ r.name }}<div class="text-muted">{{ r.kind }}{% if r.purpose %} · {{ r.purpose }}{% endif %}</div></td>
+            <td class="small">{{ r.address }}</td>
+            <td class="small text-nowrap">{% if r.nspd %}<a href="{{ r.nspd }}" target="_blank" rel="noopener">{{ r.cadastral_number }}</a>{% else %}—{% endif %}</td>
+            <td class="text-end small">{{ r.area }}</td>
+            {% if tab == 'smp' %}<td class="small">{{ r.included }}{% if r.basis %}<div class="text-muted">{{ r.basis }}</div>{% endif %}</td>
+            {% else %}<td class="small">{% if r.treasury == 'да' %}Казна{% else %}{{ r.holder|default:"—" }}{% endif %}</td>{% endif %}
+          </tr>
+          {% empty %}<tr><td colspan="6" class="text-muted">Сведений нет.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "property/_pagination.html" %}
+  </div>
+  {% endif %}
+  <p class="small text-muted mt-3">{% if tab != 'map' %}Кадастровый номер открывает объект на карте Национальной системы пространственных данных (НСПД).
+    Всего записей: {{ total }}.{% else %}Кадастровый номер в карточке на карте открывает объект в НСПД. Слой «Перечень для МСП»: {{ map_counts.smp }}, остальной реестр: {{ map_counts.registry }}.{% endif %}</p>
+</div>
+{% endblock %}
+{% block page_js %}
+{{ block.super }}
+{% if tab == 'map' %}
+<script>
+(function () {
+  var key = "{{ yandex_key|escapejs }}";
+  var el = document.getElementById("open-map");
+  var layers = JSON.parse(document.getElementById("open-layer-list").textContent);
+  var colors = {};
+  layers.forEach(function (l) { colors[l.code] = l.color; });
+  var features = [];
+
+  function message(html) {
+    el.innerHTML = '<div class="d-flex h-100 align-items-center justify-content-center p-4"><div class="alert alert-warning mb-0">' + html + '</div></div>';
+  }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+  function saveFile(name, text) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], {type: "application/geo+json"}));
+    a.download = name;
+    a.click();
+  }
+  function inView(geometry, bounds) {
+    var hit = false;
+    (function walk(node) {
+      if (hit || !node) return;
+      if (typeof node[0] === "number") {
+        hit = node[1] >= bounds[0][0] && node[1] <= bounds[1][0] && node[0] >= bounds[0][1] && node[0] <= bounds[1][1];
+      } else { node.forEach(walk); }
+    })(geometry.coordinates);
+    return hit;
+  }
+  if (!key) {
+    message("Ключ Яндекс.Карт не задан. Геометрия реестра скачивается файлом GeoJSON.");
+    document.getElementById("open-map-export").addEventListener("click", function () {
+      window.location = "?format=geojson&download=1";
+    });
+    return;
+  }
+
+  var script = document.createElement("script");
+  script.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(key) + "&lang=ru_RU";
+  script.onerror = function () { message("Не удалось загрузить Яндекс.Карты. Геометрия скачивается файлом GeoJSON."); };
+  script.onload = function () { ymaps.ready(init); };
+  document.head.appendChild(script);
+
+  function init() {
+    var map = new ymaps.Map(el, {center: [45.035, 38.975], zoom: 11, controls: ["zoomControl", "fullscreenControl", "typeSelector"]},
+                            {suppressMapOpenBlock: true});
+    var groups = {};
+    layers.forEach(function (l) { groups[l.code] = new ymaps.GeoObjectCollection(); map.geoObjects.add(groups[l.code]); });
+    function swap(ring) { return ring.map(function (c) { return [c[1], c[0]]; }); }
+    function balloon(p) {
+      var holder = p.treasury === "да" ? "Казна" : (p.holder || "");
+      var body = esc(p.kind) + (p.purpose ? " · " + esc(p.purpose) : "") + "<br>" + esc(p.address) +
+        (p.area ? "<br>Площадь: " + esc(p.area) + " кв. м" : "") +
+        (holder ? "<br>" + esc(holder) : "") +
+        (p.nspd ? '<br><a href="' + esc(p.nspd) + '" target="_blank" rel="noopener">Кадастровый номер в НСПД</a>' : "") +
+        '<br><a href="?format=geojson&download=1&reg=' + encodeURIComponent(p.reg_number) + '">Скачать GeoJSON</a>';
+      return {hintContent: p.title, balloonContentHeader: esc(p.title), balloonContentBody: body};
+    }
+    fetch(window.location.pathname + "?format=geojson").then(function (r) { return r.json(); }).then(function (fc) {
+      features = fc.features || [];
+      features.forEach(function (f) {
+        var p = f.properties, g = f.geometry, props = balloon(p);
+        var color = colors[p.layer] || "#1f3a68";
+        var shape;
+        if (g.type === "Point") {
+          shape = new ymaps.Placemark([g.coordinates[1], g.coordinates[0]], props, {preset: "islands#circleDotIcon", iconColor: color});
+        } else if (p.line) {
+          var lines = g.type === "LineString" ? [g.coordinates] : g.coordinates;
+          lines.forEach(function (line) {
+            var pl = new ymaps.Polyline(swap(line), props, {strokeColor: color, strokeWidth: 4});
+            groups[p.layer].add(pl);
+          });
+          return;
+        } else {
+          var polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+          polys.forEach(function (rings) {
+            var poly = new ymaps.Polygon(rings.map(swap), props, {fillColor: color, fillOpacity: 0.28, strokeColor: color, strokeWidth: 2});
+            groups[p.layer].add(poly);
+          });
+          return;
+        }
+        groups[p.layer].add(shape);
+      });
+      var all = map.geoObjects.getBounds();
+      if (all) map.setBounds(all, {checkZoomRange: true, zoomMargin: 40});
+    });
+    document.getElementById("open-map-layers").addEventListener("change", function (e) {
+      var box = e.target;
+      if (!box.dataset || !box.dataset.layer) return;
+      if (box.checked) map.geoObjects.add(groups[box.dataset.layer]);
+      else map.geoObjects.remove(groups[box.dataset.layer]);
+    });
+    document.getElementById("open-map-print").addEventListener("click", function () { window.print(); });
+    document.getElementById("open-map-export").addEventListener("click", function () {
+      var bounds = map.getBounds();
+      var enabled = {};
+      document.querySelectorAll("#open-map-layers [data-layer]").forEach(function (box) { enabled[box.dataset.layer] = box.checked; });
+      var visible = features.filter(function (f) { return enabled[f.properties.layer] && inView(f.geometry, bounds); });
+      saveFile("karta.geojson", JSON.stringify({type: "FeatureCollection", features: visible}));
+    });
+  }
+})();
+</script>
+{% endif %}
+{% endblock page_js %}

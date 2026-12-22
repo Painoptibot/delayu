@@ -11,7 +11,7 @@
   <dt class="col-sm-3">Загрузил</dt>
   <dd class="col-sm-9">{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}</dd>
   <dt class="col-sm-3">Файл</dt>
-  <dd class="col-sm-9">{% if document.file %}<a href="{{ document.file.url }}" target="_blank" rel="noopener">Скачать</a>{% else %}—{% endif %}</dd>
+  <dd class="col-sm-9">{% if document.file %}<a href="{% url 'platform-document-file' document.pk %}">Скачать</a>{% else %}—{% endif %}</dd>
   <dt class="col-sm-3">Антивирус</dt>
   <dd class="col-sm-9">
     {% if av_scan %}
@@ -31,7 +31,7 @@
       <td>{{ v.version }}{% if v.is_current %} <span class="badge bg-label-primary">текущая</span>{% endif %}</td>
       <td>{{ v.created_at|date:"d.m.Y H:i" }}</td>
       <td>{% if v.is_signed %}да{% else %}—{% endif %}</td>
-      <td>{% if v.file %}<a href="{{ v.file.url }}" target="_blank" rel="noopener">файл</a>{% endif %}</td>
+      <td>{% if v.file %}<a href="{% url 'platform-document-file' v.pk %}">файл</a>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
@@ -39,9 +39,15 @@
 
 <div class="d-flex flex-wrap gap-2 mt-3 border-top pt-3">
   {% if can_change and not case_archived and not document.is_signed %}
+  {% if signature_mode == "local" %}
   <form method="post" action="{% url 'platform-document-sign' document.pk %}">{% csrf_token %}
-    <button type="submit" class="btn btn-sm btn-outline-success">Подписать (демо)</button>
+    <button type="submit" class="btn btn-sm btn-outline-success">Подписать</button>
   </form>
+  {% elif signature_mode == "kep" %}
+  <a href="{% url 'platform-signatures' %}" class="btn btn-sm btn-outline-success">К запросу КЭП</a>
+  {% else %}
+  <span class="small text-muted">Подпись не настроена в этом контуре</span>
+  {% endif %}
   {% endif %}
   {% if can_create and not case_archived %}
   <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#newVersionForm">Новая версия</button>

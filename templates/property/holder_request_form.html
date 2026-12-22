@@ -1,0 +1,81 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <div class="small text-muted mb-1">{% if obj %}<a href="{% url 'property-cabinet-object' obj.pk %}">← {{ obj.reg_number }} {{ obj.name }}</a>{% else %}<a href="{% url 'property-cabinet' %}">← Мои объекты</a>{% endif %}</div>
+  <h4 class="mb-1">{{ page_title }}</h4>
+  <p class="text-muted mb-0">{{ holder }}{% if object_kind_label %} · {{ object_kind_label }}{% endif %}. Заявка уходит в департамент; сведения реестра меняются после её принятия.</p>
+</div>
+{% include "property/_messages.html" %}
+{% if pick_kind %}
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Вид объекта</h6></div>
+  <div class="card-body">
+    {% if holders|length > 1 %}
+    <form method="get" class="row g-2 align-items-end mb-4">
+      <input type="hidden" name="kind" value="new">
+      <div class="col-md-6"><label class="form-label" for="f-holder">Балансодержатель</label>
+        <select class="form-select" id="f-holder" name="holder" onchange="this.form.submit()">{% for h in holders %}<option value="{{ h.pk }}" {% if h.pk == holder.pk %}selected{% endif %}>{{ h }}</option>{% endfor %}</select></div>
+    </form>
+    {% endif %}
+    <div class="row g-4">
+      {% for g in groups %}
+      <div class="col-md-6 col-xl-3">
+        <div class="fw-medium mb-2">{{ g.code }}. {{ g.title }}</div>
+        {% for code, label in g.kinds %}<div><a href="?kind=new&object_kind={{ code }}{% if holder %}&holder={{ holder.pk }}{% endif %}">{{ label }}</a></div>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% else %}
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <input type="hidden" name="kind" value="{{ kind }}">
+  {% if obj %}<input type="hidden" name="object" value="{{ obj.pk }}">{% endif %}
+  {% if object_kind %}<input type="hidden" name="object_kind" value="{{ object_kind }}"><input type="hidden" name="holder" value="{{ holder.pk }}">{% endif %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+  {% if kind == 'change' %}
+  <div class="alert alert-info">Поля заполнены текущими сведениями реестра. Измените только то, что поменялось — в заявку попадут лишь изменённые значения.</div>
+  {% endif %}
+  {% if current_values %}
+  <div class="alert alert-secondary">Сейчас в реестре: {% for v in current_values %}{{ v.get_kind_display|lower }} {{ v.amount|floatformat:"2g" }} руб. на {{ v.date|date:'d.m.Y' }}{% if not forloop.last %}; {% endif %}{% endfor %}.</div>
+  {% endif %}
+  {% if other_fields %}
+  <div class="card mb-4">
+    <div class="card-body"><div class="row g-3">{% for field in other_fields %}{% include "property/_field.html" with field=field col="col-md-4" %}{% endfor %}</div></div>
+  </div>
+  {% endif %}
+  {% if object_fields %}
+  <div class="card mb-4">
+    <div class="card-header"><h6 class="mb-0">Сведения об объекте</h6></div>
+    <div class="card-body"><div class="row g-3">{% for field in object_fields %}{% include "property/_field.html" with field=field %}{% endfor %}</div></div>
+  </div>
+  {% endif %}
+  {% if attr_fields %}
+  <div class="card mb-4">
+    <div class="card-header"><h6 class="mb-0">Сведения по виду объекта</h6></div>
+    <div class="card-body"><div class="row g-3">{% for field in attr_fields %}{% include "property/_field.html" with field=field col="col-md-4" %}{% endfor %}</div></div>
+  </div>
+  {% endif %}
+  <div class="card mb-4">
+    <div class="card-header"><h6 class="mb-0">Документ-основание и файлы</h6></div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for field in basis_fields %}{% if field.name == 'comment' %}{% include "property/_field.html" with field=field col="col-12" %}{% else %}{% include "property/_field.html" with field=field col="col-md-3" %}{% endif %}{% endfor %}
+        <div class="col-12">
+          <label class="form-label" for="id_files">Файлы (скан приказа, акта, техпаспорта и т. п.; до {{ max_files }} файлов, каждый до 20 МБ)</label>
+          <input class="form-control" type="file" id="id_files" name="files" multiple>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary" type="submit">Направить в департамент</button>
+    <a class="btn btn-outline-secondary" href="{% if obj %}{% url 'property-cabinet-object' obj.pk %}{% else %}{% url 'property-cabinet' %}{% endif %}">Отмена</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

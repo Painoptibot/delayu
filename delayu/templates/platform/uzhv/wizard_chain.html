@@ -21,10 +21,10 @@
           </div>
           {% endfor %}
         </div>
-        <div id="chainExisting" class="row g-0 uzhv-chain-panel">
+        <div id="chainExisting" class="row g-3 uzhv-fields uzhv-chain-panel">
           {% include "platform/uzhv/_wizard_field.html" with field=form.existing_citizen col=12 %}
         </div>
-        <div id="chainNew" class="row g-0 uzhv-chain-panel">
+        <div id="chainNew" class="row g-3 uzhv-fields uzhv-chain-panel">
           {% include "platform/uzhv/_wizard_field.html" with field=form.last_name col=4 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.first_name col=4 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.middle_name col=4 %}
@@ -42,7 +42,7 @@
           {{ form.create_case }}
           <label class="form-check-label" for="{{ form.create_case.id_for_label }}">{{ form.create_case.label }}</label>
         </div>
-        <div id="chainCaseFields" class="row g-0">
+        <div id="chainCaseFields" class="row g-3 uzhv-fields">
           {% include "platform/uzhv/_wizard_field.html" with field=form.case_category col=6 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.case_status col=6 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.case_assignee col=12 %}
@@ -58,7 +58,7 @@
           {{ form.create_appeal }}
           <label class="form-check-label" for="{{ form.create_appeal.id_for_label }}">{{ form.create_appeal.label }}</label>
         </div>
-        <div id="chainAppealFields" class="row g-0">
+        <div id="chainAppealFields" class="row g-3 uzhv-fields">
           {% include "platform/uzhv/_wizard_field.html" with field=form.received_at col=4 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.appeal_subject col=12 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.appeal_body col=12 %}

@@ -132,6 +132,26 @@ def test_handbook_answers_case_number_family_and_term():
     assert "широту" in coords
 
 
+def test_handbook_answers_saumi_questions():
+    from delayu.services.uzhv_support_knowledge import ARTICLES
+
+    saumi = [article for article in ARTICLES if article["id"].startswith("saumi_")]
+    assert len(saumi) >= 30
+    where = _ask("Где открыть вкладку САУМИ?")
+    assert "/uzhv/fund/" in where
+    assert "САУМИ" in where
+    often = _ask("Как часто обновляются данные САУМИ?")
+    assert "расписан" in often
+    assert "не отправляются" in often
+    empty = _ask("Пустые поля карточки заполняются из САУМИ?")
+    assert "пуст" in empty.lower()
+    residents = _ask("Попадают ли жители из САУМИ в карточку?")
+    assert "не отдаёт" in residents or "не копируется" in residents
+    cases = _ask("Как открыть учёт нуждающихся?")
+    assert "/uzhv/cases/" in cases
+    assert "сним" not in cases.lower()
+
+
 def test_odysseus_answers_when_the_model_is_off(monkeypatch):
     monkeypatch.setattr("delayu.services.uzhv_support_chat.llm_configured", lambda: False)
     monkeypatch.setattr(

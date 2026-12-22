@@ -1,0 +1,68 @@
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <span class="badge bg-label-secondary rounded-pill">Свободно {{ premise_free }}</span>
+  <span class="badge bg-label-primary rounded-pill">Занято {{ premise_occupied }}</span>
+  <span class="badge bg-label-secondary rounded-pill">Всего {{ premise_total }}</span>
+</div>
+<div class="table-responsive card-datatable uzhv-table-wrap">
+  <table class="table table-hover align-middle mb-0 uzhv-premise-table">
+    <colgroup>
+      <col class="uzhv-premise-col-number">
+      <col class="uzhv-premise-col-area">
+      <col class="uzhv-premise-col-rooms">
+      <col class="uzhv-premise-col-status">
+      <col class="uzhv-premise-col-account">
+      <col class="uzhv-premise-col-saumi">
+      <col class="uzhv-premise-col-actions">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Помещение</th>
+        <th>Площадь</th>
+        <th>Комнат</th>
+        <th>Статус</th>
+        <th>Лицевой счёт</th>
+        <th>САУМИ</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in premises %}
+      {% if premise_filter == "free" and p.status != "free" %}
+      {% elif premise_filter == "occupied" and p.status != "occupied" %}
+      {% elif premise_filter == "unfit" and not p.unfit_for_living %}
+      {% else %}
+      <tr data-modal-url="{% url 'uzhv-premise-modal' p.pk %}" data-modal-title="кв. {{ p.number }}" data-premise-number="{{ p.number }}">
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="avatar avatar-sm">
+              <span class="avatar-initial rounded-3 {% if p.status == 'free' %}bg-label-secondary{% elif p.status == 'occupied' %}bg-label-primary{% else %}bg-label-warning{% endif %}">
+                <i class="icon-base ri ri-home-smile-line"></i>
+              </span>
+            </div>
+            <div>
+              <a href="{% url 'uzhv-premise-detail' p.pk %}" class="text-heading">{{ p.number }}</a>
+              {% if p.unfit_for_living %}<div><span class="badge bg-label-danger rounded-pill">Непригодно</span></div>{% endif %}
+            </div>
+          </div>
+        </td>
+        <td>{{ p.area_sqm|default:"—" }}</td>
+        <td>{{ p.rooms|default:"—" }}</td>
+        <td>
+          {% if p.status == "free" %}<span class="badge bg-label-secondary rounded-pill">{{ p.get_status_display }}</span>
+          {% elif p.status == "occupied" %}<span class="badge bg-label-primary rounded-pill">{{ p.get_status_display }}</span>
+          {% else %}<span class="badge bg-label-warning rounded-pill">{{ p.get_status_display }}</span>{% endif %}
+        </td>
+        <td>{% if hide_personal %}скрыт{% elif p.personal_account %}{{ p.personal_account.account_number }}{% else %}—{% endif %}</td>
+        <td>{% if p.saumi_key %}{{ p.saumi_key }}{% else %}—{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-premise-modal' p.pk %}" data-modal-title="кв. {{ p.number }}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-premise-edit' p.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
+        </td>
+      </tr>
+      {% endif %}
+      {% empty %}
+      <tr><td colspan="7" class="text-muted text-center py-4">Помещений нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

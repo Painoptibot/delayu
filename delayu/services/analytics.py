@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.db.models import Count
 from django.db.models.functions import TruncDate
+from django.urls import reverse
 from django.utils import timezone
 
 from delayu.models import (
@@ -183,8 +184,20 @@ def chart_cases_by_status(subsystem):
     return {"labels": labels, "series": series, "title": "Дела по статусам"}
 
 
-def home_queue_tabs(subsystem) -> list:
-    """Строки для вкладок таблицы на главной (дела / корреспонденция / задачи / БПМ)."""
+def _queue_line(title, status, extra) -> str:
+    parts = [part for part in (title, status, extra) if part and part != "—"]
+    return ", ".join(parts)
+
+
+def _due_text(day, today):
+    if not day:
+        return "", False
+    return day.strftime("%d.%m.%Y"), bool(today and day < today)
+
+
+def home_queue_tabs(subsystem, *, user=None, mine=False) -> list:
+    """Строки главной: номер, тема, статус, срок и ссылка на карточку."""
+    today = timezone.localdate()
     status_badge = {
         CaseFile.Status.NEW: "info",
         CaseFile.Status.IN_PROGRESS: "primary",
@@ -194,19 +207,33 @@ def home_queue_tabs(subsystem) -> list:
     }
     tabs = []
 
+    case_qs = CaseFile.objects.filter(subsystem=subsystem, is_archived=False)
+    if mine and user is not None:
+        case_qs = case_qs.filter(assignee=user)
     case_rows = []
-    for c in (
-        CaseFile.objects.filter(subsystem=subsystem, is_archived=False)
-        .select_related("assignee")
-        .order_by("-updated_at")[:5]
-    ):
+    for c in case_qs.select_related("assignee").order_by("-updated_at")[:8]:
+        due, late = _due_text(c.due_date, today)
+        if c.status == CaseFile.Status.DONE:
+            late = False
         case_rows.append(
             {
+                "pk": c.pk,
+                "url": reverse("platform-case-detail", args=[c.pk]),
+                "number": c.number,
+                "subject": (c.title or "")[:80],
                 "title": f"{c.number} — {c.title[:50]}",
                 "status": c.get_status_display(),
                 "status_class": status_badge.get(c.status, "secondary"),
-                "col3": c.due_date.strftime("%d.%m.%Y") if c.due_date else "—",
+                "due": due,
+                "overdue": late,
+                "claim": False,
+                "col3": due or "—",
                 "col4": (c.assignee.get_full_name() or c.assignee.username) if c.assignee else "—",
+                "line": _queue_line(
+                    f"{c.number} — {c.title[:50]}",
+                    c.get_status_display(),
+                    f"срок {due}" if due else "",
+                ),
             }
         )
     tabs.append(
@@ -219,19 +246,34 @@ def home_queue_tabs(subsystem) -> list:
         }
     )
 
+    corr_qs = Correspondence.objects.filter(
+        subsystem=subsystem,
+        direction=Correspondence.Direction.IN,
+        is_deleted=False,
+        is_spam=False,
+        is_draft=False,
+    ).exclude(status__in=[Correspondence.Status.CLOSED, Correspondence.Status.SENT])
+    if mine and user is not None:
+        corr_qs = corr_qs.filter(assignee=user)
     corr_rows = []
-    for cr in (
-        Correspondence.objects.filter(subsystem=subsystem)
-        .select_related("assignee")
-        .order_by("-reg_date", "-created_at")[:5]
-    ):
+    for cr in corr_qs.select_related("assignee").order_by("-reg_date", "-created_at")[:8]:
+        title = f"{cr.reg_number} — {(cr.subject or '')[:45]}"
+        when = cr.reg_date.strftime("%d.%m.%Y") if cr.reg_date else ""
         corr_rows.append(
             {
-                "title": f"{cr.reg_number} — {(cr.subject or '')[:45]}",
+                "pk": cr.pk,
+                "url": reverse("platform-correspondence-detail", args=[cr.pk]),
+                "number": cr.reg_number,
+                "subject": (cr.subject or "")[:80],
+                "title": title,
                 "status": cr.get_status_display(),
                 "status_class": "warning",
-                "col3": cr.reg_date.strftime("%d.%m.%Y") if cr.reg_date else "—",
+                "due": when,
+                "overdue": False,
+                "claim": cr.assignee_id is None,
+                "col3": when or "—",
                 "col4": (cr.assignee.get_full_name() or cr.assignee.username) if cr.assignee else "—",
+                "line": _queue_line(title, cr.get_status_display(), f"дата {when}" if when else ""),
             }
         )
     tabs.append(
@@ -239,24 +281,32 @@ def home_queue_tabs(subsystem) -> list:
             "tab_id": "navs-sales-id",
             "icon": "ri-mail-line",
             "color": "info",
-            "label": "Корреспонденция",
+            "label": "Входящие",
             "rows": corr_rows,
         }
     )
 
+    task_qs = TaskItem.objects.filter(subsystem=subsystem, completed_at__isnull=True)
+    if mine and user is not None:
+        task_qs = task_qs.filter(assignee=user)
     task_rows = []
-    for t in (
-        TaskItem.objects.filter(subsystem=subsystem, completed_at__isnull=True)
-        .select_related("assignee")
-        .order_by("-due_date", "-created_at")[:5]
-    ):
+    for t in task_qs.select_related("assignee").order_by("due_date", "-created_at")[:8]:
+        due, late = _due_text(t.due_date, today)
         task_rows.append(
             {
+                "pk": t.pk,
+                "url": reverse("platform-task-edit", args=[t.pk]),
+                "number": "",
+                "subject": (t.title or "")[:80],
                 "title": t.title[:60],
                 "status": "Открыта",
                 "status_class": "primary",
+                "due": due,
+                "overdue": late,
+                "claim": False,
                 "col3": f"П{t.priority}",
                 "col4": (t.assignee.get_full_name() or t.assignee.username) if t.assignee else "—",
+                "line": _queue_line(t.title[:60], "открыта", f"приоритет {t.priority}"),
             }
         )
     tabs.append(
@@ -269,22 +319,34 @@ def home_queue_tabs(subsystem) -> list:
         }
     )
 
+    bpm_qs = BPMTask.objects.filter(
+        instance__case__subsystem=subsystem, status=BPMTask.Status.PENDING
+    )
+    if mine and user is not None:
+        bpm_qs = bpm_qs.filter(assignee=user)
     bpm_rows = []
     for bt in (
-        BPMTask.objects.filter(
-            instance__case__subsystem=subsystem, status=BPMTask.Status.PENDING
-        )
-        .select_related("instance", "instance__case")
-        .order_by("instance__started_at", "id")[:5]
+        bpm_qs.select_related("instance", "instance__case", "assignee")
+        .order_by("instance__started_at", "id")[:8]
     ):
         case = bt.instance.case if bt.instance_id else None
+        step = (bt.step_name or "Согласование")[:60]
+        due, late = _due_text(case.due_date, today) if case else ("", False)
         bpm_rows.append(
             {
-                "title": (bt.step_name or "Согласование")[:60],
+                "pk": bt.pk,
+                "url": reverse("platform-case-detail", args=[case.pk]) if case else "",
+                "number": case.number if case else "",
+                "subject": step,
+                "title": step,
                 "status": "Ожидает",
                 "status_class": "warning",
+                "due": due,
+                "overdue": late,
+                "claim": False,
                 "col3": case.number if case else "—",
                 "col4": case.title[:30] if case else "—",
+                "line": _queue_line(step, "ожидает", case.number if case else ""),
             }
         )
     tabs.append(
@@ -292,7 +354,7 @@ def home_queue_tabs(subsystem) -> list:
             "tab_id": "navs-income-id",
             "icon": "ri-git-merge-line",
             "color": "secondary",
-            "label": "БПМ",
+            "label": "Согласования",
             "rows": bpm_rows,
         }
     )
@@ -300,8 +362,9 @@ def home_queue_tabs(subsystem) -> list:
     return tabs
 
 
-def home_weekly_summary(subsystem) -> dict:
-    kpi = kpi_dashboard(subsystem)
+def home_weekly_summary(subsystem, kpi=None) -> dict:
+    if kpi is None:
+        kpi = kpi_dashboard(subsystem)
     trend = chart_cases_trend(subsystem, days=7)
     return {
         "new_cases_week": sum(trend.get("series", [])),

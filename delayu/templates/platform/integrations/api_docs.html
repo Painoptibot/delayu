@@ -40,15 +40,17 @@
     <div class="card">
       <div class="card-header">API-ключи</div>
       <table class="table table-sm mb-0">
-        <thead><tr><th>Название</th><th>Префикс</th><th>Лимит/ч</th></tr></thead>
+        <thead><tr><th>Название</th><th>Префикс</th><th>Лимит/ч</th><th>Действует до</th><th>Модули</th></tr></thead>
         <tbody>
           {% for k in keys %}
           <tr>
             <td>{{ k.name }}{% if not k.is_active %} <span class="badge bg-label-secondary">выкл</span>{% endif %}</td>
             <td><code>{{ k.key_prefix }}…</code></td>
             <td>{{ k.rate_limit_per_hour }}</td>
+            <td class="small">{% if k.expires_at %}{{ k.expires_at|date:"d.m.Y" }}{% else %}без срока{% endif %}</td>
+            <td class="small">{% if k.allowed_modules %}{{ k.allowed_modules|join:", " }}{% else %}все модули ключа{% endif %}</td>
           </tr>
-          {% empty %}<tr><td colspan="3" class="text-muted text-center">Ключей нет</td></tr>{% endfor %}
+          {% empty %}<tr><td colspan="5" class="text-muted text-center">Ключей нет</td></tr>{% endfor %}
         </tbody>
       </table>
     </div>

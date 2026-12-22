@@ -42,7 +42,8 @@
 {% if document_codes %}
 <div class="d-flex gap-2 flex-wrap">
   {% for code, label in document_codes %}
-  <a href="{% url 'uzhv-case-document' case.pk code %}?format=docx" class="btn btn-sm btn-outline-secondary">{{ label }} (docx)</a>
+  {% url 'uzhv-case-document' case.pk code as doc_url %}
+  {% include "platform/uzhv/_doc_formats.html" with doc_url=doc_url doc_label=label %}
   {% endfor %}
 </div>
 {% endif %}

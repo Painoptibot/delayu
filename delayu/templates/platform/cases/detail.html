@@ -33,6 +33,13 @@
     <div>
       <h4 class="mb-1">{{ case.number }} — {{ case.title }}</h4>
       <p class="text-muted mb-2 small">Карточка 360° · обновлено {{ case.updated_at|date:"d.m.Y H:i" }}</p>
+      {% if case_audit %}
+      <ul class="small text-muted mb-0">
+        {% for row in case_audit %}
+        <li>{{ row.created_at|date:"d.m.Y H:i" }} · {{ row.action }}{% if row.user %} · {{ row.user.get_full_name|default:row.user.username }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
     </div>
     <div class="d-flex flex-wrap gap-2">
       {% if not case.is_archived %}<a href="{% url 'platform-case-edit' case.pk %}" class="btn btn-sm btn-outline-primary">Изменить</a>{% endif %}

@@ -9,6 +9,15 @@ from delayu.models_business import UserProfile
 
 User = get_user_model()
 
+DEFAULT_TIMEZONE = "Europe/Moscow"
+TIMEZONE_CHOICES = [
+    ("Europe/Moscow", "Москва (МСК)"),
+    ("Europe/Kaliningrad", "Калининград (UTC+2)"),
+    ("Asia/Yekaterinburg", "Екатеринбург (UTC+5)"),
+    ("Asia/Novosibirsk", "Новосибирск (UTC+7)"),
+    ("Asia/Vladivostok", "Владивосток (UTC+10)"),
+]
+
 PROFILE_FIELDS = [
     "middle_name",
     "gender",
@@ -44,6 +53,22 @@ PROFILE_FIELDS = [
 ]
 
 
+def timezone_field(current=""):
+    """Список поясов. Пустое значение — Москва (МСК), его не нужно вписывать вручную."""
+    current = (current or "").strip()
+    choices = list(TIMEZONE_CHOICES)
+    known = {code for code, _label in choices}
+    if current and current not in known:
+        choices.append((current, current))
+    return forms.ChoiceField(
+        label="Часовой пояс",
+        choices=choices,
+        required=False,
+        initial=current or DEFAULT_TIMEZONE,
+        widget=forms.Select(attrs={"class": SELECT}),
+    )
+
+
 class UserWizardForm(BootstrapFormMixin, forms.Form):
     """Единая форма мастера создания пользователя (4 шага в UI)."""
 
@@ -74,6 +99,11 @@ class UserWizardForm(BootstrapFormMixin, forms.Form):
                     form_field.widget.attrs.setdefault("class", BOOTSTRAP)
                 else:
                     form_field.widget.attrs.setdefault("class", BOOTSTRAP)
+                if name == "timezone":
+                    form_field = timezone_field()
+                elif name == "locale" and not form_field.initial:
+                    form_field.initial = "ru"
+                    form_field.required = False
                 self.fields[name] = form_field
 
     def clean_username(self):
@@ -91,6 +121,12 @@ class UserWizardForm(BootstrapFormMixin, forms.Form):
         elif p1:
             validate_password(p1)
         return cleaned
+
+    def clean_timezone(self):
+        return (self.cleaned_data.get("timezone") or "").strip() or DEFAULT_TIMEZONE
+
+    def clean_locale(self):
+        return (self.cleaned_data.get("locale") or "").strip() or "ru"
 
     def save(self):
         from delayu.services.users import create_user_with_membership
@@ -148,8 +184,21 @@ class UserEditForm(BootstrapFormMixin, forms.Form):
                     form_field.widget.attrs.setdefault("class", SELECT)
                 else:
                     form_field.widget.attrs.setdefault("class", BOOTSTRAP)
-                form_field.initial = getattr(profile, name, None)
+                current = getattr(profile, name, None)
+                if name == "timezone":
+                    form_field = timezone_field(current)
+                else:
+                    form_field.initial = current
+                    if name == "locale" and not current:
+                        form_field.initial = "ru"
+                        form_field.required = False
                 self.fields[name] = form_field
+
+    def clean_timezone(self):
+        return (self.cleaned_data.get("timezone") or "").strip() or DEFAULT_TIMEZONE
+
+    def clean_locale(self):
+        return (self.cleaned_data.get("locale") or "").strip() or "ru"
 
     def clean_new_password(self):
         pwd = self.cleaned_data.get("new_password")

@@ -1,0 +1,90 @@
+{% extends layout_path %}
+
+{% block title %}Кабинет балансодержателя — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Кабинет балансодержателя</h4>
+    <p class="text-muted mb-0">{% for h in holders %}{{ h.name }}{% if h.inn %} (ИНН {{ h.inn }}){% endif %}{% if not forloop.last %}; {% endif %}{% empty %}Учётная запись не привязана к балансодержателю — обратитесь в департамент.{% endfor %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'property-holder-requests' %}">Заявки</a>
+    <a class="btn btn-outline-primary" href="?{{ query_string }}{% if query_string %}&{% endif %}export=xlsx">Список XLSX</a>
+    {% if can_request %}
+    <a class="btn btn-outline-primary" href="{% url 'property-cabinet-values' %}">Стоимость из XLSX</a>
+    <a class="btn btn-primary" href="{% url 'property-holder-request-create' %}?kind=new">Новый объект</a>
+    {% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="?status=active"><div class="card-body py-3"><div class="text-muted small">Объектов в реестре</div><h5 class="mb-0">{{ totals.active }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="?status=excluded"><div class="card-body py-3"><div class="text-muted small">Исключено из реестра</div><h5 class="mb-0">{{ totals.excluded }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="{% url 'property-holder-requests' %}?status=submitted"><div class="card-body py-3"><div class="text-muted small">Заявки на рассмотрении</div><h5 class="mb-0 {% if totals.submitted %}text-primary{% endif %}">{{ totals.submitted }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="{% url 'property-holder-requests' %}?status=accepted"><div class="card-body py-3"><div class="text-muted small">Принято</div><h5 class="mb-0">{{ totals.accepted }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="{% url 'property-holder-requests' %}?status=rejected"><div class="card-body py-3"><div class="text-muted small">Отклонено</div><h5 class="mb-0 {% if totals.rejected %}text-warning{% endif %}">{{ totals.rejected }}</h5></div></a></div>
+</div>
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="f-kind">Вид объекта</label>
+        <select class="form-select" id="f-kind" name="kind"><option value="">Все</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="f-status">Статус</label>
+        <select class="form-select" id="f-status" name="status"><option value="active" {% if filters.status != 'excluded' and filters.status != 'all' %}selected{% endif %}>В реестре</option><option value="excluded" {% if filters.status == 'excluded' %}selected{% endif %}>Исключённые</option><option value="all" {% if filters.status == 'all' %}selected{% endif %}>Все</option></select></div>
+      <div class="col-md-5"><label class="form-label" for="f-q">Реестровый номер, наименование, адрес, кадастровый номер</label><input class="form-control" id="f-q" name="q" value="{{ filters.q|default:'' }}"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+<form method="post" action="{% url 'property-cabinet-extract' %}">
+  {% csrf_token %}
+  <div class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h6 class="mb-0">Мои объекты</h6>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <label class="small text-muted" for="on-date">Выписка на дату</label>
+        <input class="form-control form-control-sm w-auto" type="date" id="on-date" name="on_date" value="{{ today|date:'Y-m-d' }}">
+        <button class="btn btn-sm btn-outline-primary" type="submit">Выписка по отмеченным</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead><tr><th style="width:2rem"><input class="form-check-input" type="checkbox" aria-label="Отметить все" onclick="document.querySelectorAll('input[name=ids]').forEach(c => c.checked = this.checked)"></th><th>Реестровый номер</th><th>Объект</th><th>Кадастровый номер</th><th class="text-end">Площадь, кв. м</th><th class="text-end">Балансовая стоимость, руб.</th><th>Статус</th></tr></thead>
+        <tbody>
+          {% for o in objects %}
+          <tr>
+            <td><input class="form-check-input" type="checkbox" name="ids" value="{{ o.pk }}" aria-label="{{ o.reg_number }}" {% if o.status != 'active' %}disabled{% endif %}></td>
+            <td class="text-nowrap"><a href="{% url 'property-cabinet-object' o.pk %}">{{ o.reg_number }}</a></td>
+            <td><div>{{ o.name }}</div><div class="small text-muted">{{ o.get_kind_display }}{% if o.address %} · {{ o.address|truncatechars:80 }}{% endif %}</div></td>
+            <td class="small">{{ o.cadastral_number|default:"—" }}</td>
+            <td class="text-end">{{ o.area|default_if_none:"—" }}</td>
+            <td class="text-end text-nowrap">{% if o.balance %}{{ o.balance.amount|floatformat:"2g" }}<div class="small text-muted">на {{ o.balance.date|date:'d.m.Y' }}</div>{% else %}—{% endif %}</td>
+            <td><span class="badge {% if o.status == 'active' %}bg-label-success{% else %}bg-label-secondary{% endif %}">{{ o.get_status_display }}</span></td>
+          </tr>
+          {% empty %}<tr><td colspan="7" class="text-muted">Объектов нет.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "property/_pagination.html" %}
+  </div>
+</form>
+{% if recent %}
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Последние заявки</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <tbody>
+        {% for r in recent %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-holder-request' r.pk %}">{{ r.number }}</a><div class="small text-muted">{{ r.created_at|date:'d.m.Y' }}</div></td>
+          <td>{{ r.get_kind_display }}{% if r.object %}<div class="small text-muted">{{ r.object.reg_number }} {{ r.object.name|truncatechars:60 }}</div>{% endif %}</td>
+          <td><span class="badge {% if r.status == 'accepted' %}bg-label-success{% elif r.status == 'rejected' %}bg-label-warning{% elif r.status == 'withdrawn' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ r.get_status_display }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

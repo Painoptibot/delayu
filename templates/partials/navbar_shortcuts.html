@@ -1,3 +1,4 @@
+{% load delayu_access %}
 <li class="nav-item dropdown-shortcuts navbar-dropdown dropdown me-sm-2 me-xl-0">
   <a class="nav-link dropdown-toggle hide-arrow btn btn-icon btn-text-secondary rounded-pill" href="javascript:void(0);" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
     <i class="icon-base ri ri-star-smile-line icon-22px"></i>
@@ -9,7 +10,9 @@
       </div>
     </div>
     <div class="dropdown-shortcuts-list scrollable-container">
+      {% if user|nav_ok:"platform-calendar" or user|nav_ok:"platform-cases" %}
       <div class="row row-bordered overflow-visible g-0">
+        {% if user|nav_ok:"platform-calendar" %}
         <div class="dropdown-shortcuts-item col">
           <span class="dropdown-shortcuts-icon rounded-circle mb-3">
             <i class="icon-base ri ri-calendar-line icon-26px text-heading"></i>
@@ -17,6 +20,8 @@
           <a href="{% url 'platform-calendar' %}" class="stretched-link">Календарь</a>
           <small>Сроки задач</small>
         </div>
+        {% endif %}
+        {% if user|nav_ok:"platform-cases" %}
         <div class="dropdown-shortcuts-item col">
           <span class="dropdown-shortcuts-icon rounded-circle mb-3">
             <i class="icon-base ri ri-folder-line icon-26px text-heading"></i>
@@ -24,8 +29,12 @@
           <a href="{% url 'platform-cases' %}" class="stretched-link">Реестр дел</a>
           <small>Дела M22</small>
         </div>
+        {% endif %}
       </div>
+      {% endif %}
+      {% if user|nav_ok:"platform-inbox" or user|nav_ok:"platform-today" %}
       <div class="row row-bordered overflow-visible g-0">
+        {% if user|nav_ok:"platform-inbox" %}
         <div class="dropdown-shortcuts-item col">
           <span class="dropdown-shortcuts-icon rounded-circle mb-3">
             <i class="icon-base ri ri-mail-line icon-26px text-heading"></i>
@@ -33,6 +42,8 @@
           <a href="{% url 'platform-inbox' %}" class="stretched-link">Входящие</a>
           <small>Корреспонденция</small>
         </div>
+        {% endif %}
+        {% if user|nav_ok:"platform-today" %}
         <div class="dropdown-shortcuts-item col">
           <span class="dropdown-shortcuts-icon rounded-circle mb-3">
             <i class="icon-base ri ri-calendar-check-line icon-26px text-heading"></i>
@@ -40,8 +51,12 @@
           <a href="{% url 'platform-today' %}" class="stretched-link">На сегодня</a>
           <small>Мои задачи</small>
         </div>
+        {% endif %}
       </div>
+      {% endif %}
+      {% if user|nav_ok:"platform-dashboard" or user|nav_ok:"platform-cabinet" %}
       <div class="row row-bordered overflow-visible g-0">
+        {% if user|nav_ok:"platform-dashboard" %}
         <div class="dropdown-shortcuts-item col">
           <span class="dropdown-shortcuts-icon rounded-circle mb-3">
             <i class="icon-base ri ri-pie-chart-2-line icon-26px text-heading"></i>
@@ -49,6 +64,8 @@
           <a href="{% url 'platform-dashboard' %}" class="stretched-link">Дашборд</a>
           <small>KPI M15</small>
         </div>
+        {% endif %}
+        {% if user|nav_ok:"platform-cabinet" %}
         <div class="dropdown-shortcuts-item col">
           <span class="dropdown-shortcuts-icon rounded-circle mb-3">
             <i class="icon-base ri ri-user-line icon-26px text-heading"></i>
@@ -56,8 +73,12 @@
           <a href="{% url 'platform-cabinet' %}" class="stretched-link">Кабинет</a>
           <small>Профиль</small>
         </div>
+        {% endif %}
       </div>
+      {% endif %}
+      {% if user|nav_ok:"platform-help-center" or user|nav_ok:"platform-chat" %}
       <div class="row row-bordered overflow-visible g-0">
+        {% if user|nav_ok:"platform-help-center" %}
         <div class="dropdown-shortcuts-item col">
           <span class="dropdown-shortcuts-icon rounded-circle mb-3">
             <i class="icon-base ri ri-question-line icon-26px text-heading"></i>
@@ -65,6 +86,8 @@
           <a href="{% url 'platform-help-center' %}" class="stretched-link">Помощь</a>
           <small>Центр помощи</small>
         </div>
+        {% endif %}
+        {% if user|nav_ok:"platform-chat" %}
         <div class="dropdown-shortcuts-item col">
           <span class="dropdown-shortcuts-icon rounded-circle mb-3">
             <i class="icon-base ri ri-wechat-line icon-26px text-heading"></i>
@@ -72,7 +95,9 @@
           <a href="{% url 'platform-chat' %}" class="stretched-link">Чат</a>
           <small>Сообщения</small>
         </div>
+        {% endif %}
       </div>
+      {% endif %}
     </div>
   </div>
 </li>

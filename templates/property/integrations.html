@@ -1,0 +1,92 @@
+{% extends layout_path %}
+
+{% block title %}Внешние интеграции — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Внешние интеграции</h4>
+    <p class="text-muted mb-0">Обмен через СМЭВ: выписки ЕГРН и ЕГРЮЛ / ЕГРИП, начисления и платежи ГИС ГМП. Транспорт: <strong>{{ cfg.get_transport_display }}</strong>{% if cfg.transport != 'emulator' and cfg.test_mode %}, тестовая среда{% endif %}.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'property-gisgmp' %}">ГИС ГМП</a>
+    <a class="btn btn-outline-primary" href="{% url 'property-gar' %}">Адреса ГАР</a>
+    {% if can_settings %}<a class="btn btn-outline-secondary" href="{% url 'property-integration-settings' %}">Настройки</a>{% endif %}
+    {% if can_send %}
+    <form method="post">{% csrf_token %}<button class="btn btn-primary" type="submit">Получить ответы{% if waiting %} ({{ waiting }}){% endif %}</button></form>
+    {% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+{% if cfg.transport == 'emulator' %}
+<div class="alert alert-info">Работает эмулятор ведомств: ответы строятся по данным контура. Для работы с СМЭВ укажите в настройках транспорт адаптера, мнемонику ИС и УРН участника ГИС ГМП.</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  {% for s in services %}
+  <div class="col-md-6 col-xl-3">
+    <a class="card h-100 text-reset" href="?service={{ s.code }}">
+      <div class="card-body">
+        <div class="small text-muted mb-1">{{ s.label }}</div>
+        <div class="h4 mb-1">{{ s.total }}</div>
+        <div class="small">
+          {% if s.counts.sent %}<span class="badge bg-label-warning">ждут ответа: {{ s.counts.sent }}</span>{% endif %}
+          {% if s.counts.answered %}<span class="badge bg-label-info">к рассмотрению: {{ s.counts.answered }}</span>{% endif %}
+          {% if s.problems %}<span class="badge bg-label-danger">ошибки и отказы: {{ s.problems }}</span>{% endif %}
+        </div>
+      </div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-body border-bottom">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label" for="f-q">Поиск</label>
+        <input class="form-control" id="f-q" name="q" value="{{ filters.q }}" placeholder="Кадастровый номер, ИНН, реестровый номер">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="f-service">Сервис</label>
+        <select class="form-select" id="f-service" name="service">
+          <option value="">Все</option>
+          {% for code, label in service_choices %}<option value="{{ code }}" {% if filters.service == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="f-status">Статус</label>
+        <select class="form-select" id="f-status" name="status">
+          <option value="">Все</option>
+          {% for code, label in statuses %}<option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Показать</button></div>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Отправлен</th><th>Сервис</th><th>Ключ</th><th>Объект / субъект</th><th>Статус</th><th>Ответ</th><th></th></tr></thead>
+      <tbody>
+        {% for e in exchanges %}
+        <tr>
+          <td class="small text-nowrap"><a href="{% url 'property-integration' e.pk %}">{{ e.created_at|date:'d.m.Y H:i' }}</a><div class="text-muted">{% if e.author %}{{ e.author.get_full_name|default:e.author.username }}{% else %}автоматически{% endif %}</div></td>
+          <td class="small">{{ e.get_service_display }}</td>
+          <td class="small text-nowrap">{{ e.key }}</td>
+          <td class="small">{% if e.object %}<a href="{% url 'property-object-detail' e.object_id %}">{{ e.object.reg_number }}</a>{% elif e.subject %}<a href="{% url 'property-subject-detail' e.subject_id %}">{{ e.subject }}</a>{% else %}—{% endif %}</td>
+          <td>{% include "property/_exchange_status.html" with e=e %}</td>
+          <td class="small text-nowrap">{{ e.answered_at|date:'d.m.Y H:i'|default:'—' }}{% if e.diff %}<div class="text-muted">расхождений: {{ e.diff|length }}</div>{% endif %}</td>
+          <td class="text-end">
+            {% if e.status == 'error' and not e.response_xml and can_send %}
+            <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ e.pk }}"><button class="btn btn-sm btn-outline-secondary" name="action" value="resend">Повторить</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Запросов нет. Выписка ЕГРН запрашивается из карточки объекта или реестра, ЕГРЮЛ — из карточки субъекта.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

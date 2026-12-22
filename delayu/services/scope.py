@@ -82,6 +82,7 @@ UZHV_MODULE_CODES = (
     "U02",
     "U03",
     "U04",
+    "U05",
 )
 
 
@@ -124,11 +125,45 @@ def _uzhv_menu_entry_visible(user, url_name: str) -> bool:
     if not membership or membership.subsystem.industry_template != "uzhv":
         return True
     role_code = getattr(membership.role, "code", "") or ""
+    if url_name == "platform-cabinet" or url_name.startswith("platform-cabinet-"):
+        return True
+    if url_name == "platform-help-center":
+        return True
     if role_code != "uzhv_admin" and (
         url_name in PLATFORM_SHELL_URLS or url_name.startswith("platform-")
     ):
         return False
     return url_in_department(role_code, url_name)
+
+
+def _codes_for_url(url_name: str) -> list[str]:
+    from delayu.menu import MENU_SECTIONS
+
+    found: list[str] = []
+    for section in MENU_SECTIONS:
+        for item in section.get("items") or []:
+            if item.get("url_name") != url_name:
+                continue
+            for code in item.get("codes") or []:
+                if code not in found:
+                    found.append(code)
+    return found
+
+
+def link_visible(user, url_name: str) -> bool:
+    """Пункт меню или ссылка: роль может открыть этот адрес."""
+    if not url_name or not getattr(user, "is_authenticated", False):
+        return False
+    if not menu_item_allowed(user, url_name):
+        return False
+    if not _uzhv_menu_entry_visible(user, url_name):
+        return False
+    codes = _codes_for_url(url_name)
+    if not codes or getattr(user, "is_superuser", False):
+        return True
+    from delayu.services.access import user_can
+
+    return any(user_can(user, code, "view") for code in codes)
 
 
 def _with_support_item(menu: list, user) -> list:
@@ -157,9 +192,67 @@ def _with_support_item(menu: list, user) -> list:
     return menu + [item]
 
 
+def _with_documents_item(menu: list, user) -> list:
+    """Сохранённая раскладка меню могла быть собрана до раздела документов."""
+    if any(entry.get("url") == "uzhv-documents" for entry in menu):
+        return menu
+    if not _uzhv_menu_entry_visible(user, "uzhv-documents"):
+        return menu
+    from delayu.services.access import user_can
+
+    if not user_can(user, "U05", "view"):
+        return menu
+    from django.urls import reverse
+
+    item = {
+        "url": "uzhv-documents",
+        "url_href": reverse("uzhv-documents"),
+        "icon": "menu-icon icon-base ri ri-file-text-line",
+        "name": "Документы",
+        "slug": "uzhv-documents",
+    }
+    for index, entry in enumerate(menu):
+        if entry.get("url") == "uzhv-contracts":
+            return menu[: index + 1] + [item] + menu[index + 1 :]
+        if entry.get("url") == "uzhv-support":
+            return menu[:index] + [item] + menu[index:]
+    for index, entry in enumerate(menu):
+        header = entry.get("menu_header") or ""
+        if "УЖВ" not in header:
+            continue
+        insert_at = index + 1
+        while insert_at < len(menu) and "menu_header" not in menu[insert_at]:
+            insert_at += 1
+        return menu[:insert_at] + [item] + menu[insert_at:]
+    return menu + [item]
+
+
+def _with_resettlement_decrees_item(menu: list, user) -> list:
+    """Постановления по аварийности стоят в модуле переселения, даже в старой раскладке меню."""
+    if any(entry.get("url") == "uzhv-resettlement-decrees" for entry in menu):
+        return menu
+    if not _uzhv_menu_entry_visible(user, "uzhv-resettlement-decrees"):
+        return menu
+    from django.urls import reverse
+
+    item = {
+        "url": "uzhv-resettlement-decrees",
+        "url_href": reverse("uzhv-resettlement-decrees"),
+        "icon": "menu-icon icon-base ri ri-file-list-3-line",
+        "name": "Постановления",
+        "slug": "uzhv-resettlement-decrees",
+    }
+    for index, entry in enumerate(menu):
+        if entry.get("url") == "uzhv-resettlement":
+            return menu[: index + 1] + [item] + menu[index + 1 :]
+    return menu
+
+
 def filter_menu_for_user(menu: list, user) -> list:
+    menu = _with_resettlement_decrees_item(menu, user)
     if is_platform_admin(user):
         return menu
+    menu = _with_documents_item(menu, user)
     menu = _with_support_item(menu, user)
     out = []
     for entry in menu:
@@ -167,7 +260,7 @@ def filter_menu_for_user(menu: list, user) -> list:
             out.append(entry)
             continue
         url_name = entry.get("url", "")
-        if menu_item_allowed(user, url_name) and _uzhv_menu_entry_visible(user, url_name):
+        if link_visible(user, url_name):
             out.append(entry)
     # убрать пустые секции
     cleaned = []

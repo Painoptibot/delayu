@@ -1,0 +1,100 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ plan }}</h4>
+    <div class="mb-1">{{ plan.title }}</div>
+    <span class="badge bg-label-primary">{{ plan.get_status_display }}</span>
+    {% if plan.approval_number %}<span class="small text-muted ms-2">Решение № {{ plan.approval_number }} от {{ plan.approval_date|date:'d.m.Y' }}</span>{% endif %}
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{% url 'property-privatization' %}">← К планам</a>
+    <a class="btn btn-outline-secondary" href="?export=xlsx">Выгрузить XLSX</a>
+    <a class="btn btn-outline-primary" href="?export=report">Отчёт о результатах (Word)</a>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Объектов</div><h5 class="mb-0">{{ report.total }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Приватизировано</div><h5 class="mb-0">{{ report.sold }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Поступления, руб.</div><h5 class="mb-0">{{ report.income|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Прогноз, руб.</div><h5 class="mb-0">{{ report.expected|floatformat:2 }}</h5></div></div></div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center"><h6 class="mb-0">Объекты плана</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Объект</th><th>Способ</th><th>Срок</th><th>Цена, руб.</th><th>Статус</th><th>Действия</th></tr></thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td class="small"><a href="{% url 'property-object-detail' it.object_id %}">{{ it.object.reg_number }}</a> {{ it.object.name }}<div class="text-muted">{{ it.object.address }}</div></td>
+          <td class="small">{{ it.get_method_display }}{% if it.buyer %}<div class="text-muted">{{ it.buyer }}</div>{% endif %}</td>
+          <td class="small text-nowrap">{% if it.quarter %}{{ it.quarter }} кв. {% endif %}{{ it.year|default:"" }}</td>
+          <td class="small">{% if it.sale_price %}<b>{{ it.sale_price|floatformat:2 }}</b>{% else %}{{ it.appraisal_price|default:it.expected_price|default:"—" }}{% endif %}</td>
+          <td class="small"><span class="badge bg-label-primary">{{ it.get_status_display }}</span>
+            {% if it.offer_deadline %}<div class="text-muted">ответ до {{ it.offer_deadline|date:'d.m.Y' }}{% if it.status == 'offer_sent' and it.offer_deadline < today %} — <span class="text-danger">истёк</span>{% endif %}</div>{% endif %}
+          </td>
+          <td class="small">
+            {% if it.method == 'preemptive' %}
+              {% if it.status == 'offer_sent' %}
+              <a href="?export=offer&item={{ it.pk }}">Предложение (Word)</a>
+              {% if can_approve %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="accept"><input type="hidden" name="item" value="{{ it.pk }}"><button class="btn btn-link btn-sm p-0" type="submit">принято</button></form>{% endif %}
+              {% if can_change %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="lapse"><input type="hidden" name="item" value="{{ it.pk }}"><button class="btn btn-link btn-sm p-0 text-danger" type="submit">срок истёк</button></form>{% endif %}
+              {% elif can_change and plan.status == 'approved' and it.status == 'planned' %}
+              <form method="post" class="row g-1">{% csrf_token %}<input type="hidden" name="action" value="offer"><input type="hidden" name="item" value="{{ it.pk }}">
+                <div class="col-12">{{ offer_form.day }}</div><div class="col-12">{{ offer_form.price }}</div><div class="col-12">{{ offer_form.installment_years }}</div>
+                <div class="col-12"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Направить предложение</button></div>
+              </form>
+              {% endif %}
+            {% endif %}
+            {% if can_change and it.status == 'planned' or can_change and it.status == 'not_sold' %}
+            <form method="post" class="d-flex gap-1 mt-1">{% csrf_token %}<input type="hidden" name="action" value="exclude"><input type="hidden" name="item" value="{{ it.pk }}"><input class="form-control form-control-sm" name="reason" placeholder="Основание исключения"><button class="btn btn-sm btn-outline-danger" type="submit">Исключить</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Объекты не включены.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if can_change %}
+  <div class="card-body border-top">
+    <form method="post" class="row g-3 align-items-end">
+      {% csrf_token %}<input type="hidden" name="action" value="add_item">
+      {% include "property/_field.html" with field=item_form.object col="col-md-3" %}
+      {% include "property/_field.html" with field=item_form.method col="col-md-3" %}
+      {% include "property/_field.html" with field=item_form.year col="col-md-1" %}
+      {% include "property/_field.html" with field=item_form.quarter col="col-md-1" %}
+      {% include "property/_field.html" with field=item_form.expected_price col="col-md-2" %}
+      {% include "property/_field.html" with field=item_form.buyer col="col-md-2" %}
+      <div class="col-12"><button class="btn btn-outline-primary" type="submit">Включить в план</button></div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    {% if can_approve and plan.status == 'draft' %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Утверждение плана</h6></div>
+      <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}<input type="hidden" name="action" value="approve">
+          {% include "property/_field.html" with field=approve_form.number col="col-md-5" %}
+          {% include "property/_field.html" with field=approve_form.day col="col-md-4" %}
+          <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Утвердить</button></div>
+        </form>
+        <div class="form-text mt-2">Объекты получат в реестре правовое состояние «Прогнозный план приватизации».</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-7">{% include "property/_case_log.html" %}</div>
+</div>
+{% endblock %}

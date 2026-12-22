@@ -1,0 +1,141 @@
+{% extends layout_path %}
+
+{% block title %}Прогон переноса № {{ run.number }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Прогон переноса № {{ run.number }}
+      {% if run.status == 'done' %}<span class="badge bg-label-success align-middle">{{ run.get_status_display }}</span>{% elif run.status == 'failed' %}<span class="badge bg-label-danger align-middle">{{ run.get_status_display }}</span>{% else %}<span class="badge bg-label-warning align-middle">{{ run.get_status_display }}</span>{% endif %}
+    </h4>
+    <p class="text-muted mb-0">{{ run.get_source_kind_display }}: {{ run.source }} · дата перехода {{ run.transition_date|date:'d.m.Y' }}, сальдо на {{ balance_day|date:'d.m.Y' }} · начат {{ run.started_at|date:'d.m.Y H:i' }}{% if run.finished_at %}, завершён {{ run.finished_at|date:'d.m.Y H:i' }}{% endif %}</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if verify %}<a class="btn btn-outline-primary" href="?export=xlsx">Отчёт сверки XLSX</a>{% endif %}
+    {% if can_change and run.status != 'running' and 'transform' in run.stages_done %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="verify"><button class="btn btn-outline-secondary" type="submit">Повторить сверку</button></form>
+    {% endif %}
+    {% if can_abort %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="abort"><button class="btn btn-outline-danger" type="submit" onclick="return confirm('Отметить прогон прерванным? Используйте, если процесс остановлен.')">Отметить прерванным</button></form>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{% url 'property-migration' %}">← К прогонам</a>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="fw-semibold mb-2">Этапы</div>
+        <table class="table table-sm mb-3"><tbody>
+          {% for code, label, done in stages %}<tr><td>{{ label }}</td><td class="text-end">{% if done %}<span class="badge bg-label-success">выполнен</span>{% else %}<span class="badge bg-label-secondary">не выполнялся</span>{% endif %}</td></tr>{% endfor %}
+        </tbody></table>
+        <div class="fw-semibold mb-1">Длительность, с</div>
+        <table class="table table-sm mb-0"><tbody>
+          {% for label, sec in timings %}<tr><td>{{ label }}</td><td class="text-end">{{ sec }}</td></tr>{% endfor %}
+          <tr class="fw-semibold"><td>Всего</td><td class="text-end">{{ total_time }}</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="fw-semibold">Сверка источника и результата</div>
+          {% if verify %}{% if verify.ok %}<span class="badge bg-label-success">расхождений нет</span>{% else %}<span class="badge bg-label-danger">есть расхождения</span>{% endif %}{% endif %}
+        </div>
+        {% if verify %}
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Сущность</th><th class="text-end">В источнике</th><th class="text-end">Принято</th><th class="text-end">Отклонено</th><th class="text-end">В системе</th><th class="text-end">Нет в источнике</th><th class="text-end">Расхождение</th></tr></thead>
+            <tbody>
+              {% for e in entities %}
+              <tr{% if e.diff %} class="table-danger"{% endif %}><td>{{ e.label }}</td><td class="text-end">{{ e.source }}</td><td class="text-end">{{ e.accepted }}</td><td class="text-end">{{ e.rejected }}</td><td class="text-end">{{ e.loaded }}</td><td class="text-end">{{ e.missing|default:0 }}</td><td class="text-end">{{ e.diff }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if verify.balance_totals %}
+        <div class="small mt-2">Сальдо: долг {{ verify.balance_totals.source_debt }} → {{ verify.balance_totals.target_debt }}; пени {{ verify.balance_totals.source_penalty }} → {{ verify.balance_totals.target_penalty }}; договоров с расхождением — {{ verify.balance_diffs }}.</div>
+        {% endif %}
+        {% if verify.contracts %}<div class="small">Договоры: всего {{ verify.contracts.source_total }} → {{ verify.contracts.target_total }}, действующих {{ verify.contracts.source_active }} → {{ verify.contracts.target_active }}.</div>{% endif %}
+        <div class="small">Объекты с расхождением полей: {{ verify.row_mismatches|default:0 }}; субъекты без ИНН или адреса: {{ verify.incomplete_subjects_count|default:0 }}; договоры без обязательства: {{ verify.contracts_without_obligation|length }}; без объектов: {{ verify.contracts_without_objects|length }}.</div>
+        {% else %}
+        <div class="text-muted">Сверка не выполнялась.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if verify.sections %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body">
+      <div class="fw-semibold mb-2">Объекты по подразделам реестра</div>
+      <table class="table table-sm mb-0"><thead><tr><th>Подраздел</th><th class="text-end">SAUMI</th><th class="text-end">ДелаЮ</th><th class="text-end">Разница</th></tr></thead><tbody>
+        {% for r in verify.sections %}<tr{% if r.diff %} class="table-danger"{% endif %}><td>{{ r.key }}</td><td class="text-end">{{ r.source }}</td><td class="text-end">{{ r.target }}</td><td class="text-end">{{ r.diff }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card"><div class="card-body">
+      <div class="fw-semibold mb-2">Сальдо с расхождением</div>
+      {% if verify.balances %}
+      <table class="table table-sm mb-0"><thead><tr><th>Договор</th><th class="text-end">Долг SAUMI</th><th class="text-end">Долг ДелаЮ</th><th class="text-end">Пени SAUMI</th><th class="text-end">Пени ДелаЮ</th></tr></thead><tbody>
+        {% for b in verify.balances|slice:":20" %}<tr><td>{{ b.contract }}</td><td class="text-end">{{ b.source_debt }}</td><td class="text-end">{{ b.target_debt }}</td><td class="text-end">{{ b.source_penalty }}</td><td class="text-end">{{ b.target_penalty }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<div class="text-muted small">Сальдо по всем договорам совпадает.</div>{% endif %}
+    </div></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="fw-semibold">Протокол замечаний</div>
+      <span class="small text-muted">Нерешённых ошибок: {{ open_errors }}</span>
+    </div>
+    <form method="get" class="row g-2 align-items-end mb-3">
+      <div class="col-md-2"><label class="form-label small">Уровень</label><select name="level" class="form-select form-select-sm"><option value="">все</option>{% for v, l in levels %}<option value="{{ v }}"{% if params.level == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label small">Сущность</label><select name="entity" class="form-select form-select-sm"><option value="">все</option>{% for v, l in issue_entities %}<option value="{{ v }}"{% if params.entity == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label small">Состояние</label><select name="state" class="form-select form-select-sm"><option value="">все</option><option value="open"{% if params.state == 'open' %} selected{% endif %}>открытые</option><option value="resolved"{% if params.state == 'resolved' %} selected{% endif %}>решённые</option></select></div>
+      <div class="col-md-3"><label class="form-label small">Ключ SAUMI или текст</label><input name="q" value="{{ params.q|default:'' }}" class="form-control form-control-sm"></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-primary w-100" type="submit">Показать</button></div>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Этап</th><th>Сущность</th><th>Ключ SAUMI</th><th>Уровень</th><th>Замечание</th><th style="min-width:280px">Решение</th></tr></thead>
+      <tbody>
+        {% for i in issues %}
+        <tr>
+          <td class="small">{{ i.stage }}</td><td class="small">{{ i.entity }}</td><td class="small">{{ i.legacy_id|default:"—" }}</td>
+          <td>{% if i.level == 'error' %}<span class="badge bg-label-danger">{{ i.get_level_display }}</span>{% else %}<span class="badge bg-label-warning">{{ i.get_level_display }}</span>{% endif %}</td>
+          <td class="small">{{ i.message }}</td>
+          <td class="small">
+            {% if can_change %}
+            <form method="post" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="resolve"><input type="hidden" name="issue" value="{{ i.pk }}">
+              <input name="resolution" value="{{ i.resolution }}" class="form-control form-control-sm{% if i.resolved %} is-valid{% endif %}" placeholder="Что сделано / кто исправляет">
+              <button class="btn btn-sm btn-outline-primary" type="submit">OK</button>
+            </form>
+            {% else %}{{ i.resolution|default:"—" }}{% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Замечаний нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="fw-semibold mb-2">Журнал прогона</div>
+    <pre class="small bg-light p-2 rounded mb-0" style="max-height:320px;overflow:auto">{{ run.log }}</pre>
+  </div>
+</div>
+{% endblock %}

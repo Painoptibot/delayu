@@ -1,0 +1,63 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">Расчёт на {{ batch.on_date|date:'d.m.Y' }} · {{ batch.author|default:"—" }}</div>
+    <h4 class="mb-1">{{ batch }}</h4>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-claims' %}">← К претензиям</a>
+    <a class="btn btn-outline-primary" href="?export=zip">Претензии ZIP</a>
+    <a class="btn btn-outline-primary" href="?export=registry">Реестр отправки XLSX</a>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Претензий</div><h5 class="mb-0">{{ batch.count }}</h5></div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Сумма требований</div><h5 class="mb-0">{{ batch.total|floatformat:2 }}</h5></div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Пропущено договоров</div><h5 class="mb-0">{{ batch.skipped|length }}</h5></div></div></div>
+</div>
+<form method="post">
+  {% csrf_token %}<input type="hidden" name="action" value="sent">
+  <div class="card mb-4">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead><tr><th>Претензия</th><th>Исх.</th><th>Договор / должник</th><th>Почтовый адрес</th><th class="text-end">Сумма</th><th>Статус</th><th>ШПИ</th></tr></thead>
+        <tbody>
+          {% for c in claims %}
+          <tr>
+            <td class="text-nowrap"><a href="{% url 'property-claim-detail' c.pk %}">{{ c.number }}</a></td>
+            <td class="small text-nowrap">{{ c.correspondence.reg_number|default:"—" }}</td>
+            <td class="small">{{ c.contract.number }}<div class="text-muted">{{ c.tenant.name }}</div></td>
+            <td class="small">{{ c.tenant.postal_address|default:c.tenant.legal_address|default:"—" }}</td>
+            <td class="text-end text-nowrap">{{ c.total|floatformat:2 }}</td>
+            <td><span class="badge bg-label-primary">{{ c.get_status_display }}</span></td>
+            <td>{% if can_change and c.status == 'draft' %}<input class="form-control form-control-sm" name="tracking_{{ c.pk }}" maxlength="32" aria-label="ШПИ {{ c.number }}">{% else %}{{ c.tracking|default:"—" }}{% endif %}</td>
+          </tr>
+          {% empty %}<tr><td colspan="7" class="text-muted">Претензий в пакете нет.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% if can_change and claims %}
+  <div class="card mb-4"><div class="card-body row g-3 align-items-end">
+    <div class="col-md-3"><label class="form-label" for="b-day">Дата отправки</label><input class="form-control" id="b-day" type="date" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+    <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Отметить проекты направленными</button></div>
+    <div class="col-md-5 small text-muted">Срок исполнения пересчитывается от даты отправки.</div>
+  </div></div>
+  {% endif %}
+</form>
+{% if batch.skipped %}
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Пропущенные договоры</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0"><thead><tr><th>Договор</th><th>Причина</th></tr></thead>
+      <tbody>{% for s in batch.skipped %}<tr><td>{{ s.contract }}</td><td class="small">{{ s.reason }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

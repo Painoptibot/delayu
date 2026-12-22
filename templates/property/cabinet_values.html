@@ -1,0 +1,38 @@
+{% extends layout_path %}
+
+{% block title %}Стоимость объектов из XLSX — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <div class="small text-muted mb-1"><a href="{% url 'property-cabinet' %}">← Мои объекты</a></div>
+  <h4 class="mb-1">Стоимость объектов из XLSX</h4>
+  <p class="text-muted mb-0">Годовая сверка с бухгалтерским учётом: скачайте таблицу со своими объектами и стоимостью из реестра, заполните столбцы «Новая сумма» и «Амортизация», загрузите обратно. Строки без новой суммы не меняются.</p>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    <form method="post" enctype="multipart/form-data" class="card">
+      {% csrf_token %}
+      <div class="card-body">
+        {% if form.non_field_errors %}<div class="alert alert-danger">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+        <div class="row g-3">
+          {% for field in form %}{% if field.name == 'comment' %}{% include "property/_field.html" with field=field col="col-12" %}{% else %}{% include "property/_field.html" with field=field %}{% endif %}{% endfor %}
+        </div>
+      </div>
+      <div class="card-footer d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Проверить и направить в департамент</button>
+        <a class="btn btn-outline-secondary" href="{% url 'property-cabinet' %}">Отмена</a>
+      </div>
+    </form>
+  </div>
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-body">
+        <h6>Таблица для заполнения</h6>
+        <p class="small text-muted">Балансовая и остаточная стоимость по каждому объекту в реестре на сегодня. Остаточная стоимость не может превышать балансовую.</p>
+        <a class="btn btn-outline-primary" href="?template=1">Скачать таблицу XLSX</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "platform/_page.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block header_actions %}
+<form method="get" class="d-flex gap-2">
+  <input class="form-control form-control-sm" name="month" value="{{ month }}" style="width:4rem" title="Месяц">
+  <input class="form-control form-control-sm" name="year" value="{{ year }}" style="width:6rem" title="Год">
+  <button class="btn btn-sm btn-outline-primary" type="submit">Показать</button>
+</form>
+{% endblock %}
+{% block card_body %}
+{% for day in days %}
+<div class="mb-3">
+  <strong>{{ day.date|date:"d.m.Y" }}</strong>
+  <ul class="mb-0">
+    {% for contract in day.contracts %}
+    <li><a href="{% url 'uzhv-contract-edit' contract.pk %}">{{ contract.contract_number }}</a> — {{ contract.citizen.full_name }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% empty %}
+<p class="text-muted">В этом месяце дат исполнения нет.</p>
+{% endfor %}
+{% endblock %}

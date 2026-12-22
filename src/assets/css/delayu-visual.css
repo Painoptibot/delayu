@@ -1,0 +1,234 @@
+/* Визуальный слой кабинета: меню, шапка, таблицы, печать. */
+
+.menu-header--work .menu-header-text {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.menu-header--settings .menu-header-text {
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+.menu-inner {
+  padding-bottom: 2.5rem;
+}
+
+.menu-icon {
+  font-size: 1.15rem;
+}
+
+.menu-item.active > .menu-link {
+  border-left: 3px solid var(--bs-primary);
+  padding-left: calc(0.75rem - 3px);
+}
+
+.menu-item--subsystem > .menu-link,
+.menu-item--subsystem > .menu-link.menu-toggle,
+.menu-item--subsystem.active > .menu-link {
+  background-color: transparent;
+}
+
+.delayu-contour-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 16rem;
+}
+
+.delayu-contour-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout-navbar {
+  border-top: 3px solid var(--bs-primary);
+}
+
+.delayu-contour--uzhv .layout-navbar { border-top-color: #3d8bfd; }
+.delayu-contour--invest .layout-navbar { border-top-color: #8b6cff; }
+.delayu-contour--fuel .layout-navbar { border-top-color: #e8890c; }
+.delayu-contour--service .layout-navbar { border-top-color: #1aa179; }
+
+.select2-container--open .select2-search--dropdown .select2-search__field {
+  width: 100% !important;
+}
+
+.delayu-contour--uzhv .delayu-now-line {
+  display: none;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bs-body-bg);
+}
+
+.table td,
+.table th {
+  font-variant-numeric: tabular-nums;
+}
+
+.delayu-row-alert {
+  background: rgba(var(--bs-danger-rgb), 0.06);
+}
+
+.table-hover tbody tr:hover {
+  --bs-table-bg: transparent;
+}
+
+@media (max-width: 720px) {
+  .card form.row > [class*="col-"] {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+
+  .delayu-stack-table thead {
+    display: none;
+  }
+
+  .delayu-stack-table tbody tr {
+    display: block;
+    border-bottom: 1px solid var(--bs-border-color);
+    padding: 0.75rem 0;
+  }
+
+  .delayu-stack-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border: none;
+    padding: 0.2rem 0.5rem;
+  }
+
+  .delayu-stack-table tbody td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+  }
+}
+
+.skip-to-content {
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  border-color: var(--bs-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  box-shadow: none;
+}
+
+.delayu-nav-service {
+  opacity: 0.75;
+}
+
+#template-customizer > .template-customizer-open-btn {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  opacity: 0 !important;
+}
+
+@media print {
+  .layout-menu,
+  .layout-navbar,
+  .layout-overlay,
+  .delayu-module-hint,
+  .delayu-corner-stack,
+  #template-customizer,
+  .skip-to-content,
+  .breadcrumb {
+    display: none !important;
+  }
+
+  .layout-page,
+  .content-wrapper,
+  .layout-wrapper {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body,
+  .layout-page {
+    background: #fff !important;
+    color: #111 !important;
+  }
+}
+
+.menu-vertical .menu-inner {
+  position: relative;
+}
+
+.delayu-menu-pill {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 0.5rem;
+  background: var(--bs-menu-active-bg);
+  box-shadow: var(--bs-box-shadow-xs);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 0.8, 0.28, 1),
+    width 0.5s cubic-bezier(0.22, 0.8, 0.28, 1),
+    height 0.5s cubic-bezier(0.22, 0.8, 0.28, 1),
+    background-color 0.35s ease;
+}
+
+.delayu-menu-pill.is-on {
+  opacity: 1;
+}
+
+.delayu-menu-pill.is-hover {
+  background: var(--bs-menu-hover-bg);
+  box-shadow: none;
+}
+
+.menu-vertical .menu-inner > .menu-item,
+.menu-vertical .menu-inner > .menu-header {
+  position: relative;
+  z-index: 1;
+}
+
+.layout-menu:has(.delayu-menu-pill) .menu-item.active > .menu-link {
+  border-left-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.layout-menu:has(.delayu-menu-pill) .menu-item .menu-link:hover {
+  background-color: transparent;
+}
+
+.layout-menu.is-following .menu-item.active > .menu-link,
+.layout-menu.is-sliding .menu-item.active > .menu-link {
+  color: var(--bs-menu-color);
+}
+
+.layout-menu.is-sliding .menu-item.is-going > .menu-link {
+  color: var(--bs-menu-active-color);
+  transition: color 0.5s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delayu-menu-pill {
+    transition: none;
+  }
+}

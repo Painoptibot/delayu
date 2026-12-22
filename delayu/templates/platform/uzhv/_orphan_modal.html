@@ -36,6 +36,13 @@
     </div>
   </div>
 
+  {% if record.assigned_premise_id %}
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Назначенное помещение</div>
+    <a href="{% url 'uzhv-premise-detail' record.assigned_premise_id %}">Открыть карточку квартиры</a>
+  </div>
+  {% endif %}
+
   <div class="uzhv-modal-actions">
     <a href="{% url 'uzhv-case-zip' record.case.pk %}" class="btn btn-sm btn-outline-secondary"><i class="ri-folder-zip-line"></i> ZIP</a>
     {% if can_change %}

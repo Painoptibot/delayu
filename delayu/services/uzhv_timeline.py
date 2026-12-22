@@ -205,6 +205,98 @@ def build_citizen_timeline(citizen, *, request=None) -> list[TimelineEvent]:
     return events
 
 
+def build_fund_timeline(building: MunicipalBuilding, premise=None, *, request=None) -> list[TimelineEvent]:
+    from delayu.models_uzhv import UzhvFundEvent
+    from delayu.services.uzhv_saumi import ensure_saumi_storage
+
+    ensure_saumi_storage()
+    rows = UzhvFundEvent.objects.filter(building=building).exclude(kind="saumi_history")
+    if premise is not None:
+        rows = rows.filter(premise=premise)
+    events = [
+        TimelineEvent(date=_as_date(row.happened_at), title=row.title, kind=row.kind)
+        for row in rows.order_by("-happened_at", "-id")[:40]
+    ]
+    if events:
+        return events
+    if premise is None:
+        return build_building_timeline(building, request=request)
+    return []
+
+
+def _saumi_history_date(row) -> date:
+    title = getattr(row, "title", "") or ""
+    if " от " in title:
+        raw = title.rsplit(" от ", 1)[-1][:10]
+        try:
+            return date.fromisoformat(raw)
+        except ValueError:
+            pass
+    happened = getattr(row, "happened_at", None)
+    if happened is None:
+        return date.min
+    return _as_date(happened)
+
+
+def _saumi_history_title(row, document=None) -> str:
+    from delayu.services.uzhv_saumi_inbound import history_title
+
+    movement = ""
+    title = row.title or ""
+    if " · вид движения " in title:
+        movement = title.rsplit(" · вид движения ", 1)[-1]
+    if document:
+        return history_title(document[0], document[1], document[2], movement)
+    return title
+
+
+def _saumi_history_documents(source_ids: list[str]) -> dict[str, tuple]:
+    from django.db import connection
+
+    ids = [item for item in source_ids if item]
+    if not ids:
+        return {}
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT 1
+            FROM information_schema.tables
+            WHERE table_schema = 'saumi_raw' AND table_name = 'documents'
+            """
+        )
+        if cursor.fetchone() is None:
+            return {}
+        cursor.execute(
+            """
+            SELECT id::text, docno, docdate, doctypes_id::text
+            FROM saumi_raw.documents
+            WHERE id::text = ANY(%s)
+            """,
+            [ids],
+        )
+        return {row[0]: (row[1], row[2], row[3]) for row in cursor.fetchall()}
+
+
+def saumi_history_rows(building: MunicipalBuilding, premise=None, limit=40) -> list[TimelineEvent]:
+    from delayu.models_uzhv import UzhvFundEvent
+    from delayu.services.uzhv_saumi import ensure_saumi_storage
+
+    ensure_saumi_storage()
+    rows = list(UzhvFundEvent.objects.filter(building=building, kind="saumi_history"))
+    if premise is not None:
+        rows = [row for row in rows if row.premise_id == premise.pk]
+    else:
+        rows = [row for row in rows if row.premise_id is None]
+    documents = _saumi_history_documents([row.source_id for row in rows])
+    events = []
+    for row in rows:
+        title = _saumi_history_title(row, documents.get(row.source_id))
+        row.title = title
+        events.append(TimelineEvent(date=_saumi_history_date(row), title=title, kind=row.kind))
+    events.sort(key=lambda item: (item.date or date.min, item.title), reverse=True)
+    return events[:limit]
+
+
 def build_building_timeline(building: MunicipalBuilding, *, request=None) -> list[TimelineEvent]:
     from django.urls import reverse
 

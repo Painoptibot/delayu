@@ -56,20 +56,9 @@ class ChatListView(ModulePermissionMixin, TemplateView):
             ctx["active_room"] = active
             ctx["messages"] = active.messages.select_related("author").order_by("created_at")
             ctx["message_form"] = ChatMessageForm()
-        profile = getattr(self.request.user, "delayu_profile", None)
-        prefs = (profile.theme_prefs if profile else None) or {}
-        if prefs.get("avatar_media"):
-            from django.conf import settings
+        from delayu.services.user_avatar import avatar_url_for
 
-            ctx["avatar_url"] = settings.MEDIA_URL + prefs["avatar_media"]
-        elif prefs.get("avatar_static"):
-            from django.templatetags.static import static
-
-            ctx["avatar_url"] = static(prefs["avatar_static"])
-        else:
-            from django.templatetags.static import static
-
-            ctx["avatar_url"] = static("img/avatars/1.png")
+        ctx["avatar_url"] = avatar_url_for(self.request.user)
         return ctx
 
 
@@ -198,7 +187,8 @@ class CaseCommentView(ModulePermissionMixin, View):
     def post(self, request, pk):
         from delayu.models import CaseFile
 
-        case = get_object_or_404(CaseFile, pk=pk)
+        m = _ctx_membership(self)
+        case = get_object_or_404(CaseFile, pk=pk, subsystem=m.subsystem)
         body = request.POST.get("body", "").strip()
         parent_id = request.POST.get("parent_id")
         if body and not case.is_archived:

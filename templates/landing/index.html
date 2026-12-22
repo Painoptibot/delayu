@@ -188,14 +188,16 @@
             <span class="delayu-landing__tag">Отраслевая подсистема</span>
             <h2 class="h3 mb-3">АИС УЖВ</h2>
             <p class="mb-0 opacity-75">
-              Специализированный контур для учёта жилищного фонда: реестры, обращения граждан,
-              инспекции, начисления и отчётность — поверх общей платформы «ДелаЮ».
+              Контур жилищного учёта: нуждающиеся, жилфонд, проверки, обращения и отчёты.
+              На той же платформе работают инвестконтур и топливный пропуск.
+              У каждого контура свои модули, лицензия и подпись.
             </p>
             <div class="delayu-landing__integrations">
-              <span class="delayu-landing__integration">Реестр МКД</span>
+              <span class="delayu-landing__integration">Нуждающиеся</span>
+              <span class="delayu-landing__integration">Жилфонд</span>
+              <span class="delayu-landing__integration">Проверки</span>
               <span class="delayu-landing__integration">Обращения</span>
-              <span class="delayu-landing__integration">Начисления</span>
-              <span class="delayu-landing__integration">ГИС ЖКХ</span>
+              <span class="delayu-landing__integration">Отчёты</span>
             </div>
           </div>
           <div class="col-lg-5 text-lg-end">
@@ -220,7 +222,7 @@
   <footer class="delayu-landing__footer">
     <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
       <span>© {% now "Y" %} {% get_theme_variables 'template_name' %}</span>
-      <a href="#" class="text-muted" data-bs-toggle="modal" data-bs-target="#tzModal">Техническое описание</a>
+      <a href="{% url 'platform-tech-description' %}" class="text-muted">Техническое описание</a>
     </div>
   </footer>
 </div>

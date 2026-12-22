@@ -71,6 +71,11 @@ class ActiveMembershipMiddleware:
             return self.get_response(request)
         if not getattr(request, "user", None) or not request.user.is_authenticated:
             return self.get_response(request)
+        from delayu.services.cabinet_fields import ensure_cabinet_field_storage
+        from delayu.services.home_screen import remember_card
+
+        ensure_cabinet_field_storage()
+        remember_card(request)
         from delayu.services.scope import is_platform_admin, path_requires_platform_admin
 
         if path_requires_platform_admin(path) and not is_platform_admin(request.user):

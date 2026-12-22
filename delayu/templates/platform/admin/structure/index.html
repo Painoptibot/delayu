@@ -21,6 +21,22 @@
 {% endif %}
 {% if not active_org %}
 <p class="text-muted">Нет организаций в подсистеме.</p>
+{% if can_create %}
+<form method="post" class="row g-2 align-items-end" style="max-width:640px">
+  {% csrf_token %}
+  <div class="col-md-3">
+    <label class="form-label" for="org-code">Код</label>
+    <input class="form-control" id="org-code" name="code" required maxlength="64">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label" for="org-name">Название</label>
+    <input class="form-control" id="org-name" name="name" required maxlength="255">
+  </div>
+  <div class="col-md-3">
+    <button type="submit" class="btn btn-primary">Создать организацию</button>
+  </div>
+</form>
+{% endif %}
 {% else %}
 <div class="table-responsive">
   <table class="table table-hover align-middle">
@@ -40,8 +56,8 @@
           <button type="button" class="btn btn-sm btn-icon btn-text-secondary struct-open-dept"
                   data-modal-url="{% url 'platform-department-modal' d.pk %}"><i class="ri-eye-line"></i></button>
           {% if can_change %}
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary struct-open-dept-edit"
-                  data-modal-url="{% url 'platform-department-modal' d.pk %}?mode=edit"><i class="ri-pencil-line"></i></button>
+          <button type="button" class="btn btn-sm btn-outline-primary struct-open-dept-edit"
+                  data-modal-url="{% url 'platform-department-modal' d.pk %}?mode=edit">Изменить</button>
           {% endif %}
           {% if can_delete %}
           <form method="post" action="{% url 'platform-department-delete' d.pk %}" class="d-inline"

@@ -1,23 +1,33 @@
 {% if user.is_authenticated and user_memberships %}
 <li class="nav-item dropdown me-2">
-  <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-    <i class="ri-building-line me-1"></i>
-    {% if active_membership %}
-      {% if active_membership.subsystem.industry_template == "invest" %}Инвестконтур{% else %}{{ active_membership.subsystem.name }}{% endif %}
-    {% else %}Контур{% endif %}
-  </a>
-  <ul class="dropdown-menu">
-    {% for m in user_memberships %}
-    <li>
-      <form method="post" action="{% url 'platform-switch-subsystem' %}">
-        {% csrf_token %}
-        <input type="hidden" name="membership_id" value="{{ m.pk }}">
-        <button type="submit" class="dropdown-item {% if active_membership.pk == m.pk %}active{% endif %}">
-          {% if m.subsystem.industry_template == "invest" %}Инвестконтур{% else %}{{ m.subsystem.name }}{% endif %} · {{ m.role.name }}
-        </button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
+    <a class="nav-link dropdown-toggle delayu-contour-toggle" href="#" data-bs-toggle="dropdown"
+       title="{% if active_membership %}{{ active_membership.subsystem.name }} · {{ active_membership.role.name }}{% endif %}">
+      {% if active_membership %}
+        <span class="badge bg-label-primary delayu-contour-badge">
+          {% if active_membership.subsystem.industry_template == "uzhv" %}УЖВ
+          {% elif active_membership.subsystem.industry_template == "invest" %}Инвест
+          {% elif active_membership.subsystem.industry_template == "fuel" %}Топливо
+          {% elif active_membership.subsystem.industry_template == "service" %}Сервис
+          {% elif active_membership.subsystem.industry_template == "property" %}Имущество
+          {% elif active_membership.subsystem.industry_template == "arch" %}Архитектура
+          {% else %}Контур{% endif %}
+        </span>
+        <span class="delayu-contour-name">{{ active_membership.subsystem.name }}</span>
+      {% else %}Контур{% endif %}
+    </a>
+    <ul class="dropdown-menu">
+      {% for m in user_memberships %}
+      <li>
+        <form method="post" action="{% url 'platform-switch-subsystem' %}">
+          {% csrf_token %}
+          <input type="hidden" name="membership_id" value="{{ m.pk }}">
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button type="submit" class="dropdown-item {% if active_membership.pk == m.pk %}active{% endif %}">
+            {{ m.subsystem.name }} · {{ m.role.name }}
+          </button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
 </li>
 {% endif %}

@@ -1,6 +1,9 @@
 {% extends "platform/_page.html" %}
 {% load static %}
 {% block title %}Обращения граждан{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
 {% block header_actions %}
 <div class="d-flex gap-2 flex-wrap align-items-center">
   {% if can_create %}
@@ -30,9 +33,10 @@
 </div>
 {% endblock %}
 {% block card_body %}
+<p class="text-muted small">Это архив уже поступивших обращений{% if appeal_first and appeal_last %}: с {{ appeal_first|date:"d.m.Y" }} по {{ appeal_last|date:"d.m.Y" }}{% endif %}. Новое обращение регистрируется кнопкой «Зарегистрировать» и не смешивается с архивом.</p>
 {% include "platform/uzhv/_bulk_toolbar.html" %}
-<div class="table-responsive uzhv-table-wrap">
-  <table class="table table-hover align-middle uzhv-bulk-table">
+<div class="table-responsive card-datatable uzhv-table-wrap">
+  <table class="table table-hover align-middle uzhv-bulk-table uzhv-appeal-table">
     <thead>
       <tr>
         <th style="width:2.5rem"><input type="checkbox" class="form-check-input uzhv-select-all" title="Выбрать все"></th>
@@ -50,7 +54,7 @@
       {% for a in appeals %}
       <tr data-modal-url="{% url 'uzhv-appeal-modal' a.pk %}" data-modal-title="Обращение {{ a.appeal_number }}"{% if request.GET.open == a.pk|stringformat:"s" %} data-auto-open-modal{% endif %}{% if a.is_overdue %} class="table-danger"{% endif %}>
         <td><input type="checkbox" class="form-check-input uzhv-row-check" value="{{ a.pk }}"></td>
-        <td><code>{{ a.appeal_number }}</code></td>
+        <td class="uzhv-appeal-number"><code>{{ a.appeal_number }}</code></td>
         <td>{{ a.subject|truncatechars:50 }}</td>
         <td>{{ a.citizen.full_name|default:"—" }}</td>
         <td>{{ a.received_at|date:"d.m.Y" }}</td>
@@ -61,8 +65,8 @@
         <td><span class="badge bg-label-{% if a.is_overdue %}danger{% else %}primary{% endif %}">{{ a.get_status_display }}</span></td>
         <td>{{ a.assignee|default:"—" }}</td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-appeal-modal' a.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-appeal-edit' a.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-appeal-modal' a.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-appeal-edit' a.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}

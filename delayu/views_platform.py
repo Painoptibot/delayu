@@ -128,14 +128,23 @@ class HomeView(LoginRequiredMixin, PlatformLayoutMixin, TemplateView):
 
     def get(self, request, *args, **kwargs):
         from delayu.menu import _lookup_membership
+        from delayu.services.uzhv_roles import department_home
 
         membership = _lookup_membership(request.user)
+        if (
+            membership
+            and membership.subsystem.industry_template == "uzhv"
+            and not request.user.is_superuser
+            and getattr(membership.role, "code", "") != "uzhv_admin"
+        ):
+            return redirect(department_home(membership.role.code) or "uzhv-hub")
         if membership and membership.subsystem.industry_template == "arch":
             return redirect("arch-today")
         return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        ctx["page_title"] = "Главная"
         m = get_active_membership(self.request.user)
         if not m:
             ctx["stats"] = {"cases": 0, "inbox": 0, "tasks": 0, "bpm_pending": 0, "documents": 0}
@@ -144,6 +153,11 @@ class HomeView(LoginRequiredMixin, PlatformLayoutMixin, TemplateView):
             ctx["queue_tabs"] = []
             ctx["weekly_summary"] = {"new_cases_week": 0, "overdue_cases": 0}
             ctx["dashboard_json"] = "{}"
+            ctx["show_chart"] = False
+            ctx["hide_breadcrumbs"] = True
+            ctx["hide_corner_vote"] = True
+            ctx["home_scope"] = "contour"
+            ctx["home_title"] = "Входящие"
             ctx["department_rows"] = []
             ctx["overdue_cases"] = []
             ctx["activity_feed"] = []
@@ -157,61 +171,134 @@ class HomeView(LoginRequiredMixin, PlatformLayoutMixin, TemplateView):
             ctx["welcome_figure"] = welcome_figure_for_role("")
             return ctx
         from delayu.services.analytics import (
-            department_analytics,
-            home_dashboard_payload,
-            home_module_breakdown,
             home_queue_tabs,
-            home_weekly_summary,
             kpi_dashboard,
-            quality_metrics,
         )
-        from delayu.services.retention import retention_alerts, retention_expired
+        from delayu.services.home_screen import (
+            activity_phrase,
+            fold_activity,
+            home_charts,
+            home_date_label,
+            home_doors,
+            welcome_band,
+        )
 
         sub = m.subsystem
+        role = getattr(m.role, "code", "") or ""
+        asked = self.request.GET.get("scope")
+        if asked in ("mine", "contour"):
+            scope = asked
+        elif self.request.user.is_superuser or role == "admin" or role.endswith("_admin"):
+            scope = "contour"
+        else:
+            scope = "mine"
         kpi = kpi_dashboard(sub)
-        today = timezone.now().date()
-        ctx["kpi"] = kpi
-        ctx["module_breakdown"] = home_module_breakdown(sub)
-        ctx["stats"] = {
+        today = timezone.localdate()
+        stats = {
             "cases": kpi.get("cases_total", 0),
             "inbox": kpi.get("corr_in_work", 0),
             "tasks": kpi.get("tasks_open", 0),
             "bpm_pending": kpi.get("bpm_pending", 0),
-            "documents": DocumentFile.objects.filter(
-                subsystem=sub, is_current=True
-            ).count(),
+            "documents": 0,
         }
-        ctx["queue_tabs"] = home_queue_tabs(sub)
-        ctx["weekly_summary"] = home_weekly_summary(sub)
-        ctx["dashboard_json"] = json.dumps(
-            home_dashboard_payload(sub, days=30), ensure_ascii=False
+        queue_tabs = [
+            tab
+            for tab in home_queue_tabs(sub, user=self.request.user, mine=scope == "mine")
+            if tab["rows"]
+        ]
+        ctx["kpi"] = kpi
+        ctx["stats"] = stats
+        ctx["queue_tabs"] = queue_tabs
+        ctx["queue_has_rows"] = bool(queue_tabs)
+        ctx["active_queue"] = 0
+        ctx["home_date"] = home_date_label(today)
+        first_name = (self.request.user.first_name or "").strip()
+        ctx["home_greet"] = (
+            first_name
+            or (self.request.user.get_full_name() or "").strip()
+            or self.request.user.get_username()
         )
-        ctx["department_rows"] = department_analytics(sub, m.organization)[:10]
-        ctx["overdue_cases"] = (
-            CaseFile.objects.filter(
-                subsystem=sub,
-                is_archived=False,
-                due_date__lt=today,
+        ctx["home_scope"] = scope
+        ctx["home_title"] = queue_tabs[0]["label"] if queue_tabs else "Входящие"
+        ctx["page_title"] = "Главная"
+        doors = home_doors(sub, stats, "inbox")
+        cards = [door for door in doors if door["count"]]
+        if stats["inbox"] and not any(door["key"] == "inbox" for door in doors):
+            cards.insert(
+                0,
+                {
+                    "title": "Входящие",
+                    "count": stats["inbox"],
+                    "url_name": "platform-inbox",
+                    "icon": "ri-mail-line",
+                    "tone": "primary",
+                },
             )
-            .exclude(status=CaseFile.Status.DONE)
-            .select_related("assignee")
-            .order_by("due_date")[:8]
-        )
-        ctx["recent_cases"] = (
-            CaseFile.objects.filter(subsystem=sub, is_archived=False)
-            .select_related("assignee")
-            .order_by("-updated_at")[:8]
-        )
-        ctx["activity_feed"] = (
+        ctx["home_doors"] = cards or doors[:1]
+        ctx["hide_breadcrumbs"] = True
+        ctx["hide_corner_vote"] = True
+        charts = home_charts(sub, kpi, doors)
+        ctx["home_charts"] = charts
+        ctx["show_chart"] = bool(charts)
+        ctx["dashboard_json"] = json.dumps(charts, ensure_ascii=False)
+        overdue = CaseFile.objects.filter(
+            subsystem=sub,
+            is_archived=False,
+            due_date__lt=today,
+        ).exclude(status=CaseFile.Status.DONE)
+        if scope == "mine":
+            overdue = overdue.filter(assignee=self.request.user)
+        ctx["overdue_cases"] = overdue.only("id", "number", "title", "due_date").order_by("due_date")[:8]
+        activity = list(
             ActivityEvent.objects.filter(subsystem=sub)
+            .exclude(verb="privacy_mode.toggle")
+            .exclude(verb__startswith="privacy")
             .select_related("actor")
-            .order_by("-created_at")[:12]
+            .order_by("-created_at")[:8]
         )
-        ctx["quality"] = quality_metrics(sub)
-        ctx["retention_alerts"] = retention_alerts(sub)
-        ctx["retention_expired_count"] = retention_expired(sub)
+        for event in activity:
+            event.verb_label = activity_phrase(event.verb)
+        ctx["activity_feed"] = fold_activity(activity)
+        from delayu.services.exploitation import collect_health_metrics
+
+        health = collect_health_metrics(sub)
+        ctx["health_status"] = health.get("status")
+        ctx["health_problems"] = health.get("problems") or ""
+        ctx["welcome"] = welcome_band(self.request.user, m, scope, stats, health, self.request)
         from delayu.welcome_scene import welcome_figure_for_role, welcome_scene_ready
 
         ctx["welcome_scene_ready"] = welcome_scene_ready()
         ctx["welcome_figure"] = welcome_figure_for_role(getattr(m.role, "code", ""))
         return ctx
+
+
+class HomeClaimView(LoginRequiredMixin, View):
+    """Назначить входящее без исполнителя на текущего пользователя."""
+
+    def post(self, request, pk):
+        membership = get_membership_or_403(request)
+        corr = get_object_or_404(
+            Correspondence,
+            pk=pk,
+            subsystem=membership.subsystem,
+            assignee__isnull=True,
+        )
+        corr.assignee = request.user
+        if corr.status == Correspondence.Status.REGISTERED:
+            corr.status = Correspondence.Status.IN_WORK
+        corr.save(update_fields=["assignee", "status"])
+        from delayu.services.events import record_event
+
+        record_event(
+            subsystem=membership.subsystem,
+            actor=request.user,
+            action="взял в работу",
+            model_name="Correspondence",
+            object_id=str(corr.pk),
+            description=f"{corr.reg_number} — {(corr.subject or '')[:80]}",
+            request=request,
+        )
+        scope = request.POST.get("scope")
+        if scope not in ("mine", "contour"):
+            scope = "contour"
+        return redirect(f"{reverse('platform-home')}?scope={scope}")

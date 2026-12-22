@@ -112,7 +112,7 @@ def test_site_edit_geocode_uses_yandex_service(client, yandex_map_ctx):
     client.force_login(yandex_map_ctx["user"])
     site = yandex_map_ctx["site"]
 
-    with patch("delayu.views_invest.geocode_address", return_value=(Decimal("45.035470"), Decimal("38.975313"))) as mock_geocode:
+    with patch("delayu.invest.sites.geocode_address", return_value=(Decimal("45.035470"), Decimal("38.975313"))) as mock_geocode:
         response = client.post(
             reverse("invest-site-edit", args=[site.pk]),
             {

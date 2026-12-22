@@ -1,7 +1,7 @@
 """#9, #31, #34, #37, #42 — волна S3."""
 import pytest
 from django.contrib.auth import get_user_model
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -98,15 +98,17 @@ def test_integration_queue_and_dead_letter(s3_sub):
 @pytest.mark.django_db
 def test_signature_request_flow(s3_sub):
     sub, user, org = s3_sub
-    from delayu.models import CaseFile
+    from delayu.models import CaseFile, SignaturePolicy
 
     case = CaseFile.objects.create(subsystem=sub, organization=org, number="S3-1", title="Doc case", created_by=user)
     doc = DocumentFile.objects.create(subsystem=sub, case=case, title="Act", uploaded_by=user, is_current=True)
+    SignaturePolicy.objects.create(subsystem=sub, mode=SignaturePolicy.Mode.KEP)
     req = create_signature_request(document=doc, requester=user)
-    send_to_signing(req)
-    req.refresh_from_db()
-    assert req.status == SignatureRequest.Status.SENT
-    complete_signature(req, user=user)
+    with override_settings(DELAYU_KEP_PROVIDER="stub", DELAYU_KEP_AUTOCONFIRM=True):
+        send_to_signing(req)
+        req.refresh_from_db()
+        assert req.status == SignatureRequest.Status.SENT
+        complete_signature(req, user=user)
     req.refresh_from_db()
     doc.refresh_from_db()
     assert req.status == SignatureRequest.Status.SIGNED

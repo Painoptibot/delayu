@@ -28,11 +28,11 @@ from delayu.services.invest_flags import (
 from delayu.services.invest_journal import requeue_dead_letters, requeue_integration_event
 from delayu.services.invest_metrics import collect_metrics
 from delayu.services.invest_pipeline import run_scheduled_automation
-from delayu.views_invest import InvestSubsystemMixin
+from delayu.invest.base import InvestSubsystemMixin
 
 
 class InvestAutomationAdminMixin(InvestSubsystemMixin, ModulePermissionMixin):
-    module_code = "M22"
+    module_code = "I01"
     automation_tab = "connection"
     page_title = "Автоматизация"
 

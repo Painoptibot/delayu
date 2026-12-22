@@ -19,7 +19,7 @@
 {% endblock %}
 {% block card_body %}
 {% include "platform/uzhv/_bulk_toolbar.html" %}
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle uzhv-bulk-table">
     <thead>
       <tr>
@@ -44,12 +44,12 @@
         <td>{{ r.get_program_display }}</td>
         <td>{% if r.meets_criteria %}<span class="badge bg-label-success">Да</span>{% else %}<span class="badge bg-label-secondary">Нет</span>{% endif %}</td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-young-family-modal' r.case.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-young-family-edit' r.case.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-young-family-modal' r.case.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-young-family-edit' r.case.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="8" class="text-muted text-center py-4">Нет записей (категория «Молодые семьи» в учётных делах)</td></tr>
+      <tr><td colspan="8" class="text-muted text-center py-4">Записей молодых семей пока нет. Они появятся из учётных дел этой категории, отдельно от договоров.</td></tr>
       {% endfor %}
     </tbody>
   </table>

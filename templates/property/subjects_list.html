@@ -1,0 +1,57 @@
+{% extends layout_path %}
+
+{% block title %}Субъекты — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Субъекты</h4>
+    <p class="text-muted mb-0">Правообладатели, балансодержатели, арендаторы и иные лица. Найдено: {{ paginator.count|default:0 }}.</p>
+  </div>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'property-subject-create' %}">Новый субъект</a>{% endif %}
+</div>
+{% include "property/_messages.html" %}
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label" for="s-q">Поиск</label>
+        <input class="form-control" id="s-q" name="q" value="{{ filters.q }}" placeholder="Наименование, ИНН, ОГРН">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="s-kind">Вид</label>
+        <select class="form-select" id="s-kind" name="kind">
+          <option value="">Все</option>
+          {% for value, label in kinds %}<option value="{{ value }}" {% if filters.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="s-holders" name="holders" value="1" {% if filters.holders == '1' %}checked{% endif %}>
+          <label class="form-check-label" for="s-holders">Балансодержатели</label>
+        </div>
+      </div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Наименование</th><th>Вид</th><th>ИНН</th><th>ОГРН</th><th class="text-end">Объектов</th></tr></thead>
+      <tbody>
+        {% for s in subjects %}
+        <tr>
+          <td><a href="{% url 'property-subject-detail' s.pk %}">{{ s.name }}</a>{% if s.is_balance_holder %} <span class="badge bg-label-primary">Балансодержатель</span>{% endif %}{% if not s.is_active %} <span class="badge bg-label-secondary">Не действует</span>{% endif %}</td>
+          <td class="small">{{ s.get_kind_display }}</td>
+          <td>{% if pii_hidden and s.kind == "person" %}<span class="text-muted">скрыто</span>{% else %}{{ s.inn|default:"—" }}{% endif %}</td>
+          <td>{{ s.ogrn|default:"—" }}</td>
+          <td class="text-end">{{ s.objects_count }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Субъектов нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

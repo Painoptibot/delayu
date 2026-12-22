@@ -49,6 +49,8 @@
     {% include "platform/uzhv/_modal_qr_btn.html" with qr_entity="citizens" qr_pk=citizen.pk qr_hint="Откроет карточку гражданина в реестре" %}
   </div>
 
+  {% include "platform/uzhv/_timeline.html" %}
+
   {% if citizen.passport_series or citizen.passport_number or citizen.reg_address %}
   <div class="uzhv-modal-section">
     <div class="uzhv-modal-section-title"><i class="ri-passport-line"></i> Документы и адрес</div>
@@ -69,6 +71,8 @@
     </div>
   </div>
   {% endif %}
+
+  {% include "platform/uzhv/_map_embed.html" with map_title="Адрес на карте" map_height=220 show_map_empty=True %}
 
   {% if cases %}
   <div class="uzhv-modal-section">
@@ -102,12 +106,7 @@
   </div>
   {% endif %}
 
-  {% if timeline %}
-  <div class="uzhv-modal-section">
-    <div class="uzhv-modal-section-title"><i class="ri-time-line"></i> Хронология</div>
-    {% include "platform/uzhv/_timeline.html" %}
-  </div>
-  {% elif not cases and not contracts %}
+  {% if not timeline and not cases and not contracts %}
   <p class="small text-muted mb-0">Событий и связей пока нет.</p>
   {% endif %}
 </div>

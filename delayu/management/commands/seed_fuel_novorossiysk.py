@@ -41,7 +41,7 @@ class Command(BaseCommand):
         action = "Создана" if created else "Обновлена"
         self.stdout.write(f"{action} подсистема: {subsystem.name}")
 
-        for code in ("M01", "M02", "M03", "M07", "M15", "M22", "M43", "M68", "M72"):
+        for code in ("M01", "M02", "M03", "M07", "M15", "M22", "F01", "F02", "M43", "M68", "M72"):
             mod = ModuleCatalog.objects.filter(code=code).first()
             if mod:
                 SubsystemModule.objects.update_or_create(
@@ -408,7 +408,7 @@ class Command(BaseCommand):
             code="fuel_operator",
             defaults={"name": "Оператор топливного штаба", "is_system": True},
         )
-        for mod_code in ("M22", "M15", "M07"):
+        for mod_code in ("M22", "M15", "M07", "F01", "F02"):
             mod = ModuleCatalog.objects.filter(code=mod_code).first()
             if mod:
                 RoleModulePermission.objects.update_or_create(

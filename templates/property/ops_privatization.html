@@ -1,0 +1,39 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ page_title }}</h4>
+    <p class="text-muted mb-0">Сводка по плану приватизации: статусы объектов и поступления.</p>
+  </div>
+  {% if plan %}<a class="btn btn-outline-secondary" href="{% url 'property-privatization-plan' plan.pk %}">Открыть план</a>{% endif %}
+</div>
+
+{% if not plan %}
+<div class="alert alert-secondary mb-0">План приватизации не найден. Создайте его в модуле торгов.</div>
+{% else %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Объектов</div><h5 class="mb-0">{{ progress.total }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">В работе</div><h5 class="mb-0">{{ progress.in_progress }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Продано</div><h5 class="mb-0">{{ progress.sold_count }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Поступления, руб.</div><h5 class="mb-0">{{ progress.sold_sum|floatformat:2 }}</h5></div></div></div>
+</div>
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">{{ plan.title|default:plan }}</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Статус</th><th class="text-end">Количество</th></tr></thead>
+      <tbody>
+        {% for row in status_rows %}
+        <tr><td>{{ row.label }}</td><td class="text-end">{{ row.count }}</td></tr>
+        {% empty %}
+        <tr><td colspan="2" class="text-muted">Позиций нет.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

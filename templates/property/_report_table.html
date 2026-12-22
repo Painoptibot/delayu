@@ -1,0 +1,28 @@
+<div class="card">
+  <div class="card-header d-flex flex-column flex-md-row justify-content-between gap-2">
+    <div><h5 class="mb-0">{{ table.title }}</h5>{% if table.subtitle %}<div class="small text-muted">{{ table.subtitle }}</div>{% endif %}</div>
+    <div class="d-flex flex-wrap gap-2 align-items-start">
+      <span class="small text-muted align-self-center">Строк: {{ row_count }}</span>
+      <a class="btn btn-sm btn-outline-primary" href="?{{ query }}&export=xlsx">XLSX</a>
+      <a class="btn btn-sm btn-outline-primary" href="?{{ query }}&export=csv">CSV</a>
+      <a class="btn btn-sm btn-outline-primary" href="?{{ query }}&export=ods">ODS</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr>{% for c in table.columns %}<th class="small">{{ c.label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>{% for v, num in row %}<td class="small{% if num %} text-end text-nowrap{% endif %}">{{ v }}</td>{% endfor %}</tr>
+        {% empty %}<tr><td colspan="{{ table.columns|length }}" class="text-muted">Нет данных по заданным условиям.</td></tr>{% endfor %}
+        {% if totals %}<tr class="fw-semibold">{% for v, num in totals %}<td class="small{% if num %} text-end text-nowrap{% endif %}">{{ v }}</td>{% endfor %}</tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% if truncated or table.notes %}
+  <div class="card-body small text-muted">
+    {% if truncated %}<div>На экране первые {{ preview_limit }} строк; полный результат — в выгрузке.</div>{% endif %}
+    {% for n in table.notes %}<div>{{ n }}</div>{% endfor %}
+  </div>
+  {% endif %}
+</div>

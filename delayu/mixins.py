@@ -25,14 +25,21 @@ class PlatformLayoutMixin:
         else:
             context["ai_enabled"] = False
         if membership:
-            context["menu_json"] = {"menu": build_menu_for_membership(membership)}
-            context.setdefault(
-                "breadcrumbs",
-                [
-                    {"label": membership.subsystem.name, "url": None},
-                    {"label": getattr(self, "page_title", "") or "Раздел", "url": None},
-                ],
-            )
+            from delayu.menu import annotate_menu
+
+            menu = build_menu_for_membership(membership)
+            section, item_name, item_href = annotate_menu(menu, self.request)
+            context["menu_json"] = {"menu": menu}
+            context["menu_section"] = section
+            context["menu_item_name"] = item_name
+            page = getattr(self, "page_title", "") or "Раздел"
+            crumbs = [{"label": membership.subsystem.name, "url": "/"}]
+            if section:
+                crumbs.append({"label": section, "url": None})
+            if item_name and item_name != page:
+                crumbs.append({"label": item_name, "url": item_href or None})
+            crumbs.append({"label": page, "url": None})
+            context.setdefault("breadcrumbs", crumbs)
             if membership.subsystem.industry_template == "uzhv":
                 from django.conf import settings
 
@@ -41,16 +48,32 @@ class PlatformLayoutMixin:
                     settings, "UZHV_VAPID_PUBLIC_KEY", ""
                 )
         code = getattr(self, "module_code", "") or ""
-        if code:
-            from delayu.module_hints import get_module_hint
+        match = getattr(self.request, "resolver_match", None)
+        url_name = getattr(match, "url_name", "") or ""
+        from delayu.module_hints import resolve_hint
 
-            context["module_hint"] = get_module_hint(code)
-            context["module_hint_code"] = code
-            if membership and membership.subsystem.primary_color:
-                cfg = dict(context.get("TEMPLATE_CONFIG") or {})
-                cfg["primary_color"] = membership.subsystem.primary_color
-                context["TEMPLATE_CONFIG"] = cfg
+        hint = resolve_hint(code, url_name)
+        if hint:
+            context["module_hint_code"] = hint.pop("badge", code or "Раздел")
+            context["module_hint"] = hint
+            if user_can(self.request.user, "M78", "change"):
+                from django.urls import reverse
+
+                hint_code = url_name or code
+                if hint_code:
+                    context["module_hint_edit_url"] = (
+                        reverse("platform-module-hints") + f"?q={hint_code}"
+                    )
+        if code and membership and membership.subsystem.primary_color:
+            cfg = dict(context.get("TEMPLATE_CONFIG") or {})
+            cfg["primary_color"] = membership.subsystem.primary_color
+            context["TEMPLATE_CONFIG"] = cfg
         context.setdefault("page_title", getattr(self, "page_title", "") or "Раздел")
+        user = getattr(self.request, "user", None)
+        if user is not None and user.is_authenticated:
+            from delayu.services.user_avatar import avatar_url_for
+
+            context["user_avatar_url"] = avatar_url_for(user)
         return TemplateLayout.init(self, context)
 
 

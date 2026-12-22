@@ -42,6 +42,7 @@ def _smtp_connection(cfg: MailTransportConfig):
             username=cfg.smtp_username or None,
             password=cfg.smtp_password or None,
             use_tls=cfg.smtp_use_tls,
+            timeout=30,
             fail_silently=False,
         )
     return get_connection()
@@ -55,8 +56,9 @@ def send_mail_message(
     body: str,
     event_code: str = "",
     html_body: str = "",
+    attachments: list[tuple[str, bytes, str]] | None = None,
 ) -> tuple[bool, str]:
-    """Отправить письмо; возвращает (успех, сообщение об ошибке)."""
+    """Отправить письмо; возвращает (успех, сообщение об ошибке). Вложения — (имя, содержимое, MIME-тип)."""
     cfg = get_or_create_transport(subsystem)
     if not transport_is_ready(cfg):
         return False, "Почтовый транспорт не настроен"
@@ -76,6 +78,8 @@ def send_mail_message(
         if html_body:
             msg.content_subtype = "plain"
             msg.attach_alternative(html_body, "text/html")
+        for name, content, mimetype in attachments or ():
+            msg.attach(name, content, mimetype)
         msg.send(fail_silently=False)
         MailDeliveryLog.objects.create(
             subsystem=subsystem,
@@ -178,8 +182,8 @@ def sync_inbound_mail(subsystem, *, user, limit: int = 30) -> dict:
                     status=Correspondence.Status.REGISTERED,
                 )
                 if body:
-                    from delayu.services.correspondence import log_event
                     from delayu.models import CorrespondenceEvent
+                    from delayu.services.correspondence import log_event
 
                     log_event(
                         corr,

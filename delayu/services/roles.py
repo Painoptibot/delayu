@@ -68,6 +68,44 @@ def build_matrix_rows(form, subsystem):
     return rows
 
 
+def role_access_summary(role, subsystem=None):
+    """Доля включённых действий от всех действий по включённым модулям."""
+    subsystem = subsystem or role.subsystem
+    modules = list(enabled_modules_for_subsystem(subsystem))
+    total_modules = len(modules)
+    slots = total_modules * 4
+    perms = {
+        row.module_id: row
+        for row in RoleModulePermission.objects.filter(role=role, module__in=modules)
+    }
+    view = create = change = delete = 0
+    for module in modules:
+        row = perms.get(module.id)
+        if not row:
+            continue
+        view += int(row.can_view)
+        create += int(row.can_create)
+        change += int(row.can_change)
+        delete += int(row.can_delete)
+    granted = view + create + change + delete
+    if role.is_subsystem_admin and slots:
+        percent = 100
+        view = create = change = delete = total_modules
+        granted = slots
+    else:
+        percent = round(100 * granted / slots) if slots else 0
+    return {
+        "percent": percent,
+        "modules": total_modules,
+        "view": view,
+        "create": create,
+        "change": change,
+        "delete": delete,
+        "granted": granted,
+        "slots": slots,
+    }
+
+
 def role_card_context(role):
     memberships_count = SubsystemMembership.objects.filter(role=role).count()
     perms = (
@@ -97,6 +135,7 @@ def role_card_context(role):
         "role": role,
         "memberships_count": memberships_count,
         "permission_rows": rows,
+        "access": role_access_summary(role),
     }
 
 

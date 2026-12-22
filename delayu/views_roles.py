@@ -17,6 +17,7 @@ from delayu.services.roles import (
     build_matrix_rows,
     copy_role,
     enabled_modules_for_subsystem,
+    role_access_summary,
     role_card_context,
 )
 from delayu.views_platform import _ctx_membership
@@ -39,8 +40,21 @@ class RolesListView(ModulePermissionMixin, TemplateView):
                     "role": r,
                     "users_count": SubsystemMembership.objects.filter(role=r).count(),
                     "sample_users": [m.user for m in mems[:4]],
+                    "access": role_access_summary(r, m.subsystem),
                 }
             )
+        current = role_access_summary(m.role, m.subsystem)
+        if self.request.user.is_superuser:
+            current = {
+                **current,
+                "percent": 100,
+                "view": current["modules"],
+                "create": current["modules"],
+                "change": current["modules"],
+                "delete": current["modules"],
+                "granted": current["slots"],
+            }
+        ctx["current_access"] = current
         ctx["role_list"] = role_list
         ctx["members_with_roles"] = (
             SubsystemMembership.objects.filter(subsystem=m.subsystem)

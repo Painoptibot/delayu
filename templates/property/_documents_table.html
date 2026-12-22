@@ -1,0 +1,14 @@
+<table class="table table-sm mb-0">
+  <thead><tr><th>Рег. номер</th><th>Документ</th><th>Статус</th><th>СЭД</th><th>ЭП</th></tr></thead>
+  <tbody>
+    {% for d in linked_documents %}
+    <tr>
+      <td class="text-nowrap"><a href="{% url 'property-document-detail' d.pk %}">{{ d.reg_number|default:"проект" }}</a><div class="small text-muted">{% if d.reg_date %}{{ d.reg_date|date:'d.m.Y' }}{% else %}{{ d.created_at|date:'d.m.Y' }}{% endif %}</div></td>
+      <td><span class="small text-muted">{{ d.get_direction_display }} · {{ d.get_category_display }}</span><div>{{ d.title|truncatechars:100 }}</div></td>
+      <td class="small">{{ d.get_status_display }}</td>
+      <td class="small">{% if d.sed_status %}{{ d.get_sed_status_display }}{% if d.sed_number %}<div class="text-muted">№ {{ d.sed_number }}</div>{% endif %}{% else %}—{% endif %}</td>
+      <td class="small">{% if d.file.is_signed %}<span class="badge bg-label-success">подписан</span>{% else %}—{% endif %}</td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="text-muted">Документов нет.</td></tr>{% endfor %}
+  </tbody>
+</table>

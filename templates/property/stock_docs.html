@@ -1,0 +1,47 @@
+{% extends layout_path %}
+
+{% block title %}Складские документы — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Складские документы</h4>
+    <p class="text-muted mb-0"><a href="{% url 'property-stock' %}">Складской учёт</a></p>
+  </div>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'property-stock-document-create' %}">Новый документ</a>{% endif %}
+</div>
+{% include "property/_messages.html" %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="d-q">Поиск</label><input class="form-control" id="d-q" name="q" value="{{ filters.q }}" placeholder="Номер, основание, склад"></div>
+      <div class="col-md-3"><label class="form-label" for="d-kind">Вид</label><select class="form-select" id="d-kind" name="kind"><option value="">Все</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="d-st">Статус</label><select class="form-select" id="d-st" name="status"><option value="">Все</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="d-wh">Склад</label><select class="form-select" id="d-wh" name="warehouse"><option value="">Все</option>{% for w in warehouses %}<option value="{{ w.pk }}" {% if filters.warehouse == w.pk|stringformat:'s' %}selected{% endif %}>{{ w.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Номер</th><th>Дата</th><th>Вид</th><th>Склад</th><th>Основание</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for doc in documents %}
+        <tr>
+          <td><a href="{% url 'property-stock-document' doc.pk %}">{{ doc.number }}</a></td>
+          <td class="text-nowrap">{{ doc.date|date:'d.m.Y' }}</td>
+          <td class="small">{{ doc.get_kind_display }}</td>
+          <td class="small">{{ doc.warehouse }}{% if doc.warehouse_to %}<div class="text-muted">→ {{ doc.warehouse_to }}</div>{% endif %}</td>
+          <td class="small">{{ doc.basis }}</td>
+          <td><span class="badge bg-label-primary">{{ doc.get_status_display }}</span></td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Документов нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

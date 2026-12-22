@@ -1,8 +1,10 @@
+<div class="row g-3 uzhv-fields">
 {% for field in form %}
-<div class="mb-3">
+<div class="{% if field.name == 'body' or field.name == 'notes' or field.name == 'reg_address' or field.name == 'address' or field.name == 'low_income_conclusion' or field.name == 'passport_issued_by' or field.name == 'answer_text' or field.name == 'subject' or field.name == 'geocode_from_address' or field.name == 'refusal_reason' or field.name == 'residents' or field.name == 'privat_names' or field.name == 'exclude_info' or field.name == 'exclude_extra' or field.name == 'rights_info' or field.name == 'rights_extra' or field.name == 'service_order' %}col-12{% else %}col-md-6{% endif %}"{% if field.name == 'refusal_reason' %} id="refusal-wrap"{% if form.application_status.value != "refusal" %} hidden{% endif %}{% endif %}>
   <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}
   {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors.0 }}</div>{% endif %}
   {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
 </div>
 {% endfor %}
+</div>

@@ -1,0 +1,31 @@
+{% extends layout_path %}
+
+{% block title %}Настройки расчётов — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Настройки расчётов</h4>
+    <p class="text-muted mb-0">Реквизиты получателя для квитанций и QR-кода, порядок погашения долга и пени.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-payments' %}">← К поступлениям</a>
+</div>
+{% include "property/_messages.html" %}
+<form method="post" class="card" novalidate>
+  {% csrf_token %}
+  <fieldset {% if not can_edit %}disabled{% endif %}>
+  <div class="card-body row g-3">
+    {% include "property/_field.html" with field=form.payee_name col="col-12" %}
+    {% include "property/_field.html" with field=form.payee_inn col="col-md-3" %}
+    {% include "property/_field.html" with field=form.payee_kpp col="col-md-3" %}
+    {% include "property/_field.html" with field=form.default_oktmo col="col-md-3" %}
+    {% include "property/_field.html" with field=form.bik col="col-md-3" %}
+    {% include "property/_field.html" with field=form.treasury_account col="col-md-4" %}
+    {% include "property/_field.html" with field=form.corr_account col="col-md-4" %}
+    {% include "property/_field.html" with field=form.bank_name col="col-md-4" %}
+    {% include "property/_field.html" with field=form.allocation_order col="col-md-8" %}
+  </div>
+  {% if can_edit %}<div class="card-footer text-end"><button class="btn btn-primary" type="submit">Сохранить</button></div>{% endif %}
+  </fieldset>
+</form>
+{% endblock %}

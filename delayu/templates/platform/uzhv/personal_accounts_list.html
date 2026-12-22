@@ -16,7 +16,7 @@
   </div>
   <div class="col-md-2"><button type="submit" class="btn btn-sm btn-outline-primary">Фильтр</button></div>
 </form>
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle">
     <thead>
       <tr>
@@ -33,12 +33,12 @@
       <tr>
         <td><code>{{ a.account_number }}</code></td>
         <td>{{ a.premise.building.address }}, кв. {{ a.premise.number }}</td>
-        <td>{{ a.tenant_citizen.full_name|default:"—" }}</td>
+        <td>{% if a.tenant_citizen %}{{ a.tenant_citizen.full_name }}{% elif a.family_name %}{{ a.family_name }} <span class="text-muted small">из состава семьи</span>{% else %}—{% endif %}</td>
         <td>{{ a.total_area_sqm|default:a.premise.area_sqm|default:"—" }}</td>
         <td>{% if a.is_active %}<span class="badge bg-label-success">Открыт</span>{% else %}<span class="badge bg-label-secondary">Закрыт</span>{% endif %}</td>
         <td class="text-end text-nowrap">
           <a href="{% url 'uzhv-personal-account-extract' a.pk %}" class="btn btn-sm btn-outline-secondary">Выписка</a>
-          {% if can_change %}<a href="{% url 'uzhv-personal-account-edit' a.premise_id %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          {% if can_change %}<a href="{% url 'uzhv-personal-account-edit' a.premise_id %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}

@@ -357,7 +357,7 @@ def test_tile_and_features_views(client, mnp_ctx, tmp_path, settings):
 
 
 @pytest.mark.django_db
-@patch("delayu.views_invest.render_viewport_png")
+@patch("delayu.invest.mnp.render_viewport_png")
 def test_wms_proxy_view(mock_render, client, mnp_ctx):
     mock_render.return_value = b"\x89PNG"
     client.force_login(mnp_ctx["user"])
@@ -370,7 +370,7 @@ def test_wms_proxy_view(mock_render, client, mnp_ctx):
 
 
 @pytest.mark.django_db
-@patch("delayu.views_invest.render_viewport_png")
+@patch("delayu.invest.mnp.render_viewport_png")
 def test_viewport_view(mock_render, client, mnp_ctx):
     mock_render.return_value = b"\x89PNG\r\nviewport"
     client.force_login(mnp_ctx["user"])

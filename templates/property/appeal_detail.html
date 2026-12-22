@@ -1,0 +1,79 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ appeal.get_channel_display }}{% if appeal.epgu_number %} · ЕПГУ № {{ appeal.epgu_number }}{% endif %}</div>
+    <h4 class="mb-1">Обращение {{ appeal.number }}</h4>
+    <span class="badge bg-label-primary">{{ appeal.get_status_display }}</span>
+    {% if overdue %}<span class="badge bg-label-danger">Срок ответа истёк</span>{% endif %}
+    {% if appeal.epgu_status %}<span class="small text-muted ms-2">На ЕПГУ: {{ appeal.epgu_status }}</span>{% endif %}
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{% url 'property-appeals' %}">← К обращениям</a>
+    <a class="btn btn-outline-primary" href="{% url 'property-ai-draft' 'appeal' appeal.pk %}"><i class="icon-base ri ri-sparkling-line icon-18px me-1"></i>Черновик ответа</a>
+    {% if appeal.answer_document %}<a class="btn btn-outline-primary" href="?export=answer">Ответ (Word)</a>{% endif %}
+    {% if appeal.extract %}<a class="btn btn-outline-primary" href="?export=extract">Выписка {{ appeal.extract.number }}</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">{{ appeal.get_kind_display }}</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-3"><tbody>
+          <tr><th class="fw-normal text-muted">Заявитель</th><td>{% if appeal.applicant %}<a href="{% url 'property-subject-detail' appeal.applicant_id %}">{{ appeal.applicant }}</a>{% else %}{{ appeal.applicant_name }}{% endif %}{% if appeal.applicant_contact %}<div class="small text-muted">{{ appeal.applicant_contact }}</div>{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Поступило</th><td>{{ appeal.received_at|date:'d.m.Y' }}</td></tr>
+          <tr><th class="fw-normal text-muted">Срок ответа</th><td class="{% if overdue %}text-danger{% endif %}">{{ appeal.deadline|date:'d.m.Y' }}{% if appeal.suspended_until %} <span class="small text-muted">(приостановлено до {{ appeal.suspended_until|date:'d.m.Y' }})</span>{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Объект</th><td>{% if appeal.object %}<a href="{% url 'property-object-detail' appeal.object_id %}">{{ appeal.object.reg_number }}</a> {{ appeal.object.name }}{% else %}{{ appeal.cadastral_number|default:"—" }}{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Договор</th><td>{% if appeal.contract %}<a href="{% url 'property-contract-detail' appeal.contract_id %}">{{ appeal.contract.number }}</a>{% else %}—{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Исполнитель</th><td>{{ appeal.assignee|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Проект решения</th><td>{% if appeal.decision %}<a href="{% url 'property-decision-detail' appeal.decision_id %}">{{ appeal.decision.number }}</a> — {{ appeal.decision.get_status_display }}{% else %}—{% endif %}</td></tr>
+        </tbody></table>
+        <div class="small"><b>Содержание:</b> {{ appeal.summary|linebreaksbr }}</div>
+        {% if appeal.answer %}<div class="small mt-3"><b>Ответ от {{ appeal.answered_at|date:'d.m.Y' }}:</b> {{ appeal.answer|linebreaksbr }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    {% if can_change and is_open %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Рассмотрение</h6></div>
+      <div class="card-body">
+        <div class="d-flex gap-2 flex-wrap mb-3">
+          {% if appeal.status == 'registered' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="take"><button class="btn btn-primary" type="submit">Принять в работу</button></form>{% endif %}
+          {% if appeal.status == 'suspended' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="resume"><button class="btn btn-primary" type="submit">Возобновить</button></form>{% endif %}
+          {% if can_decision %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="decision"><button class="btn btn-outline-primary" type="submit">Подготовить проект решения</button></form>{% endif %}
+        </div>
+        <form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="action" value="answer">
+          <div class="col-12"><label class="form-label" for="ans-text">Текст ответа</label><textarea class="form-control" id="ans-text" name="text" rows="4"></textarea></div>
+          <div class="col-md-4"><label class="form-label" for="ans-day">Дата</label><input class="form-control" type="date" id="ans-day" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-md-8 d-flex flex-column justify-content-end">
+            {% if appeal.object %}<label class="form-check"><input class="form-check-input" type="checkbox" name="extract" value="1" {% if appeal.kind == 'extract' or appeal.kind == 'rights_info' %}checked{% endif %}> <span class="form-check-label">Приложить выписку из реестра</span></label>{% endif %}
+            <label class="form-check"><input class="form-check-input" type="checkbox" name="refuse" value="1"> <span class="form-check-label">Отказ</span></label>
+          </div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Дать ответ</button><span class="form-text ms-2">Письмо формируется по шаблону «Обращения: ответ заявителю».</span></div>
+        </form>
+        {% if appeal.status != 'suspended' %}
+        <form method="post" class="row g-2 mt-3 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="suspend">
+          <div class="col-md-4"><label class="form-label small" for="s-until">Приостановить до</label><input class="form-control form-control-sm" type="date" id="s-until" name="until"></div>
+          <div class="col-md-5"><input class="form-control form-control-sm" name="reason" placeholder="Основание (запрос документов)"></div>
+          <div class="col-md-3"><button class="btn btn-sm btn-outline-secondary w-100" type="submit">Приостановить</button></div>
+        </form>
+        {% endif %}
+        <form method="post" class="row g-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="withdraw">
+          <div class="col-md-9"><input class="form-control form-control-sm" name="note" placeholder="Заявление об отзыве"></div>
+          <div class="col-md-3"><button class="btn btn-sm btn-outline-danger w-100" type="submit">Отозвано</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+    {% include "property/_case_log.html" %}
+  </div>
+</div>
+{% endblock %}

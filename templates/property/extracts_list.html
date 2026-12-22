@@ -1,0 +1,35 @@
+{% extends layout_path %}
+
+{% block title %}Журнал выписок — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Журнал выписок из реестра</h4>
+    <p class="text-muted mb-0">Все выданные выписки с номером, датой среза и получателем.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-registry' %}">← К реестру</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Номер</th><th>Выдана</th><th>На дату</th><th>Объекты</th><th>Кому</th><th>Цель</th><th>Исполнитель</th></tr></thead>
+      <tbody>
+        {% for ex in extracts %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-extract-download' ex.pk %}">{{ ex.number }}</a></td>
+          <td class="text-nowrap">{{ ex.issued_at|date:'d.m.Y H:i' }}</td>
+          <td>{{ ex.on_date|date:'d.m.Y' }}</td>
+          <td class="small">{% for o in ex.items.all %}<a href="{% url 'property-object-detail' o.pk %}">{{ o.reg_number }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+          <td class="small">{{ ex.recipient|default:"—" }}</td>
+          <td class="small">{{ ex.purpose|default:"—" }}</td>
+          <td class="small">{{ ex.author|default:"—" }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Выписки не выдавались.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

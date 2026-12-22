@@ -1,0 +1,87 @@
+{% extends layout_path %}
+{% load property_ui %}
+
+{% block title %}Обращения и услуги — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Обращения и услуги</h4>
+    <p class="text-muted mb-0">Запросы сведений, заявления на муниципальные услуги (в т.ч. с ЕПГУ), обращения арендаторов и граждан.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}export=xlsx">Выгрузить XLSX</a>
+    {% if can_create %}<a class="btn btn-outline-primary" href="{% url 'property-appeal-parse' %}" title="Текст или скан письма → черновик карточки"><i class="icon-base ri ri-sparkling-line icon-18px me-1"></i>Разобрать письмо</a>
+    <a class="btn btn-primary" href="{% url 'property-appeal-create' %}">Зарегистрировать</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  {% for s in summary.statuses %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <a class="card h-100 text-reset {% if filters.status == s.code %}border-primary{% endif %}" href="?status={{ s.code }}">
+      <div class="card-body py-3"><div class="text-muted small">{{ s.label }}</div><h5 class="mb-0">{{ s.count }}</h5></div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><a class="card h-100 text-reset {% if summary.overdue %}border-danger{% endif %}" href="?filter=overdue"><div class="card-body py-3"><div class="text-muted small">Просрочен срок ответа</div><h5 class="mb-0 {% if summary.overdue %}text-danger{% endif %}">{{ summary.overdue }}</h5></div></a></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Срок истекает в ближайшие 3 дня</div><h5 class="mb-0">{{ summary.due_soon }}</h5></div></div></div>
+  <div class="col-md-4"><a class="card h-100 text-reset" href="?channel=epgu&filter=open"><div class="card-body py-3"><div class="text-muted small">Заявлений ЕПГУ в работе</div><h5 class="mb-0">{{ summary.epgu }}</h5></div></a></div>
+</div>
+
+{% if can_create %}
+<div class="card mb-4">
+  <div class="card-header"><h6 class="mb-0">Приём заявления с ЕПГУ</h6></div>
+  <div class="card-body">
+    <form method="post" class="row g-2 align-items-end">{% csrf_token %}
+      <div class="col-md-3"><label class="form-label" for="e-kind">Услуга</label>
+        <select class="form-select" id="e-kind" name="kind">{% for v, l in kinds %}{% if v != 'tenant' and v != 'complaint' %}<option value="{{ v }}">{{ l }}</option>{% endif %}{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label" for="e-name">Заявитель</label><input class="form-control" id="e-name" name="applicant_name"></div>
+      <div class="col-md-2"><label class="form-label" for="e-cad">Кадастровый номер</label><input class="form-control" id="e-cad" name="cadastral_number"></div>
+      <div class="col-md-2"><label class="form-label" for="e-sum">Содержание</label><input class="form-control" id="e-sum" name="summary"></div>
+      <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Принять</button></div>
+    </form>
+    <div class="form-text">До подключения СМЭВ заявление вводится вручную; статусы рассмотрения уходят в эмулятор ЕПГУ и видны в журнале обращения.</div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="a-q">Поиск</label><input class="form-control" id="a-q" name="q" value="{{ filters.q }}" placeholder="Номер, ЕПГУ, заявитель, ИНН, кадастровый номер"></div>
+      <div class="col-md-3"><label class="form-label" for="a-kind">Вид</label>
+        <select class="form-select" id="a-kind" name="kind"><option value="">Все</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="a-ch">Канал</label>
+        <select class="form-select" id="a-ch" name="channel"><option value="">Все</option>{% for v, l in channels %}<option value="{{ v }}" {% if filters.channel == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="a-filter">Отбор</label>
+        <select class="form-select" id="a-filter" name="filter"><option value="">—</option><option value="open" {% if filters.filter == 'open' %}selected{% endif %}>В работе</option><option value="overdue" {% if filters.filter == 'overdue' %}selected{% endif %}>Просрочены</option><option value="mine" {% if filters.filter == 'mine' %}selected{% endif %}>Мои</option></select></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Номер</th><th>Вид</th><th>Заявитель</th><th>Объект</th><th>Срок</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for a in appeals %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-appeal-detail' a.pk %}">{{ a.number }}</a><div class="small text-muted">{{ a.received_at|date:'d.m.Y' }} · {{ a.get_channel_display }}</div></td>
+          <td class="small">{{ a.get_kind_display }}{% if a.epgu_number %}<div class="text-muted">ЕПГУ № {{ a.epgu_number }}</div>{% endif %}</td>
+          <td class="small">{{ a.applicant_display }}</td>
+          <td class="small">{% if a.object %}{{ a.object.reg_number }}{% else %}{{ a.cadastral_number|default:"—" }}{% endif %}</td>
+          <td class="small text-nowrap">{% deadline_badge a.deadline a.status "registered in_work suspended" %}</td>
+          <td><span class="badge bg-label-primary">{{ a.get_status_display }}</span></td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Обращений нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

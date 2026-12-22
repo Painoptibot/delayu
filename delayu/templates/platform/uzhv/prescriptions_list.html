@@ -29,7 +29,7 @@
 {% endblock %}
 {% block card_body %}
 {% include "platform/uzhv/_bulk_toolbar.html" %}
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle uzhv-bulk-table">
     <thead>
       <tr>
@@ -58,12 +58,12 @@
         <td class="small">{% if p.inspection.inspector %}{{ p.inspection.inspector.get_full_name|default:p.inspection.inspector.username }}{% else %}—{% endif %}</td>
         <td><span class="badge bg-label-{% if p.is_overdue %}warning{% else %}primary{% endif %}">{{ p.get_status_display }}</span></td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{% url 'uzhv-prescription-modal' p.pk %}" title="Просмотр"><i class="ri-eye-line"></i></button>
-          {% if can_change %}<a href="{% url 'uzhv-prescription-edit' p.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-prescription-modal' p.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-prescription-edit' p.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="9" class="text-muted text-center py-4">Предписаний нет</td></tr>
+      <tr><td colspan="9" class="text-muted text-center py-4">Предписаний пока нет. Раздел откроется, когда появятся свои записи.</td></tr>
       {% endfor %}
     </tbody>
   </table>

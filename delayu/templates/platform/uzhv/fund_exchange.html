@@ -1,0 +1,222 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}Обмен жилфонда с САУМИ{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/select2/select2.css' %}">
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block vendor_js %}{{ block.super }}
+<script src="{% static 'vendor/libs/select2/select2.js' %}"></script>
+{% endblock %}
+{% block header_actions %}
+<div class="d-flex gap-2 flex-wrap">
+  <a href="{% url 'uzhv-fund' %}" class="btn btn-outline-secondary btn-sm">← Жилфонд</a>
+</div>
+{% endblock %}
+{% block card_body %}
+<div class="uzhv-fund-exchange">
+  <p class="uzhv-exchange-note">Жилфонд забирает сведения САУМИ и собирает пакеты на возврат. Приватизация, найм, проверки и суды записывают факты в жилфонд.</p>
+
+  <div class="uzhv-fund-exchange-stats">
+    <div><span>Дома жилфонда</span><b>{{ exchange.houses }}</b></div>
+    <div><span>Связаны с САУМИ</span><b>{{ exchange.houses_linked }}</b></div>
+    <div><span>Квартиры</span><b>{{ exchange.premises }}</b></div>
+    <div><span>Квартиры связаны</span><b>{{ exchange.premises_linked }}</b></div>
+    <div><span>Пакеты к отправке</span><b>{{ exchange.pending }}</b></div>
+    <div><span>Очередь сопоставления</span><b>{{ exchange.match_queue }}</b></div>
+    <div><span>Закрыты в САУМИ</span><b>{{ exchange.closed }}</b></div>
+    <div><span>Без связи</span><b>{{ exchange.unlinked }}</b></div>
+  </div>
+  {% if last_pull %}
+  <div class="uzhv-fund-exchange-stats">
+    <div><span>Связано</span><b>{{ last_pull.linked }}</b></div>
+    <div><span>Создано</span><b>{{ last_pull.created }}</b></div>
+    <div><span>Обновлено</span><b>{{ last_pull.refreshed }}</b></div>
+    <div><span>Пропущено</span><b>{{ last_pull.skipped }}</b></div>
+    <div><span>Не сопоставлено</span><b>{{ last_pull.unmatched }}</b></div>
+    <div><span>Неоднозначно</span><b>{{ last_pull.ambiguous }}</b></div>
+    <div><span>Закрыто</span><b>{{ last_pull.closed }}</b></div>
+  </div>
+  {% endif %}
+
+  <div class="uzhv-fund-exchange-actions">
+    {% if can_change %}
+    <form method="post" class="uzhv-pull-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="pull">
+      <button type="submit" class="btn btn-primary btn-sm">Забрать из САУМИ</button>
+      <span class="uzhv-pull-wait text-muted small" hidden>Идёт забор из САУМИ…</span>
+    </form>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="send">
+      <button type="submit" class="btn btn-outline-primary btn-sm">Отправить в САУМИ</button>
+    </form>
+    {% endif %}
+    <span class="text-muted small">
+      {% if exchange.oracle_ready %}Чтение живой САУМИ доступно.{% elif exchange.local_dump %}Сейчас доступна локальная выгрузка САУМИ.{% else %}Источник САУМИ не подключён.{% endif %}
+      Запись в САУМИ ждёт права записи.
+    </span>
+  </div>
+
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Пакеты жилфонда</div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle uzhv-modal-table">
+        <thead>
+          <tr>
+            <th>Объект</th>
+            <th>Вид</th>
+            <th>Номер</th>
+            <th>Когда</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in exchange.pending_rows %}
+          <tr>
+            <td>
+              {% if row.premise_id %}
+              <a href="{% url 'uzhv-premise-detail' row.premise_id %}">{{ row.premise }}</a>
+              {% elif row.building_id %}
+              <a href="{% url 'uzhv-building-detail' row.building_id %}">{{ row.building }}</a>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ row.get_kind_display }}</td>
+            <td>{{ row.decision_number|default:row.status_text }}</td>
+            <td>{{ row.created_at|date:"d.m.Y H:i" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-muted text-center py-3">Пакетов нет</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Результаты без связи с САУМИ</div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle uzhv-modal-table">
+        <thead><tr><th>Объект</th><th>Вид</th><th>Номер</th></tr></thead>
+        <tbody>
+          {% for row in exchange.unlinked_rows %}
+          <tr>
+            <td>{% if row.premise_id %}<a href="{% url 'uzhv-premise-detail' row.premise_id %}">{{ row.premise }}</a>{% elif row.building_id %}<a href="{% url 'uzhv-building-detail' row.building_id %}">{{ row.building }}</a>{% else %}—{% endif %}</td>
+            <td>{{ row.get_kind_display }}</td>
+            <td>{{ row.decision_number|default:row.status_text }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" class="text-muted text-center py-3">Таких результатов нет</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title">Очередь сопоставления</div>
+    <form method="get" class="d-flex gap-2 flex-wrap mb-2">
+      <input type="search" name="q" value="{{ exchange.match_query }}" class="form-control form-control-sm" placeholder="Ключ или адрес">
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Найти</button>
+    </form>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle uzhv-modal-table">
+        <thead><tr><th>Ключ</th><th>Вид</th><th>Адрес</th><th>Причина</th><th>Кандидаты</th><th></th></tr></thead>
+        <tbody>
+          {% for row in exchange.match_rows %}
+          <tr>
+            <td>{{ row.saumi_key }}</td>
+            <td>{% if row.kind == "premise" %}Квартира{% else %}Дом{% endif %}</td>
+            <td>{{ row.seen_address }}</td>
+            <td>{{ row.reason }}</td>
+            <td>
+              {% for item in row.candidates %}
+              <div><a href="{% url 'uzhv-building-detail' item.id %}">{{ item.address }}</a></div>
+              {% empty %}—{% endfor %}
+            </td>
+            <td>
+              {% if can_change %}
+              <form method="post" class="d-flex gap-1 flex-wrap">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="match">
+                <input type="hidden" name="match_id" value="{{ row.pk }}">
+                <input type="hidden" name="match_action" value="link">
+                {% if row.kind == "premise" %}
+                <select name="premise_id" class="form-select form-select-sm uzhv-lookup" data-lookup="premise" data-placeholder="Адрес и номер помещения" data-lookup-url="{% url 'uzhv-lookup' %}">
+                  <option value="">Квартира жилфонда</option>
+                  {% for premise in row.premises %}
+                  <option value="{{ premise.id }}">кв. {{ premise.number }}</option>
+                  {% endfor %}
+                </select>
+                {% else %}
+                <select name="building_id" class="form-select form-select-sm uzhv-lookup" data-lookup="building" data-placeholder="Адрес дома" data-lookup-url="{% url 'uzhv-lookup' %}">
+                  <option value="">Дом жилфонда</option>
+                  {% for item in row.candidates %}
+                  <option value="{{ item.id }}">{{ item.address }}</option>
+                  {% endfor %}
+                </select>
+                {% endif %}
+                <button type="submit" class="btn btn-sm btn-outline-primary">Связать</button>
+              </form>
+              <form method="post" class="d-flex gap-1 flex-wrap mt-1">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="match">
+                <input type="hidden" name="match_id" value="{{ row.pk }}">
+                <input type="hidden" name="match_action" value="create">
+                {% if row.kind == "premise" %}
+                <select name="building_id" class="form-select form-select-sm uzhv-lookup" data-lookup="building" data-placeholder="Дом для новой квартиры" data-lookup-url="{% url 'uzhv-lookup' %}">
+                  <option value="">Дом</option>
+                  {% for item in row.candidates %}
+                  <option value="{{ item.id }}">{{ item.address }}</option>
+                  {% endfor %}
+                </select>
+                <input type="text" name="number" value="{{ row.seen_address }}" class="form-control form-control-sm" placeholder="Номер квартиры">
+                {% else %}
+                <input type="text" name="address" value="{{ row.seen_address }}" class="form-control form-control-sm" placeholder="Адрес для создания">
+                {% endif %}
+                <button type="submit" class="btn btn-sm btn-outline-primary">Создать</button>
+              </form>
+              <form method="post" class="d-flex gap-1 flex-wrap mt-1">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="match">
+                <input type="hidden" name="match_id" value="{{ row.pk }}">
+                <input type="hidden" name="match_action" value="skip">
+                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Причина пропуска" required>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Пропустить</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-muted text-center py-3">Очередь пуста</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if exchange.match_pages > 1 %}
+    <div class="d-flex gap-2 mt-2">
+      {% if exchange.match_page > 1 %}
+      <a href="?page={{ exchange.match_prev }}{% if exchange.match_query %}&q={{ exchange.match_query }}{% endif %}" class="btn btn-sm btn-outline-secondary">Назад</a>
+      {% endif %}
+      <span class="text-muted small align-self-center">Страница {{ exchange.match_page }} из {{ exchange.match_pages }}</span>
+      {% if exchange.match_page < exchange.match_pages %}
+      <a href="?page={{ exchange.match_next }}{% if exchange.match_query %}&q={{ exchange.match_query }}{% endif %}" class="btn btn-sm btn-outline-secondary">Дальше</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block page_js %}{{ block.super }}
+<script src="{% static 'js/delayu-uzhv-lookup.js' %}?v=3"></script>
+<script>
+document.querySelectorAll(".uzhv-pull-form").forEach(function (form) {
+  form.addEventListener("submit", function () {
+    var wait = form.querySelector(".uzhv-pull-wait");
+    var button = form.querySelector("button");
+    if (wait) wait.hidden = false;
+    if (button) button.disabled = true;
+  });
+});
+</script>
+{% endblock %}

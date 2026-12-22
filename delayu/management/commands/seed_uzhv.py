@@ -150,6 +150,9 @@ class Command(BaseCommand):
         self.stdout.write("  admin / admin — платформа (superuser, глобальные настройки)")
 
     def _seed_notification_templates(self, subsystem):
+        from delayu.services.staff_registration_mail import ensure_staff_registration_template
+
+        ensure_staff_registration_template(subsystem)
         NotificationTemplate.objects.update_or_create(
             subsystem=subsystem,
             event_code="uzhv_deadline_urgent",

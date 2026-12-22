@@ -1,0 +1,65 @@
+{% extends layout_path %}
+{% load property_ui %}
+
+{% block title %}Документы — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Документы</h4>
+    <p class="text-muted mb-0">Входящие и исходящие документы контура: согласование, регистрация, подпись, обмен с СЭД, исполнение.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'property-sed' %}">Обмен с СЭД</a>
+    <a class="btn btn-outline-primary" href="?{{ query_string }}{% if query_string %}&{% endif %}export=xlsx">Журнал XLSX</a>
+    {% if can_create %}
+    <a class="btn btn-outline-primary" href="{% url 'property-document-create' %}?direction=in">Входящий</a>
+    <a class="btn btn-primary" href="{% url 'property-document-create' %}">Новый документ</a>
+    {% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl"><a class="card h-100 text-reset {% if filters.mine == 'approval' %}border-primary{% endif %}" href="?mine=approval"><div class="card-body py-3"><div class="text-muted small">Ждут моего согласования</div><h5 class="mb-0 {% if counters.approval %}text-primary{% endif %}">{{ counters.approval }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset {% if filters.mine == 'tasks' %}border-primary{% endif %}" href="?mine=tasks"><div class="card-body py-3"><div class="text-muted small">Мои поручения</div><h5 class="mb-0">{{ counters.tasks }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset {% if filters.direction == 'in' and filters.status == 'in_work' %}border-primary{% endif %}" href="?direction=in&status=in_work"><div class="card-body py-3"><div class="text-muted small">Входящие на исполнении</div><h5 class="mb-0">{{ counters.in_work }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset {% if filters.mine == 'overdue' %}border-primary{% endif %}" href="?mine=overdue"><div class="card-body py-3"><div class="text-muted small">Срок исполнения истёк</div><h5 class="mb-0 {% if counters.overdue %}text-danger{% endif %}">{{ counters.overdue }}</h5></div></a></div>
+  <div class="col-6 col-xl"><a class="card h-100 text-reset" href="{% url 'property-sed' %}?status=failed"><div class="card-body py-3"><div class="text-muted small">Ошибки и отказы СЭД</div><h5 class="mb-0 {% if counters.sed_errors %}text-danger{% endif %}">{{ counters.sed_errors }}</h5></div></a></div>
+</div>
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-2"><label class="form-label" for="f-dir">Направление</label>
+        <select class="form-select" id="f-dir" name="direction"><option value="">Все</option>{% for v, l in directions %}<option value="{{ v }}" {% if filters.direction == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="f-cat">Вид</label>
+        <select class="form-select" id="f-cat" name="category"><option value="">Все</option>{% for v, l in categories %}<option value="{{ v }}" {% if filters.category == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="f-st">Статус</label>
+        <select class="form-select" id="f-st" name="status"><option value="">Все</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="f-sed">СЭД</label>
+        <select class="form-select" id="f-sed" name="sed_status"><option value="">Все</option>{% for v, l in sed_statuses %}<option value="{{ v }}" {% if filters.sed_status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label" for="f-q">Номер, заголовок, корреспондент, договор</label><input class="form-control" id="f-q" name="q" value="{{ filters.q|default:'' }}"></div>
+      <div class="col-md-1"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Рег. номер</th><th>Документ</th><th>Корреспондент / связь</th><th>Исполнитель, срок</th><th>Статус</th><th>СЭД</th></tr></thead>
+      <tbody>
+        {% for d in documents %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-document-detail' d.pk %}">{{ d.reg_number|default:"проект" }}</a><div class="small text-muted">{% if d.reg_date %}{{ d.reg_date|date:'d.m.Y' }}{% else %}{{ d.created_at|date:'d.m.Y' }}{% endif %}</div></td>
+          <td><span class="badge bg-label-{% if d.direction == 'in' %}info{% elif d.direction == 'out' %}primary{% else %}secondary{% endif %} me-1">{{ d.get_direction_display }}</span><span class="small text-muted">{{ d.get_category_display }}</span><div>{{ d.title|truncatechars:110 }}</div>{% if d.ext_number %}<div class="small text-muted">отправителя № {{ d.ext_number }}{% if d.ext_date %} от {{ d.ext_date|date:'d.m.Y' }}{% endif %}</div>{% endif %}</td>
+          <td class="small">{{ d.counterparty|default:"—"|truncatechars:60 }}{% if d.contract %}<div class="text-muted">договор {{ d.contract.number }}</div>{% endif %}{% if d.property_object %}<div class="text-muted">объект {{ d.property_object.reg_number }}</div>{% endif %}</td>
+          <td class="small">{% if d.assignee %}{{ d.assignee.get_full_name|default:d.assignee.username }}{% else %}—{% endif %}{% if d.due_date %}<div>до {% deadline_badge d.due_date d.status "registered in_work approval" %}</div>{% endif %}</td>
+          <td><span class="badge {% if d.status == 'executed' or d.status == 'sent' or d.status == 'approved' %}bg-label-success{% elif d.status == 'rejected' %}bg-label-warning{% elif d.status == 'cancelled' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ d.get_status_display }}</span></td>
+          <td class="small">{% if d.sed_status %}<span class="{% if d.sed_status == 'error' or d.sed_status == 'refused' %}text-danger{% elif d.sed_status == 'registered' %}text-success{% endif %}">{{ d.get_sed_status_display }}</span>{% if d.sed_number %}<div class="text-muted">№ {{ d.sed_number }}</div>{% endif %}{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Документов нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

@@ -21,7 +21,7 @@
     </select>
   </div>
 </form>
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle">
     <thead>
       <tr><th>№</th><th>Наименование</th><th>Период</th><th>Проверок</th><th>Статус</th><th></th></tr>
@@ -33,11 +33,11 @@
         <td>{{ p.title }}</td>
         <td>{{ p.period_from|date:"d.m.Y" }} — {{ p.period_to|date:"d.m.Y" }}</td>
         <td>{{ p.inspection_count }}</td>
-        <td>{{ p.get_status_display }}</td>
-        <td class="text-end">{% if can_change %}<a href="{% url 'uzhv-inspection-plan-edit' p.pk %}" class="btn btn-sm btn-icon btn-text-secondary"><i class="ri-pencil-line"></i></a>{% endif %}</td>
+        <td><span class="badge bg-label-primary rounded-pill">{{ p.get_status_display }}</span></td>
+        <td class="text-end">{% if can_change %}<a href="{% url 'uzhv-inspection-plan-edit' p.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}</td>
       </tr>
       {% empty %}
-      <tr><td colspan="6" class="text-muted text-center py-4">Планов нет</td></tr>
+      <tr><td colspan="6" class="text-muted text-center py-4">Планов проверок пока нет. Раздел откроется, когда появятся свои записи.</td></tr>
       {% endfor %}
     </tbody>
   </table>

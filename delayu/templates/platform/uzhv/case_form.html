@@ -1,6 +1,13 @@
 {% extends layout_path %}
 {% load static %}
 {% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/select2/select2.css' %}">
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-wizard.css' %}?v=2">
+{% endblock %}
+{% block vendor_js %}{{ block.super }}
+<script src="{% static 'vendor/libs/select2/select2.js' %}"></script>
+{% endblock %}
 {% block content %}
 <div class="card">
   <div class="card-header"><h5 class="mb-0">{{ page_title }}</h5></div>
@@ -21,4 +28,7 @@
     </form>
   </div>
 </div>
+{% endblock %}
+{% block page_js %}{{ block.super }}
+<script src="{% static 'js/delayu-uzhv-lookup.js' %}?v=2"></script>
 {% endblock %}

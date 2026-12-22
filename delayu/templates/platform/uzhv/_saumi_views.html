@@ -1,0 +1,7 @@
+{% if saumi_views %}
+{% for saumi_view in saumi_views %}
+{% include "platform/uzhv/_saumi_facts.html" %}
+{% endfor %}
+{% elif saumi_view %}
+{% include "platform/uzhv/_saumi_facts.html" %}
+{% endif %}

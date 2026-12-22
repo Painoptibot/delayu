@@ -13,6 +13,7 @@ _ROLE_FIGURES = {
     "uzhv_manager": "man.png",
     "uzhv_deputy": "man.png",
     "uzhv_queue_spec": "welcome-spec.png",
+    "uzhv_social_spec": "welcome-spec.png",
     "uzhv_specialist": "welcome-spec.png",
     "uzhv_appeals_spec": "welcome-spec.png",
     "uzhv_report_spec": "welcome-spec.png",
@@ -20,6 +21,10 @@ _ROLE_FIGURES = {
     "uzhv_contract_spec": "welcome-contract.png",
     "uzhv_fund_spec": "welcome-contract.png",
     "uzhv_inspector": "welcome-admin.png",
+    "uzhv_hire_spec": "welcome-contract.png",
+    "uzhv_resettle_spec": "welcome-contract.png",
+    "uzhv_hire_resettle_spec": "welcome-contract.png",
+    "uzhv_office_spec": "welcome-spec.png",
     "uzhv_viewer": "man.png",
 }
 

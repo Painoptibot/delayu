@@ -1,0 +1,176 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ event.get_scope_display }}{% if event.planned %} · плановое{% endif %}</div>
+    <h4 class="mb-1">{{ event.get_kind_display }} {{ event.number }}</h4>
+    <span class="badge bg-label-primary">{{ event.get_status_display }}</span>
+    {% if event.result %}<span class="badge {% if event.result == 'violations' %}bg-label-danger{% else %}bg-label-success{% endif %}">{{ event.get_result_display }}</span>{% endif %}
+    {% if event.erknm_number %}<span class="small text-muted ms-2">ЕРКНМ № {{ event.erknm_number }}</span>{% endif %}
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{% url 'property-control' %}">← К мероприятиям</a>
+    {% if event.act_number %}<a class="btn btn-outline-primary" href="?export=act">Акт (Word)</a>{% endif %}
+    {% if event.result == 'violations' %}<a class="btn btn-outline-primary" href="?export=prescription">Предписание (Word)</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Сведения</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0"><tbody>
+          <tr><th class="fw-normal text-muted">Объект</th><td>{% if event.object %}<a href="{% url 'property-object-detail' event.object_id %}">{{ event.object.reg_number }}</a> {{ event.object.name }}{% else %}—{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Кадастровый номер</th><td>{{ event.cadastral_number|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Адрес</th><td>{{ event.address|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Контролируемое лицо</th><td>{% if event.subject %}<a href="{% url 'property-subject-detail' event.subject_id %}">{{ event.subject }}</a>{% else %}—{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Договор</th><td>{% if event.contract %}<a href="{% url 'property-contract-detail' event.contract_id %}">{{ event.contract.number }}</a>{% else %}—{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Основание</th><td>{{ event.basis|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Срок</th><td>{{ event.date_from|date:'d.m.Y' }} — {{ event.date_to|date:'d.m.Y' }}</td></tr>
+          <tr><th class="fw-normal text-muted">Инспектор</th><td>{{ event.assignee|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Акт</th><td>{% if event.act_number %}№ {{ event.act_number }} от {{ event.act_date|date:'d.m.Y' }}{% else %}—{% endif %}</td></tr>
+        </tbody></table>
+        {% if event.findings %}<div class="small mt-3"><b>Установлено:</b> {{ event.findings|linebreaksbr }}</div>{% endif %}
+      </div>
+    </div>
+
+    {% if can_change %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Действия</h6></div>
+      <div class="card-body">
+        {% if event.status == 'planned' and event.kind == 'warning' %}
+        <form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="action" value="warning">
+          <div class="col-12"><label class="form-label" for="w-text">Содержание предостережения</label><textarea class="form-control" id="w-text" name="text" rows="3"></textarea></div>
+          <div class="col-md-6"><input class="form-control" type="date" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-md-6"><button class="btn btn-primary w-100" type="submit">Объявить</button></div>
+        </form>
+        {% elif event.status == 'planned' %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="start">
+          <div class="col-md-6"><label class="form-label" for="s-day">Дата начала</label><input class="form-control" type="date" id="s-day" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-md-6"><button class="btn btn-primary w-100" type="submit">Начать</button></div>
+        </form>
+        {% elif event.status == 'in_progress' %}
+        <form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="action" value="act">
+          <div class="col-md-6"><label class="form-label" for="a-num">Номер акта</label><input class="form-control" id="a-num" name="number"></div>
+          <div class="col-md-6"><label class="form-label" for="a-day">Дата акта</label><input class="form-control" type="date" id="a-day" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-12"><label class="form-label" for="a-f">Установлено</label><textarea class="form-control" id="a-f" name="findings" rows="3"></textarea></div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Составить акт</button><span class="form-text ms-2">Результат определяется по внесённым нарушениям.</span></div>
+        </form>
+        {% elif event.status == 'act' and can_manage %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="close"><button class="btn btn-primary" type="submit">Завершить мероприятие</button></form>
+        {% else %}<div class="small text-muted">Действий нет.</div>{% endif %}
+        {% if can_manage and event.status == 'planned' or can_manage and event.status == 'in_progress' %}
+        <form method="post" class="row g-2 mt-3">{% csrf_token %}<input type="hidden" name="action" value="cancel">
+          <div class="col-md-8"><input class="form-control form-control-sm" name="reason" placeholder="Причина отмены"></div>
+          <div class="col-md-4"><button class="btn btn-sm btn-outline-danger w-100" type="submit">Отменить</button></div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Нарушения</h6></div>
+      <div class="card-body">
+        {% for v in violations %}
+        <div class="border rounded p-3 mb-3">
+          <div class="d-flex justify-content-between"><b>{{ v.get_kind_display }}</b><span class="badge bg-label-primary">{{ v.get_status_display }}</span></div>
+          <div class="small">{{ v.description }}{% if v.area %} · {{ v.area }} кв. м{% endif %}</div>
+          {% if v.prescription_number %}<div class="small text-muted">Предписание № {{ v.prescription_number }} от {{ v.prescription_date|date:'d.m.Y' }}, срок до {{ v.deadline|date:'d.m.Y' }}{% if v.status == 'prescribed' and v.deadline < today %} — <span class="text-danger">просрочено</span>{% endif %}</div>{% endif %}
+          {% if v.fixed_at %}<div class="small text-success">Устранено {{ v.fixed_at|date:'d.m.Y' }}{% if v.note %}: {{ v.note }}{% endif %}</div>{% endif %}
+          {% if v.referred_to %}<div class="small">Материалы: {{ v.referred_to }}, {{ v.referred_at|date:'d.m.Y' }}</div>{% endif %}
+          {% if can_change and v.status == 'found' and event.status == 'act' %}
+          <form method="post" class="row g-2 mt-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="prescribe"><input type="hidden" name="violation" value="{{ v.pk }}">
+            <div class="col-md-3"><label class="form-label small">Номер</label><input class="form-control form-control-sm" name="number" placeholder="авто"></div>
+            <div class="col-md-3"><label class="form-label small">Дата</label><input class="form-control form-control-sm" type="date" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+            <div class="col-md-3"><label class="form-label small">Срок устранения</label><input class="form-control form-control-sm" type="date" name="deadline"></div>
+            <div class="col-md-3"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Предписание</button></div>
+          </form>
+          {% endif %}
+          {% if can_change and v.status == 'found' or can_change and v.status == 'prescribed' %}
+          <div class="row g-2 mt-1">
+            <form method="post" class="col-md-6 d-flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="fix"><input type="hidden" name="violation" value="{{ v.pk }}"><input class="form-control form-control-sm" name="note" placeholder="Чем подтверждено"><button class="btn btn-sm btn-outline-success" type="submit">Устранено</button></form>
+            <form method="post" class="col-md-6 d-flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="refer"><input type="hidden" name="violation" value="{{ v.pk }}"><input class="form-control form-control-sm" name="to" placeholder="Росреестр, суд, прокуратура"><button class="btn btn-sm btn-outline-secondary" type="submit">Направить</button></form>
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}<div class="text-muted small">Нарушений не зафиксировано.</div>{% endfor %}
+        {% if can_change and event.status == 'in_progress' or can_change and event.status == 'act' %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="violation">
+          {% include "property/_field.html" with field=violation_form.kind col="col-md-5" %}
+          {% include "property/_field.html" with field=violation_form.area col="col-md-3" %}
+          {% include "property/_field.html" with field=violation_form.description col="col-12" %}
+          <div class="col-12"><button class="btn btn-sm btn-outline-primary" type="submit">Добавить нарушение</button></div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card mb-4" id="photos">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Фотофиксация</h6>
+        <span class="text-muted small">{{ photos|length }} фото</span>
+      </div>
+      <div class="card-body">
+        {% if photos %}
+        <div class="row g-2 mb-3">
+          {% for p in photos %}
+          <div class="col-6 col-md-4">
+            <a href="?photo={{ p.pk }}" target="_blank" class="d-block border rounded overflow-hidden">
+              <img src="?photo={{ p.pk }}" alt="Фото {{ forloop.counter }}" class="w-100" style="height:120px;object-fit:cover" loading="lazy">
+            </a>
+            <div class="small text-muted mt-1">{{ p.taken_at|date:'d.m.Y H:i' }}{% if p.lat %} · <a href="https://yandex.ru/maps/?pt={{ p.lng|stringformat:'s' }},{{ p.lat|stringformat:'s' }}&z=17" target="_blank" rel="noopener" title="Точность {{ p.accuracy|default:'—' }} м">{{ p.lat|floatformat:5 }}, {{ p.lng|floatformat:5 }}</a>{% else %} · без координат{% endif %}</div>
+            {% if p.violation %}<div class="small">{{ p.violation.get_kind_display }}</div>{% endif %}
+            {% if p.note %}<div class="small">{{ p.note }}</div>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% elif event.status != 'in_progress' and event.status != 'act' %}
+        <div class="text-muted small">Фото добавляются после начала мероприятия.</div>
+        {% endif %}
+        {% if can_change and event.status == 'in_progress' or can_change and event.status == 'act' %}
+        <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end" id="photo-form">{% csrf_token %}
+          <input type="hidden" name="action" value="photo">
+          <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy">
+          <div class="col-md-6"><label class="form-label small" for="photo-input">Фото (с телефона — камера)</label>
+            <input class="form-control form-control-sm" type="file" id="photo-input" name="photo" accept="image/jpeg,image/png,image/heic" capture="environment" multiple required></div>
+          <div class="col-md-6"><label class="form-label small" for="photo-violation">К нарушению</label>
+            <select class="form-select form-select-sm" id="photo-violation" name="violation"><option value="">—</option>{% for v in violations %}<option value="{{ v.pk }}">{{ v.get_kind_display }}</option>{% endfor %}</select></div>
+          <div class="col-md-8"><input class="form-control form-control-sm" name="note" maxlength="255" placeholder="Подпись: что на фото"></div>
+          <div class="col-md-4"><button class="btn btn-sm btn-outline-primary w-100" type="submit">Добавить фото</button></div>
+          <div class="col-12 small text-muted" id="photo-geo">Определяем координаты…</div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% include "property/_case_log.html" %}
+  </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+{{ block.super }}
+<script>
+(function () {
+  var form = document.getElementById("photo-form");
+  if (!form) return;
+  var note = document.getElementById("photo-geo");
+  if (!navigator.geolocation) { note.textContent = "Браузер не передаёт координаты — фото сохранится без геометки."; return; }
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    form.lat.value = pos.coords.latitude.toFixed(6);
+    form.lng.value = pos.coords.longitude.toFixed(6);
+    form.accuracy.value = Math.round(pos.coords.accuracy);
+    note.textContent = "Координаты: " + form.lat.value + ", " + form.lng.value + " (точность " + form.accuracy.value +
+      " м). При точности до 100 м точка станет местом объекта на карте.";
+  }, function () {
+    note.textContent = "Координаты не получены (нет разрешения или сигнала) — фото сохранится без геометки.";
+  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+})();
+</script>
+{% endblock page_js %}

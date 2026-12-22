@@ -1,0 +1,191 @@
+{% extends layout_path %}
+
+{% block title %}{{ exchange.get_service_display }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ exchange.get_service_display }}</div>
+    <h4 class="mb-1">{{ exchange.key }}</h4>
+    {% include "property/_exchange_status.html" with e=exchange %}
+    <div class="small text-muted mt-1">
+      Отправлен {{ exchange.created_at|date:'d.m.Y H:i' }}{% if exchange.author %} ({{ exchange.author.get_full_name|default:exchange.author.username }}){% endif %}
+      {% if exchange.answered_at %} · ответ {{ exchange.answered_at|date:'d.m.Y H:i' }}{% endif %}
+      {% if exchange.applied_at %} · обработан {{ exchange.applied_at|date:'d.m.Y H:i' }}{% if exchange.applied_by %} ({{ exchange.applied_by.get_full_name|default:exchange.applied_by.username }}){% endif %}{% endif %}
+      · транспорт: {{ exchange.transport }}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-integrations' %}?service={{ exchange.service }}">← К журналу</a>
+    {% if exchange.object %}<a class="btn btn-outline-primary" href="{% url 'property-object-detail' exchange.object_id %}">Карточка объекта</a>{% endif %}
+    {% if exchange.subject %}<a class="btn btn-outline-primary" href="{% url 'property-subject-detail' exchange.subject_id %}">Карточка субъекта</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+{% if exchange.status == 'sent' %}
+<div class="alert alert-warning">Ответ ещё не получен. Ответы забираются автоматически каждые 5 минут; можно забрать сейчас кнопкой «Получить ответы» в журнале.</div>
+{% endif %}
+{% if exchange.result.warning %}<div class="alert alert-warning">{{ exchange.result.warning }}</div>{% endif %}
+
+{% if exchange.service == 'egrn' or exchange.service == 'egrul' %}
+  {% if exchange.status == 'answered' or exchange.status == 'applied' %}
+  <div class="card mb-4">
+    <h5 class="card-header">Расхождения с карточкой</h5>
+    {% if diff %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th style="width:1%"></th><th>Сведения</th><th>В карточке</th><th>{% if exchange.service == 'egrn' %}В ЕГРН{% else %}В выписке ФНС{% endif %}</th></tr></thead>
+          <tbody>
+            {% for i, row in diff %}
+            <tr>
+              <td>{% if row.applicable and can_apply %}<input class="form-check-input" type="checkbox" name="rows" value="{{ i }}" checked aria-label="Внести: {{ row.label }}">{% endif %}</td>
+              <td class="small">{{ row.label }}{% if not row.applicable %}<div class="text-muted">вносится вручную</div>{% endif %}</td>
+              <td class="small">{{ row.card }}</td>
+              <td class="small fw-medium">{{ row.egrn }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if can_apply %}
+      <div class="card-body border-top row g-3 align-items-end">
+        {% if exchange.service == 'egrn' %}
+        <div class="col-md-3">
+          <label class="form-label" for="eff">Изменения действуют с</label>
+          <input class="form-control" type="date" id="eff" name="effective" value="{{ today|date:'Y-m-d' }}">
+        </div>
+        <div class="col-md-5 small text-muted">Площадь, адрес и назначение вносятся новой версией карточки; выписка сохраняется документом-основанием; кадастровая стоимость добавляется в раздел «Стоимость».</div>
+        {% else %}
+        <div class="col-md-8 small text-muted">Прежние реквизиты сохранятся в истории субъекта, выписка — в реестре документов.</div>
+        {% endif %}
+        <div class="col-md-4 d-flex gap-2 justify-content-md-end">
+          <button class="btn btn-outline-secondary" name="action" value="close" type="submit" formnovalidate>Без изменений</button>
+          <button class="btn btn-primary" name="action" value="apply" type="submit">Внести отмеченное</button>
+        </div>
+      </div>
+      {% endif %}
+    </form>
+    {% else %}
+    <div class="card-body">
+      <p class="mb-3">Сведения совпадают с карточкой.</p>
+      {% if can_apply %}<form method="post">{% csrf_token %}<button class="btn btn-outline-secondary" name="action" value="close">Отметить просмотренным</button></form>{% endif %}
+    </div>
+    {% endif %}
+    {% if exchange.result.applied %}<div class="card-footer small">Внесено: {{ exchange.result.applied|join:", " }}{% if exchange.basis %} · основание: {{ exchange.basis }}{% endif %}</div>{% endif %}
+  </div>
+
+  <div class="card mb-4">
+    <h5 class="card-header">Сведения из ответа</h5>
+    <div class="card-body">
+      {% if exchange.service == 'egrn' %}
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <table class="table table-sm mb-0"><tbody>
+            <tr><th class="w-50 fw-normal text-muted">Выписка</th><td>{{ exchange.result.number|default:'—' }}{% if dates.date %} от {{ dates.date|date:'d.m.Y' }}{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Кадастровый номер</th><td>{{ exchange.result.cad_number }}</td></tr>
+            <tr><th class="fw-normal text-muted">Площадь, кв. м</th><td>{{ exchange.result.area|default:'—' }}</td></tr>
+            <tr><th class="fw-normal text-muted">Адрес</th><td>{{ exchange.result.address|default:'—' }}</td></tr>
+            <tr><th class="fw-normal text-muted">Назначение</th><td>{{ exchange.result.purpose|default:'—' }}</td></tr>
+            <tr><th class="fw-normal text-muted">Кадастровая стоимость</th><td>{{ exchange.result.cadastral_value|default:'—' }}{% if dates.cadastral_value_date %} на {{ dates.cadastral_value_date|date:'d.m.Y' }}{% endif %}</td></tr>
+          </tbody></table>
+        </div>
+        <div class="col-lg-7">
+          <h6 class="text-uppercase text-muted">Права</h6>
+          {% for r in dates.rights %}<div class="small mb-1">{{ r.type }} № {{ r.number }}{% if r.date %} от {{ r.date|date:'d.m.Y' }}{% endif %} — {{ r.holder }}</div>{% empty %}<div class="small text-muted">Нет</div>{% endfor %}
+          <h6 class="text-uppercase text-muted mt-3">Ограничения (обременения)</h6>
+          {% for r in dates.encumbrances %}<div class="small mb-1">{{ r.type }} № {{ r.number }}{% if r.start %}, с {{ r.start|date:'d.m.Y' }}{% endif %}{% if r.end %} по {{ r.end|date:'d.m.Y' }}{% endif %}{% if r.party %} — {{ r.party }}{% endif %}</div>{% empty %}<div class="small text-muted">Нет</div>{% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <table class="table table-sm mb-0"><tbody>
+        <tr><th class="w-25 fw-normal text-muted">Реестр</th><td>{{ exchange.result.register }}, выписка на {{ dates.date|date:'d.m.Y'|default:'—' }}</td></tr>
+        <tr><th class="fw-normal text-muted">Наименование</th><td>{{ exchange.result.name }}</td></tr>
+        <tr><th class="fw-normal text-muted">ИНН / КПП / ОГРН</th><td>{{ exchange.result.inn }} / {{ exchange.result.kpp|default:'—' }} / {{ exchange.result.ogrn }}</td></tr>
+        <tr><th class="fw-normal text-muted">Адрес</th><td>{{ exchange.result.address|default:'—' }}</td></tr>
+        <tr><th class="fw-normal text-muted">Руководитель</th><td>{{ exchange.result.head|default:'—' }}{% if exchange.result.head_position %}, {{ exchange.result.head_position|lower }}{% endif %}</td></tr>
+        {% if exchange.result.terminated %}<tr><th class="fw-normal text-muted">Прекращение</th><td class="text-danger">{{ dates.terminated|date:'d.m.Y'|default:exchange.result.terminated }}</td></tr>{% endif %}
+      </tbody></table>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+{% elif exchange.service == 'gisgmp_charges' %}
+  <div class="card mb-4">
+    <h5 class="card-header">Начисления в пакете{% if exchange.result.accepted is not None %}: принято {{ exchange.result.accepted }}, отклонено {{ exchange.result.rejected|length }}{% endif %}</h5>
+    {% if exchange.result.rejected %}
+    <div class="card-body border-bottom">
+      {% for r in exchange.result.rejected %}<div class="small text-danger">УИН {{ r.uin }}: код {{ r.code }} — {{ r.description }}</div>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>УИН</th><th>Договор</th><th>Вид</th><th>Период</th><th class="text-end">Сумма, руб.</th><th>Статус в ГИС ГМП</th></tr></thead>
+        <tbody>
+          {% for a in accruals %}
+          <tr>
+            <td class="small text-nowrap">{{ a.uin }}</td>
+            <td class="small"><a href="{% url 'property-contract-detail' a.contract_id %}">{{ a.contract.number }}</a></td>
+            <td class="small">{{ a.get_kind_display }}</td>
+            <td class="small text-nowrap">{{ a.period_from|date:'d.m.Y' }} — {{ a.period_to|date:'d.m.Y' }}</td>
+            <td class="small text-end">{{ a.gis_gmp_amount|default:a.amount|floatformat:"2g" }}</td>
+            <td class="small">{% for code, label in gmp_status.items %}{% if code == a.gis_gmp_status %}{{ label }}{% endif %}{% endfor %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% elif exchange.service == 'gisgmp_payments' and exchange.status == 'applied' %}
+  <div class="card mb-4">
+    <h5 class="card-header">Платежи за {{ exchange.key }}</h5>
+    <div class="card-body">
+      <div>Получено платежей: <strong>{{ exchange.result.received }}</strong>; новых: {{ exchange.result.created }}; уже были в системе: {{ exchange.result.known }}; разнесено автоматически: {{ exchange.result.allocated }}; сквитировано начислений: {{ exchange.result.settled }}.</div>
+      {% if exchange.result.unknown_uin %}<div class="text-danger small mt-2">УИН без начисления в системе: {{ exchange.result.unknown_uin|join:", " }}</div>{% endif %}
+      {% if exchange.result.import %}<a class="btn btn-sm btn-outline-primary mt-3" href="{% url 'property-payment-import-detail' exchange.result.import %}">Протокол загрузки платежей</a>{% endif %}
+    </div>
+  </div>
+{% elif exchange.result %}
+  <div class="card mb-4">
+    <h5 class="card-header">Ответ: {{ exchange.subject|default:exchange.key }}</h5>
+    <div class="card-body">
+      {% if exchange.service == 'mvd_passport' %}
+        {% if exchange.result.valid %}<div class="text-success">Паспорт действителен.</div>{% else %}<div class="text-danger">{{ exchange.result.reason|default:"Паспорт недействителен" }}</div>{% endif %}
+      {% elif exchange.service == 'zags_death' %}
+        {% if exchange.result.found %}<div class="text-danger">Запись акта о смерти № {{ exchange.result.act_number }} от {{ exchange.result.death_date }}, {{ exchange.result.office }}.</div>
+        <div class="small text-muted mt-1">Имущество умершего может быть выморочным — проверьте наследственное дело (раздел «Особый учёт имущества»).</div>
+        {% else %}<div>Сведения о смерти в ЕГР ЗАГС не найдены.</div>{% endif %}
+      {% elif exchange.service == 'sfr_snils' %}
+        <div>СНИЛС по данным СФР: <strong>{{ exchange.result.snils }}</strong>{% if diff %} — в карточке {{ exchange.subject.snils|default:"не указан" }}{% else %} — совпадает с карточкой{% endif %}.</div>
+        {% if diff and can_apply %}
+        <form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="action" value="apply"><button class="btn btn-primary" type="submit">Внести СНИЛС в карточку</button></form>
+        {% endif %}
+      {% elif exchange.service == 'egrn_rights' %}
+        <table class="table table-sm mb-0"><thead><tr><th>Кадастровый номер</th><th>Право</th><th>С</th><th>Адрес</th><th>В реестре МО</th></tr></thead><tbody>
+          {% for r in exchange.result.rights %}<tr><td>{{ r.cadastral }}</td><td>{{ r.kind }}</td><td>{{ r.date }}</td><td class="small">{{ r.address }}</td><td>{% if r.in_registry %}да{% else %}нет{% endif %}</td></tr>
+          {% empty %}<tr><td colspan="5" class="text-muted">Зарегистрированных прав нет.</td></tr>{% endfor %}
+        </tbody></table>
+      {% elif exchange.service == 'gospochta' %}
+        {% if exchange.result.delivered %}<div class="text-success">Письмо вручено {{ exchange.result.date }}, трек {{ exchange.result.track }}.</div>{% else %}<div class="text-danger">Письмо не вручено (адресат не подключён к Госпочте), трек {{ exchange.result.track }} — направьте на бумаге.</div>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center"><h5 class="mb-0">Запрос</h5><a class="btn btn-sm btn-outline-secondary" href="?download=request">XML</a></div>
+      <pre class="card-body small mb-0" style="max-height:420px;overflow:auto;white-space:pre-wrap">{{ request_pretty }}</pre>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center"><h5 class="mb-0">Ответ</h5>{% if exchange.response_xml %}<a class="btn btn-sm btn-outline-secondary" href="?download=response">XML</a>{% endif %}</div>
+      <pre class="card-body small mb-0" style="max-height:420px;overflow:auto;white-space:pre-wrap">{{ response_pretty|default:"Ответа ещё нет." }}</pre>
+    </div>
+  </div>
+</div>
+{% endblock %}

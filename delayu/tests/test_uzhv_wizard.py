@@ -4,6 +4,11 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
 
+from delayu.forms_uzhv import (
+    HousingAppealRegisterForm,
+    HousingQueueCaseForm,
+    MunicipalBuildingForm,
+)
 from delayu.forms_uzhv_wizard import UzhvChainWizardForm
 from delayu.models import Organization, Role, Subsystem, SubsystemMembership
 from delayu.models_uzhv import HousingAppeal, HousingCitizen, HousingQueueCase
@@ -75,3 +80,46 @@ def test_create_hub_and_chain_post(uzhv_wizard_ctx):
     assert HousingCitizen.objects.filter(subsystem=sub, last_name="Иванов").exists()
     assert HousingQueueCase.objects.filter(subsystem=sub).exists()
     assert HousingAppeal.objects.filter(subsystem=sub).exists()
+
+
+@pytest.mark.django_db
+def test_lookup_fields_skip_full_registry_and_assignee_is_user(uzhv_wizard_ctx):
+    sub, user, client = uzhv_wizard_ctx
+    user.last_name = "Тестов"
+    user.first_name = "Иван"
+    user.save()
+    for index in range(25):
+        HousingCitizen.objects.create(
+            subsystem=sub, last_name=f"Реестров{index}", first_name="Пётр"
+        )
+    HousingCitizen.objects.create(
+        subsystem=sub, last_name="Уникальный", first_name="Поиск", snils="111-222-333 44"
+    )
+
+    case_form = HousingQueueCaseForm(subsystem=sub)
+    citizen_html = str(case_form["citizen"])
+    assert citizen_html.count("<option") == 1
+    assert "uzhv-lookup" in citizen_html
+    assert "Реестров0" not in citizen_html
+    assert case_form["assignee"].label == "Исполнитель по делу"
+    assert "Тестов Иван (wizard_user)" in str(case_form["assignee"])
+
+    appeal_form = HousingAppealRegisterForm(subsystem=sub)
+    assert appeal_form["citizen"].label == "Гражданин"
+    assert appeal_form["housing_case"].label == "Учётное дело"
+    assert str(appeal_form["citizen"]).count("<option") == 1
+    assert appeal_form["assignee"].label == "Исполнитель"
+
+    building_form = MunicipalBuildingForm()
+    assert building_form["condition"].label == "Состояние"
+    assert building_form["notes"].label == "Примечание"
+
+    client.force_login(user)
+    found = client.get(reverse("uzhv-lookup"), {"kind": "citizen", "q": "Уникальный"})
+    assert found.status_code == 200
+    payload = found.json()["results"]
+    assert len(payload) == 1
+    assert "Уникальный Поиск" in payload[0]["text"]
+    assert "СНИЛС" in payload[0]["text"]
+    dumped = client.get(reverse("uzhv-lookup"), {"kind": "citizen", "q": ""})
+    assert dumped.json()["results"] == []

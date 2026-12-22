@@ -1,0 +1,38 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div><h4 class="mb-1">{{ page_title }}</h4><p class="text-muted mb-0">Банкротство и иные основания для стопа претензий.</p></div>
+</div>
+{% include "property/_messages.html" %}
+{% if can_change %}
+<div class="card mb-4"><div class="card-header"><h6 class="mb-0">Новое наблюдение</h6></div>
+  <form method="post" class="card-body row g-3">{% csrf_token %}<input type="hidden" name="action" value="create">
+    {% for field in watch_form %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+    <div class="col-12"><button class="btn btn-primary" type="submit">Зарегистрировать</button></div>
+  </form>
+</div>
+{% endif %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Субъект</th><th>Вид</th><th>Дело</th><th>С</th><th>Статус</th><th>Стоп претензий</th><th></th></tr></thead>
+      <tbody>
+        {% for w in watches %}
+        <tr>
+          <td class="small"><a href="{% url 'property-ops-legal-case' w.subject_id %}">{{ w.subject.name }}</a></td>
+          <td>{{ w.get_kind_display }}</td>
+          <td class="small">{{ w.case_number|default:"—" }}</td>
+          <td class="text-nowrap">{{ w.started_at|date:'d.m.Y' }}</td>
+          <td>{{ w.get_status_display }}</td>
+          <td>{% if w.stop_claims %}<span class="badge bg-label-warning">Да</span>{% else %}—{% endif %}</td>
+          <td class="text-end">{% if can_change and w.status == 'active' %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="close"><input type="hidden" name="watch" value="{{ w.pk }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Снять</button></form>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Наблюдений нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

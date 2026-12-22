@@ -1,0 +1,6 @@
+{% if saumi %}
+<p class="text-muted small mb-3">Данные САУМИ из локальной выгрузки от {{ saumi_dump_date|default:"08.12.2026" }}.</p>
+{% endif %}
+{% if registry_notice %}
+<div class="alert alert-secondary py-2">{{ registry_notice }}</div>
+{% endif %}

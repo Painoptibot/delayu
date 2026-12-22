@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from delayu.models import CaseFile, IntegrationMessage, ModuleCatalog, TaskItem
 from delayu.services.api_gateway import api_access
-from delayu.services.object_registry import global_search
+from delayu.services.object_registry import global_search, search_hit_url
 from delayu.services.openapi_contract import build_openapi_spec
 from delayu.services.ai import get_or_create_policy, serialize_ai_policy, update_ai_policy
 
@@ -75,6 +75,14 @@ def api_cases(request):
     user = request.api_user or getattr(request, "user", None)
     qs = apply_organization_scope(user, sub, CaseFile.objects.filter(subsystem=sub, is_archived=False))
     data = list(qs.values("id", "number", "title", "status", "due_date", "organization_id")[:100])
+    from delayu.services.privacy import mask_value, user_may_view_pii
+
+    if user and not user_may_view_pii(user):
+        for row in data:
+            row["title"] = mask_value(row["title"], 1)
+    elif user is None:
+        for row in data:
+            row["title"] = mask_value(row["title"], 1)
     return JsonResponse({"results": data, "count": len(data)})
 
 
@@ -103,7 +111,11 @@ def api_tasks(request):
 def api_search(request):
     q = request.GET.get("q", "").strip()
     user = request.api_user or getattr(request, "user", None)
-    results = global_search(request.api_subsystem, q, user=user)
+    results = []
+    for row in global_search(request.api_subsystem, q, user=user):
+        item = dict(row)
+        item["url"] = search_hit_url(row)
+        results.append(item)
     return JsonResponse({"query": q, "results": results, "count": len(results)})
 
 

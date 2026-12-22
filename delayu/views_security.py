@@ -74,6 +74,9 @@ class TwoFactorSetupView(AuthView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["requires_2fa"] = requires_2fa(self.request.user)
+        from delayu.services.security_policy import two_factor_reason
+
+        ctx["two_factor_reason"] = two_factor_reason(self.request.user)
         profile = profile_for(self.request.user)
         ctx["profile"] = profile
         try:

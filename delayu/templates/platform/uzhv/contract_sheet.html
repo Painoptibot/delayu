@@ -1,0 +1,28 @@
+{% extends "platform/_page.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block card_body %}
+{% for contract in sheets %}
+<section class="mb-4 pb-3 border-bottom">
+  <h5>{{ contract.get_contract_type_display }} {{ contract.contract_number }}</h5>
+  <p class="mb-1">{% if contract.premise %}{{ contract.premise }}{% else %}Адрес не указан{% endif %}</p>
+  <p class="mb-2">Поступило {{ contract.received_on|date:"d.m.Y"|default:"—" }}, исполнить {{ contract.execution_on|date:"d.m.Y"|default:"—" }}.</p>
+  <table class="table table-sm">
+    <thead><tr><th>Заявитель</th><th>Дата рождения</th></tr></thead>
+    <tbody>
+      {% if packet %}
+        {% for person in contract.applicant_rows %}
+        <tr><td>{{ person.name }}</td><td>{{ person.birth|date:"d.m.Y"|default:"—" }}</td></tr>
+        {% endfor %}
+      {% else %}
+        {% for person in applicants %}
+        <tr><td>{{ person.name }}</td><td>{{ person.birth|date:"d.m.Y"|default:"—" }}</td></tr>
+        {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+</section>
+{% empty %}
+<p class="text-muted">Заявления не выбраны.</p>
+{% endfor %}
+<a class="btn btn-primary btn-sm" href="{% if packet %}{% url 'uzhv-contract-packet' %}?ids={{ request.GET.ids }}{% else %}{% url 'uzhv-contract-sheet' contract.pk %}{% endif %}">Скачать документ</a>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% if draft_error %}<p class="text-danger mb-0">{{ draft_error }}</p>{% endif %}
+{% if can_create %}
+<form method="get" class="uzhv-exchange-form{% if show_info_kind %} is-smev{% endif %}">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div>
+    <label class="form-label" for="exchange-object-kind">Вид объекта</label>
+    <select class="form-select" id="exchange-object-kind" name="object_kind">
+      {% for code, label in object_kinds %}
+      <option value="{{ code }}" {% if object_kind == code %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="form-label" for="exchange-object">Объект</label>
+    <select class="form-select uzhv-lookup" id="exchange-object" name="object_id" data-lookup="{{ object_kind }}" data-lookup-url="{% url 'uzhv-interagency-exchange-objects' %}" data-placeholder="Начните вводить для поиска" required>
+      {% if draft %}<option value="{{ draft.object.id }}" selected>{{ draft.object.label }}</option>{% endif %}
+    </select>
+  </div>
+  {% if show_info_kind %}
+  <div>
+    <label class="form-label" for="smev-kind">Вид сведений</label>
+    <select class="form-select" id="smev-kind" name="info_kind">
+      <option {% if info_kind == "Сведения БТИ" %}selected{% endif %}>Сведения БТИ</option>
+      <option {% if info_kind == "Выписка ЕГРН" %}selected{% endif %}>Выписка ЕГРН</option>
+      <option {% if info_kind == "Сведения о судебном деле" %}selected{% endif %}>Сведения о судебном деле</option>
+    </select>
+  </div>
+  {% endif %}
+  <button class="btn btn-outline-primary" type="submit">Сформировать запрос</button>
+</form>
+{% endif %}
+{% if draft %}
+<div class="uzhv-exchange-draft">
+  <div class="uzhv-exchange-draft-head">
+    <h4>Сформированный запрос</h4>
+    <span>{{ draft.recipient }}</span>
+  </div>
+  <dl class="uzhv-exchange-kv">
+    <dt>Объект</dt><dd>{{ draft.object.kind_label }} · {{ draft.object.label }}</dd>
+    <dt>Тема</dt><dd>{{ draft.subject }}</dd>
+    <dt>Текст запроса</dt><dd>{{ draft.body }}</dd>
+  </dl>
+  {% if can_create %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="{{ send_action }}">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <input type="hidden" name="object_kind" value="{{ draft.object.kind }}">
+    <input type="hidden" name="object_id" value="{{ draft.object.id }}">
+    <input type="hidden" name="info_kind" value="{{ draft.info_kind }}">
+    <button class="btn btn-primary" type="submit">{{ send_label }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}

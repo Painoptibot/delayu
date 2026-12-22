@@ -1,11 +1,15 @@
 {% extends "platform/_page.html" %}
+{% load static %}
+{% load uzhv_mpa %}
 {% block title %}{{ building.address }}{% endblock %}
 {% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
 {% include "platform/uzhv/_map_assets.html" %}
 {% endblock %}
 {% block header_actions %}
 <div class="d-flex gap-2 flex-wrap">
-  <a href="{% url 'uzhv-fund' %}" class="btn btn-outline-secondary btn-sm">← Жилфонд</a>
+  <a href="{{ fund_list_url|default:'/uzhv/fund/' }}" class="btn btn-outline-secondary btn-sm">← Жилфонд</a>
+  <a href="{% url 'uzhv-fund-exchange' %}" class="btn btn-outline-primary btn-sm">САУМИ</a>
   <a href="{% url 'uzhv-fund-map' %}" class="btn btn-outline-primary btn-sm"><i class="ri-map-2-line"></i> Карта</a>
   {% if can_change %}
   <a href="{% url 'uzhv-building-edit' building.pk %}" class="btn btn-primary btn-sm"><i class="ri-pencil-line"></i> Редактировать</a>
@@ -13,64 +17,245 @@
 </div>
 {% endblock %}
 {% block card_body %}
-<div class="row g-3 mb-4">
-  <div class="col-lg-6">
-    <dl class="row mb-0 small">
-      <dt class="col-sm-5">Кадастровый номер</dt><dd class="col-sm-7">{{ building.cadastral_number|default:"—" }}</dd>
-      <dt class="col-sm-5">Этажность / год</dt><dd class="col-sm-7">{{ building.floors|default:"—" }} / {{ building.year_built|default:"—" }}</dd>
-      <dt class="col-sm-5">Состояние</dt><dd class="col-sm-7">{{ building.get_condition_display }}</dd>
-      <dt class="col-sm-5">Площадь / жители</dt><dd class="col-sm-7">{{ building.total_area_sqm|default:"—" }} м² / {{ building.residents_count|default:"—" }}</dd>
-      <dt class="col-sm-5">Программа 4779</dt><dd class="col-sm-7">{% if building.in_resettlement_program %}Да{% else %}Нет{% endif %}</dd>
-      <dt class="col-sm-5">Зона реконструкции</dt><dd class="col-sm-7">{% if building.in_reconstruction_zone %}Да{% if building.reconstruction_program %} — {{ building.reconstruction_program }}{% endif %}{% else %}Нет{% endif %}</dd>
-      <dt class="col-sm-5">Координаты</dt>
-      <dd class="col-sm-7">
-        {% if building.has_coordinates %}{{ building.latitude }}, {{ building.longitude }}{% else %}<span class="text-muted">не заданы</span>{% endif %}
-      </dd>
-    </dl>
-    {% if building.notes %}<p class="small text-muted mt-2 mb-0">{{ building.notes }}</p>{% endif %}
+<div class="uzhv-card-full">
+<div class="uzhv-modal-badges mb-3">
+  {% if building.condition == "emergency" %}
+  <span class="badge bg-danger">{{ building.get_condition_display }}</span>
+  {% elif building.condition == "renovation" %}
+  <span class="badge bg-label-warning">{{ building.get_condition_display }}</span>
+  {% else %}
+  <span class="badge bg-label-secondary">{{ building.get_condition_display }}</span>
+  {% endif %}
+  {% if building.in_resettlement_program %}<span class="badge bg-label-info">Программа 4779</span>{% endif %}
+  {% if building.in_reconstruction_zone %}<span class="badge bg-label-primary">Зона реконструкции</span>{% endif %}
+  <span class="badge bg-label-secondary">{{ premise_total }} помещ.{% if premise_free %} · свободно {{ premise_free }}{% endif %}</span>
+  {% if saumi_key %}<span class="badge bg-label-secondary">САУМИ {{ saumi_key }}</span>{% endif %}
+  {% if saumi_link_count > 1 %}<span class="badge bg-label-secondary">объектов САУМИ {{ saumi_link_count }}</span>{% endif %}
+  {% if saumi_closed %}<span class="badge bg-label-warning">Закрыт в САУМИ</span>{% endif %}
+  {% if saumi_unfit %}<span class="badge bg-label-danger" title="Признак САУМИ DO_NOT_LIVE">Не проживать</span>{% endif %}
+</div>
+{% include "platform/uzhv/_building_registry.html" %}
+
+<div class="row g-2 uzhv-modal-stats mb-3">
+  <div class="col-6 col-md-3">
+    <div class="uzhv-modal-stat">
+      <span class="uzhv-modal-stat-label">Этажность</span>
+      <span class="uzhv-modal-stat-value uzhv-modal-stat-value--accent">{% if building.floors %}{{ building.floors }}{% elif saumi_view and saumi_view.headline.floors %}{{ saumi_view.headline.floors }}{% else %}—{% endif %}</span>
+    </div>
   </div>
-  <div class="col-lg-6">
-    {% include "platform/uzhv/_map_embed.html" with map_title="На карте" map_height=280 show_map_empty=True %}
+  <div class="col-6 col-md-3">
+    <div class="uzhv-modal-stat">
+      <span class="uzhv-modal-stat-label">{% if saumi_view %}{{ saumi_view.headline.year_label }}{% else %}Год постройки{% endif %}</span>
+      <span class="uzhv-modal-stat-value">{% if building.year_built %}{{ building.year_built }}{% elif saumi_view and saumi_view.headline.year %}{{ saumi_view.headline.year }}{% else %}—{% endif %}</span>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="uzhv-modal-stat">
+      <span class="uzhv-modal-stat-label">Общая площадь</span>
+      <span class="uzhv-modal-stat-value">{% if building.total_area_sqm %}{{ building.total_area_sqm }} м²{% elif saumi_view and saumi_view.headline.area %}{{ saumi_view.headline.area }} м²{% else %}—{% endif %}</span>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="uzhv-modal-stat">
+      <span class="uzhv-modal-stat-label">Жители / свободно</span>
+      <span class="uzhv-modal-stat-value">{{ building.residents_count|default:"—" }} / {{ premise_free }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="uzhv-modal-stat">
+      <span class="uzhv-modal-stat-label">Квартир по САУМИ</span>
+      <span class="uzhv-modal-stat-value">{% if saumi_view and saumi_view.headline.apartments %}{{ saumi_view.headline.apartments }}{% else %}—{% endif %}</span>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="uzhv-modal-stat">
+      <span class="uzhv-modal-stat-label">Помещений в фонде</span>
+      <span class="uzhv-modal-stat-value">{{ premise_total }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="uzhv-modal-stat">
+      <span class="uzhv-modal-stat-label">ФИАС</span>
+      <span class="uzhv-modal-stat-value uzhv-card-stat-text">{{ building.fias_id|default:"—" }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="uzhv-modal-stat">
+      <span class="uzhv-modal-stat-label">Кадастровый номер</span>
+      <span class="uzhv-modal-stat-value uzhv-card-stat-text">{{ building.cadastral_number|default:"—" }}</span>
+    </div>
   </div>
 </div>
 
-<h6 class="mb-3">Помещения</h6>
-<div class="table-responsive mb-4">
-  <table class="table table-sm table-hover align-middle">
-    <thead><tr><th>№</th><th>Площадь</th><th>Комнат</th><th>Статус</th><th>ЛС</th><th>Неприг.</th><th></th></tr></thead>
-    <tbody>
-      {% for p in premises %}
-      <tr>
-        <td><strong>{{ p.number }}</strong></td>
-        <td>{{ p.area_sqm|default:"—" }}</td>
-        <td>{{ p.rooms|default:"—" }}</td>
-        <td>{{ p.get_status_display }}</td>
-        <td class="small">
-          {% if p.personal_account %}
-          <a href="{% url 'uzhv-personal-account-edit' p.pk %}">{{ p.personal_account.account_number }}</a>
-          {% elif can_change %}
-          <a href="{% url 'uzhv-personal-account-edit' p.pk %}" class="text-muted">Открыть ЛС</a>
-          {% else %}—{% endif %}
-        </td>
-        <td>{% if p.unfit_for_living %}<span class="badge bg-label-danger">Да</span>{% else %}—{% endif %}</td>
-        <td class="text-end">{% if can_change %}<a href="{% url 'uzhv-premise-edit' p.pk %}" class="btn btn-sm btn-link">Изменить</a>{% endif %}</td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="7" class="text-muted text-center py-3">Помещений нет</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-
-{% if can_create %}
-<div class="card border">
+<div class="card mb-4" id="uzhv-house-premises">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h5 class="card-title mb-0">Квартиры и помещения</h5>
+    <div class="d-flex gap-2 flex-wrap">
+      <input type="search" class="form-control form-control-sm" data-uzhv-premise-filter placeholder="Номер квартиры" style="width:10rem">
+      <a href="?premises=free" class="btn btn-sm {% if premise_filter == 'free' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Свободно</a>
+      <a href="?premises=occupied" class="btn btn-sm {% if premise_filter == 'occupied' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Занято</a>
+      <a href="?premises=unfit" class="btn btn-sm {% if premise_filter == 'unfit' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Непригодно</a>
+      <a href="?" class="btn btn-sm btn-outline-secondary">Все</a>
+    </div>
+  </div>
   <div class="card-body">
-    <h6 class="mb-3">Добавить помещение</h6>
+    {% include "platform/uzhv/_premise_cards.html" %}
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="uzhv-modal-section">
+      <div class="uzhv-modal-section-title"><i class="ri-file-list-3-line"></i> Сведения карточки</div>
+      <div class="uzhv-card-fields">
+        <div class="uzhv-card-field is-wide"><span>Адрес</span><b>{{ building.address }}</b></div>
+        <div class="uzhv-card-field"><span>Состояние</span><b>{{ building.get_condition_display }}</b></div>
+        <div class="uzhv-card-field"><span>Программа 4779</span><b>{% if building.in_resettlement_program %}Да{% else %}Нет{% endif %}</b></div>
+        <div class="uzhv-card-field"><span>Зона реконструкции</span><b>{% if building.in_reconstruction_zone %}Да{% if building.reconstruction_program and building.condition != "emergency" and not building.in_resettlement_program %} — {{ building.reconstruction_program }}{% endif %}{% else %}Нет{% endif %}</b></div>
+        {% if building.reconstruction_program and building.condition == "emergency" or building.in_resettlement_program and building.reconstruction_program %}
+        <div class="uzhv-card-field"><span>Постановление</span><b>{{ building.reconstruction_program }}</b></div>
+        {% endif %}
+        {% if building.reconstruction_since %}
+        <div class="uzhv-card-field"><span>В зоне с</span><b>{{ building.reconstruction_since|date:"d.m.Y" }}</b></div>
+        {% endif %}
+        <div class="uzhv-card-field"><span>Координаты</span><b>{% if building.has_coordinates %}{{ building.latitude }}, {{ building.longitude }}{% else %}не заданы{% endif %}</b></div>
+      </div>
+      {% if building.notes %}
+      <p class="uzhv-modal-quote mt-2 mb-0">{{ building.notes }}</p>
+      {% endif %}
+      {% mpa_documents building.subsystem building.reconstruction_program building.notes as mpa_docs %}
+      {% if mpa_docs %}
+      <div class="mt-2">
+        {% for doc in mpa_docs %}
+          {% for item in doc.files.all %}
+          <a class="btn btn-sm btn-outline-primary me-2 mb-1" href="{{ item.file.url }}" target="_blank" rel="noopener">
+            <i class="ri-file-pdf-line"></i> № {{ doc.act_number }} от {{ doc.act_date|date:"d.m.Y" }}{% if item.original_name %} — {{ item.original_name }}{% endif %}
+          </a>
+          {% empty %}
+          <a class="btn btn-sm btn-outline-primary me-2 mb-1" href="{{ doc.file.url }}" target="_blank" rel="noopener">
+            <i class="ri-file-pdf-line"></i> Постановление № {{ doc.act_number }} от {{ doc.act_date|date:"d.m.Y" }}
+          </a>
+          {% endfor %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    {% include "platform/uzhv/_map_embed.html" with map_title="На карте" map_height=280 show_map_empty=True show_geocode=True %}
+  </div>
+</div>
+
+{% include "platform/uzhv/_registry_blocks.html" %}
+
+{% if saumi_views or saumi_view %}
+<div class="uzhv-modal-section mb-3">
+  <div class="uzhv-modal-section-title"><i class="ri-database-2-line"></i> Данные САУМИ</div>
+  {% include "platform/uzhv/_saumi_views.html" %}
+</div>
+{% endif %}
+
+<div class="mb-4">
+  <h5 class="mb-3">Дела по дому</h5>
+  <div class="row g-4 mb-3">
+    <div class="col-sm-6 col-xl">
+      <a href="{% url 'uzhv-contracts' %}?address={{ building.address|urlencode }}" class="card h-100 text-body text-decoration-none"><div class="card-body d-flex justify-content-between"><div><p class="mb-1 text-heading">Договоры</p><h4 class="mb-0">{{ fund_feed.contracts }}</h4></div><div class="avatar"><span class="avatar-initial rounded-3 bg-label-primary"><i class="icon-base ri ri-file-text-line"></i></span></div></div></a>
+    </div>
+    <div class="col-sm-6 col-xl">
+      <a href="{% url 'uzhv-contract-privatization' %}?address={{ building.address|urlencode }}" class="card h-100 text-body text-decoration-none"><div class="card-body d-flex justify-content-between"><div><p class="mb-1 text-heading">Приватизация</p><h4 class="mb-0">{{ fund_feed.privatizations }}</h4></div><div class="avatar"><span class="avatar-initial rounded-3 bg-label-success"><i class="icon-base ri ri-home-gear-line"></i></span></div></div></a>
+    </div>
+    <div class="col-sm-6 col-xl">
+      <a href="{% url 'uzhv-inspections' %}?building={{ building.pk }}" class="card h-100 text-body text-decoration-none"><div class="card-body d-flex justify-content-between"><div><p class="mb-1 text-heading">Проверки</p><h4 class="mb-0">{{ fund_feed.inspections|length }}</h4></div><div class="avatar"><span class="avatar-initial rounded-3 bg-label-warning"><i class="icon-base ri ri-search-eye-line"></i></span></div></div></a>
+    </div>
+    <div class="col-sm-6 col-xl">
+      <a href="{% url 'uzhv-court-cases' %}?building={{ building.pk }}" class="card h-100 text-body text-decoration-none"><div class="card-body d-flex justify-content-between"><div><p class="mb-1 text-heading">Судебные дела</p><h4 class="mb-0">{{ fund_feed.court_cases }}</h4></div><div class="avatar"><span class="avatar-initial rounded-3 bg-label-danger"><i class="icon-base ri ri-scales-3-line"></i></span></div></div></a>
+    </div>
+    <div class="col-sm-6 col-xl">
+      <a href="{% url 'uzhv-fund-exchange' %}" class="card h-100 text-body text-decoration-none"><div class="card-body d-flex justify-content-between"><div><p class="mb-1 text-heading">Пакеты в САУМИ</p><h4 class="mb-0">{{ fund_feed.outbound|length }}</h4></div><div class="avatar"><span class="avatar-initial rounded-3 bg-label-info"><i class="icon-base ri ri-share-forward-line"></i></span></div></div></a>
+    </div>
+  </div>
+  {% if fund_feed.inspections %}
+  <div class="table-responsive mt-2">
+    <table class="table table-sm align-middle uzhv-modal-table">
+      <thead><tr><th>Проверка</th><th>Дата</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for item in fund_feed.inspections %}
+        <tr>
+          <td>{{ item.inspection_number }}</td>
+          <td>{{ item.planned_date|date:"d.m.Y" }}</td>
+          <td>{{ item.get_status_display }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if fund_feed.outbound %}
+  <div class="table-responsive mt-2">
+    <table class="table table-sm align-middle uzhv-modal-table">
+      <thead><tr><th>Пакет</th><th>Содержание</th><th>Отправка</th></tr></thead>
+      <tbody>
+        {% for row in fund_feed.outbound %}
+        <tr>
+          <td>{{ row.get_kind_display }}</td>
+          <td>{{ row.decision_number|default:row.status_text }}</td>
+          <td>{% if row.sent_at %}{{ row.sent_at|date:"d.m.Y" }}{% else %}Ждёт записи в САУМИ{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+{% include "platform/uzhv/_timeline.html" %}
+{% include "platform/uzhv/_saumi_history.html" %}
+
+{% if building_contracts %}
+<div class="uzhv-modal-section">
+  <div class="uzhv-modal-section-title"><i class="ri-file-text-line"></i> Жильцы и договоры <span class="text-muted fw-normal">{{ building_contracts|length }}</span></div>
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered align-middle uzhv-modal-table">
+      <thead>
+        <tr>
+          <th>Договор</th>
+          <th>Жилец</th>
+          <th>Помещение</th>
+          <th>Вид</th>
+          <th>Дата</th>
+          <th>Статус</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for contract in building_contracts %}
+        <tr data-modal-url="{% url 'uzhv-contract-modal' contract.pk %}" data-modal-title="{{ contract.contract_number }}">
+          <td><strong>{{ contract.contract_number }}</strong></td>
+          <td>{% if hide_personal %}скрыт{% else %}{{ contract.citizen.full_name }}{% endif %}</td>
+          <td>{% if contract.premise %}кв. {{ contract.premise.number }}{% else %}—{% endif %}</td>
+          <td>{{ contract.get_contract_type_display }}</td>
+          <td>{{ contract.signed_at|date:"d.m.Y" }}</td>
+          <td>{% if contract.is_active %}<span class="badge bg-label-success">Действует</span>{% else %}<span class="badge bg-label-secondary">Закрыт</span>{% endif %}</td>
+          <td class="text-end">{% if can_change %}<a href="{% url 'uzhv-contract-edit' contract.pk %}" class="btn btn-sm btn-link">Изменить</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% if not_resettled %}
+<div class="uzhv-modal-warning mb-3">Ещё не расселены: {% for premise in not_resettled %}кв. {{ premise.number }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>
+{% endif %}
+{% if can_create %}
+<div class="uzhv-modal-section">
+  <div class="uzhv-modal-section-title"><i class="ri-add-line"></i> Добавить помещение</div>
+  <div class="uzhv-modal-section-body">
     <form method="post" class="row g-2 align-items-end">
       {% csrf_token %}
       {% for field in premise_form %}
       <div class="col-md-3">
-        <label class="form-label small">{{ field.label }}</label>
+        <label class="form-label small mb-1">{{ field.label }}</label>
         {{ field }}
       </div>
       {% endfor %}
@@ -79,8 +264,12 @@
   </div>
 </div>
 {% endif %}
+</div>
+{% include "platform/uzhv/_list_modal.html" with modal_title="Карточка" %}
 {% endblock %}
 {% block page_js %}
+{{ block.super }}
+{% include "platform/uzhv/_list_modal_js.html" %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (window.uzhvInitMapsIn) window.uzhvInitMapsIn(document);

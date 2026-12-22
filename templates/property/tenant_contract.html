@@ -1,0 +1,79 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ contract.get_kind_display }} · {{ contract.tenant.name }}</div>
+    <h4 class="mb-1">Договор № {{ contract.number }} от {{ contract.signed_at|date:'d.m.Y' }}</h4>
+    <span class="badge bg-label-primary">{{ contract.get_status_display }}</span>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{% url 'property-tenant' %}">← В кабинет</a>
+    <a class="btn btn-outline-primary" href="?export=receipt">Квитанция (PDF)</a>
+    <a class="btn btn-outline-primary" href="?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}&export=reconciliation">Акт сверки (Word)</a>
+    <a class="btn btn-outline-secondary" href="?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}&export=statement">Расчёты (XLSX)</a>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Начислено на сегодня</div><h5 class="mb-0">{{ balance.accrued|floatformat:"2g" }} ₽</h5></div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Оплачено</div><h5 class="mb-0">{{ balance.paid|floatformat:"2g" }} ₽</h5></div></div></div>
+  <div class="col-md-3"><div class="card h-100 {% if balance.debt > 0 %}border-danger{% endif %}"><div class="card-body py-3"><div class="text-muted small">Долг</div><h5 class="mb-0 {% if balance.debt > 0 %}text-danger{% endif %}">{{ balance.debt|floatformat:"2g" }} ₽</h5></div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Пени</div><h5 class="mb-0">{{ balance.penalty_debt|floatformat:"2g" }} ₽</h5></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Объекты</h6></div>
+      <ul class="list-group list-group-flush">
+        {% for i in items %}<li class="list-group-item small">{{ i.object.name }}<div class="text-muted">{{ i.object.address }}{% if i.area %} · {{ i.area }} кв. м{% endif %}</div></li>
+        {% empty %}<li class="list-group-item small text-muted">—</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Квитанция на сумму</h6></div>
+      <div class="card-body">
+        <form method="get" class="row g-2">
+          <input type="hidden" name="export" value="receipt">
+          <div class="col-7"><input class="form-control" name="amount" type="number" step="0.01" min="0.01" placeholder="Сумма, ₽"></div>
+          <div class="col-5"><button class="btn btn-outline-primary w-100" type="submit">PDF</button></div>
+        </form>
+        <div class="form-text">Без суммы — на весь долг с пенями. QR-код по ГОСТ Р 56042-2014.</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h6 class="mb-0">Начисления и оплаты</h6>
+        <form method="get" class="d-flex gap-2">
+          <input class="form-control form-control-sm" type="date" name="start" value="{{ start|date:'Y-m-d' }}" aria-label="С">
+          <input class="form-control form-control-sm" type="date" name="end" value="{{ end|date:'Y-m-d' }}" aria-label="По">
+          <button class="btn btn-sm btn-primary" type="submit">Показать</button>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Дата</th><th>Операция</th><th class="text-end">Начислено</th><th class="text-end">Оплачено</th><th class="text-end">Сальдо</th></tr></thead>
+          <tbody>
+            <tr class="text-muted"><td></td><td>Сальдо на {{ start|date:'d.m.Y' }}</td><td></td><td></td><td class="text-end">{{ data.opening.debt|floatformat:"2g" }}</td></tr>
+            {% for r in data.rows %}
+            <tr>
+              <td class="text-nowrap small">{{ r.date|date:'d.m.Y' }}</td>
+              <td class="small">{{ r.text }}</td>
+              <td class="text-end">{% if r.accrued %}{{ r.accrued|floatformat:"2g" }}{% endif %}</td>
+              <td class="text-end">{% if r.paid %}{{ r.paid|floatformat:"2g" }}{% endif %}</td>
+              <td class="text-end">{% if r.is_penalty %}{{ r.penalty|floatformat:"2g" }} <span class="small text-muted">пени</span>{% else %}{{ r.debt|floatformat:"2g" }}{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="5" class="text-muted">Операций за период нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

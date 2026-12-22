@@ -71,7 +71,7 @@
         <td class="small">{{ o.title|truncatechars:60 }}</td>
         <td class="small">{{ o.date|date:"d.m.Y" }}</td>
         <td><span class="badge bg-danger">{{ o.days_overdue }}</span></td>
-        <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-text-secondary uzhv-open" data-modal-url="{{ o.modal_url }}" data-modal-title="{{ o.modal_title }}"><i class="ri-eye-line"></i></button></td>
+        <td class="text-end"><button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{{ o.modal_url }}" data-modal-title="{{ o.modal_title }}"><i class="icon-base ri ri-eye-line icon-20px"></i></button></td>
       </tr>
       {% endfor %}
     </tbody>

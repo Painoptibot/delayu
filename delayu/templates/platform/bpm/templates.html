@@ -20,7 +20,14 @@
           <td>{{ t.instance_count }}</td>
           <td class="text-end text-nowrap">
             <button type="button" class="btn btn-sm btn-icon btn-text-secondary bpm-tpl-open" data-modal-url="{% url 'platform-bpm-template-modal' t.pk %}"><i class="ri-eye-line"></i></button>
-            {% if can_change %}<a href="{% url 'platform-bpm-template-edit' t.pk %}" class="btn btn-sm btn-outline-secondary">Изменить</a>{% endif %}
+            {% if can_change %}<a href="{% url 'platform-bpm-template-edit' t.pk %}" class="btn btn-sm btn-outline-primary">Изменить</a>{% endif %}
+            {% if can_delete %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить шаблон «{{ t.name }}»?');">{% csrf_token %}
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="pk" value="{{ t.pk }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+            {% endif %}
           </td>
         </tr>
         {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Шаблонов нет</td></tr>{% endfor %}

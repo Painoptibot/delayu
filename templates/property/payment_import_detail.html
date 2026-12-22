@@ -1,0 +1,50 @@
+{% extends layout_path %}
+
+{% block title %}Загрузка выписки — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ batch.get_file_format_display }}</div>
+    <h4 class="mb-1">{{ batch.file_name|default:"Загрузка" }}</h4>
+    <div class="small text-muted">{{ batch.created_at|date:'d.m.Y H:i' }}{% if batch.author %}, {{ batch.author }}{% endif %}{% if batch.period_from %} · период {{ batch.period_from|date:'d.m.Y' }} — {{ batch.period_to|date:'d.m.Y' }}{% endif %}</div>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-payment-imports' %}">← К загрузкам</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Платежей в файле</div><h5 class="mb-0">{{ batch.total }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Загружено / повторов</div><h5 class="mb-0">{{ batch.created }} / {{ batch.duplicates }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Разнесено автоматически</div><h5 class="mb-0">{{ batch.allocated }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Сумма загруженных</div><h5 class="mb-0">{{ batch.amount|floatformat:2 }}</h5></div></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Платежи</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Дата</th><th>Плательщик</th><th class="text-end">Сумма</th><th>Договор</th><th>Статус</th></tr></thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="text-nowrap"><a href="{% url 'property-payment-detail' p.pk %}">{{ p.date|date:'d.m.Y' }}</a></td>
+              <td class="small">{{ p.payer_name|default:"—" }}<div class="text-muted">ИНН {{ p.payer_inn|default:"—" }}</div></td>
+              <td class="text-end text-nowrap">{{ p.amount }}</td>
+              <td class="small">{{ p.contract.number|default:"—" }}</td>
+              <td class="small">{{ p.get_status_display }}</td>
+            </tr>
+            {% empty %}<tr><td colspan="5" class="text-muted">Новых платежей нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Протокол</h6></div>
+      <div class="card-body"><pre class="small mb-0" style="white-space: pre-wrap">{{ batch.protocol|default:"—" }}</pre></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

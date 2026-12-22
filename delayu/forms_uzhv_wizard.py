@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from delayu.forms import BOOTSTRAP, SELECT, BootstrapFormMixin, DatePickerInput
 from delayu.widgets_dadata import DadataSnilsInput, DadataTextarea, DadataTextInput
 from delayu.models_uzhv import HousingCitizen, HousingQueueCase
-from delayu.forms_uzhv import _assignee_qs
+from delayu.forms_uzhv import _assignee_qs, _bind_assignee, _bind_lookup
 
 User = get_user_model()
 
@@ -133,6 +133,13 @@ class UzhvChainWizardForm(BootstrapFormMixin, forms.Form):
             assignees = _assignee_qs(subsystem)
             self.fields["case_assignee"].queryset = assignees
             self.fields["appeal_assignee"].queryset = assignees
+        _bind_lookup(
+            self.fields["existing_citizen"],
+            "citizen",
+            "Фамилия, имя или СНИЛС",
+        )
+        _bind_assignee(self.fields["case_assignee"], "Исполнитель по делу")
+        _bind_assignee(self.fields["appeal_assignee"], "Исполнитель по обращению")
 
     def clean(self):
         cleaned = super().clean()

@@ -1,0 +1,53 @@
+{% extends layout_path %}
+
+{% block title %}Разбор входящего обращения — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Разбор входящего обращения</h4>
+    <p class="text-muted mb-0">Вставьте текст письма или приложите скан с текстовым слоем — карточка обращения заполнится черновиком для проверки.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    {% include "property/_ai_status.html" %}
+    <a class="btn btn-outline-secondary" href="{% url 'property-appeals' %}">← К обращениям</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data" id="appeal-parse-form">
+          {% csrf_token %}
+          <label class="form-label" for="ap-text">Текст обращения</label>
+          <textarea class="form-control mb-3" id="ap-text" name="text" rows="12">{{ text }}</textarea>
+          <label class="form-label" for="ap-file">или файл (PDF, DOCX, TXT)</label>
+          <input class="form-control mb-3" type="file" id="ap-file" name="file" accept=".pdf,.docx,.txt">
+          <button class="btn btn-primary" type="submit">Разобрать</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% if result %}
+  <div class="col-lg-6">
+    <div class="card" id="appeal-parse-result">
+      <div class="card-header"><h6 class="mb-0">Черновик карточки</h6>
+        <div class="small text-muted">{% if result.model %}Вид и суть — {{ result.model }}; номера и контакты — правила.{% else %}Разобрано правилами{% if result.offline %} ({{ result.offline }}){% endif %}.{% endif %}</div>
+      </div>
+      <table class="table table-sm mb-0"><tbody>
+        <tr><th class="fw-normal text-muted">Вид</th><td>{{ result.kind_label }}</td></tr>
+        <tr><th class="fw-normal text-muted">Заявитель</th><td>{{ result.applicant_name|default:"—" }}{% if result.inn %}, ИНН {{ result.inn }}{% endif %}</td></tr>
+        <tr><th class="fw-normal text-muted">Контакты</th><td>{{ result.applicant_contact|default:"—" }}</td></tr>
+        <tr><th class="fw-normal text-muted">Кадастровый номер</th><td>{{ result.cadastral_number|default:"—" }}</td></tr>
+        <tr><th class="fw-normal text-muted">Договор</th><td>{{ result.contract_number|default:"—" }}</td></tr>
+        <tr><th class="fw-normal text-muted">Содержание</th><td class="small">{{ result.summary }}</td></tr>
+      </tbody></table>
+      {% if result.found %}<div class="card-body small border-top"><div class="text-muted mb-1">Найдено в контуре:</div><ul class="mb-0">{% for f in result.found %}<li>{{ f }}</li>{% endfor %}</ul></div>{% endif %}
+      <div class="card-footer"><a class="btn btn-primary" href="{{ create_url }}">Открыть форму регистрации</a>
+        <span class="small text-muted ms-2">Проверьте поля перед сохранением: срок ответа рассчитается по виду обращения.</span></div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

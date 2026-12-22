@@ -1,0 +1,95 @@
+{% extends layout_path %}
+{% load static %}
+{% block title %}Техническое описание — ДелаЮ{% endblock %}
+{% block page_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-landing.css' %}" />
+<style>
+.tech-doc { max-width: 980px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+.tech-doc h1 { font-size: 1.75rem; }
+.tech-doc h2 { font-size: 1.25rem; margin-top: 2.25rem; }
+.tech-doc h3 { font-size: 1.05rem; margin-top: 1.5rem; }
+.tech-doc .toc a { text-decoration: none; }
+.tech-doc .module-code { font-size: 0.8rem; }
+</style>
+{% endblock %}
+{% block content %}
+<article class="tech-doc">
+  <a href="{% url 'platform-landing' %}" class="d-inline-flex align-items-center gap-2 text-body mb-3 text-decoration-none">
+    <span class="app-brand-logo demo">{% include 'partials/logo.html' %}</span>
+    <strong>ДелаЮ</strong> · Дела.ЮГИт
+  </a>
+  <h1>Техническое описание</h1>
+  <p class="lead">
+    Программный комплекс «ДелаЮ» линейки «Дела.ЮГИт» ведёт заявки, учётные дела,
+    документы, сроки и отчётность в браузере. Один контур — это подсистема заказчика:
+    включённые модули, меню, организации, роли и лицензия.
+  </p>
+  <p>
+    Сотрудник видит только разделы своей роли. Администратор собирает контур на доске подсистем
+    и в Студии. В каталоге {{ description.module_count }} функциональных модулей.
+  </p>
+
+  <nav class="toc card mb-4" aria-label="Содержание">
+    <div class="card-body">
+      <h2 class="h6 mb-2">Содержание</h2>
+      <ol class="mb-0">
+        <li><a href="#contours">Контуры</a></li>
+        <li><a href="#delivery">Лицензия, поставка и защита</a></li>
+        <li><a href="#menu">Разделы интерфейса</a></li>
+        {% for group in description.groups %}
+        <li><a href="#group-{{ group.id }}">{{ group.title }}</a></li>
+        {% endfor %}
+      </ol>
+    </div>
+  </nav>
+
+  <h2 id="contours">Контуры</h2>
+  {% for contour in description.contours %}
+  <h3 id="contour-{{ contour.id }}">{{ contour.title }}</h3>
+  <p>{{ contour.text }}</p>
+  {% endfor %}
+
+  <h2 id="delivery">Лицензия, поставка и защита</h2>
+  {% for block in description.delivery %}
+  <h3>{{ block.title }}</h3>
+  <p>{{ block.text }}</p>
+  {% endfor %}
+
+  <h2 id="menu">Разделы интерфейса</h2>
+  <p>
+    Пункт меню появляется, если модуль включён в подсистеме и у роли есть просмотр.
+    Отраслевой раздел виден только в контуре своей отрасли.
+  </p>
+  {% for section in description.menu %}
+  <h3>{{ section.title }}{% if section.template %} <span class="badge bg-label-primary">контур {{ section.template }}</span>{% endif %}</h3>
+  <ul>
+    {% for item in section.items %}
+    <li>{{ item.label }}{% if item.code %} <code class="module-code">{{ item.code }}</code>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+
+  <h2 id="catalog">Каталог функций</h2>
+  <p>Ниже — каждый модуль каталога и то, что он делает в системе.</p>
+  {% for group in description.groups %}
+  <h3 id="group-{{ group.id }}">{{ group.title }}</h3>
+  {% for module in group.modules %}
+  <section class="mb-3" id="mod-{{ module.code }}">
+    <h4 class="h6 mb-1"><code>{{ module.code }}</code> {{ module.name }}</h4>
+    <p class="mb-1">{{ module.body }}</p>
+    {% if module.tips %}
+    <ul class="small text-muted mb-0">
+      {% for tip in module.tips %}<li>{{ tip }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% endfor %}
+
+  <p class="mt-4 mb-0">
+    <a href="{% url 'login' %}">Войти в систему</a>
+    · <a href="{% url 'platform-tz-download' %}">Скачать техническое задание платформы</a>
+  </p>
+</article>
+{% endblock %}

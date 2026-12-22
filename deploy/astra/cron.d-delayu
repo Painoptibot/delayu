@@ -1,0 +1,32 @@
+# АИС Имущество — регламентные задания (/etc/cron.d/delayu). Журнал: /opt/delayu/logs/cron-property.log
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Обмен со СМЭВ (ЕГРН, ЕГРЮЛ, ГИС ГМП): отправка очереди и приём ответов
+*/5 * * * * delayu cd /opt/delayu && .venv/bin/python manage.py property_integrations_run >> logs/cron-property.log 2>&1
+
+# Отчёты по расписанию
+7 * * * * delayu cd /opt/delayu && .venv/bin/python manage.py property_reports_run >> logs/cron-property.log 2>&1
+
+# 1-го числа: начисления текущего месяца и пени за прошедший месяц
+30 1 1 * * delayu cd /opt/delayu && .venv/bin/python manage.py property_accrue --period "$(date +\%Y-\%m)" >> logs/cron-property.log 2>&1
+45 1 1 * * delayu cd /opt/delayu && .venv/bin/python manage.py property_accrue --period "$(date -d 'last month' +\%Y-\%m)" --penalty >> logs/cron-property.log 2>&1
+
+# Ежедневно: сроки договоров, претензионная работа; обмен с СЭД в рабочее время
+0 6 * * * delayu cd /opt/delayu && .venv/bin/python manage.py property_deadlines >> logs/cron-property.log 2>&1
+# Операционная очередь: пересборка сканеров (property_ops_refresh — refresh_all)
+5 6 * * * delayu cd /opt/delayu && .venv/bin/python manage.py property_ops_refresh >> logs/cron-property.log 2>&1
+0 7 * * 1 delayu cd /opt/delayu && .venv/bin/python manage.py property_weekly_summary >> logs/cron-property.log 2>&1
+30 0 * * * delayu cd /opt/delayu && .venv/bin/python manage.py property_egrn_reconcile --limit 100 >> logs/cron-property.log 2>&1
+15 6 * * * delayu cd /opt/delayu && .venv/bin/python manage.py property_claims_check >> logs/cron-property.log 2>&1
+*/15 7-20 * * 1-5 delayu cd /opt/delayu && .venv/bin/python manage.py property_sed_exchange >> logs/cron-property.log 2>&1
+0 9 * * 1-5 delayu cd /opt/delayu && .venv/bin/python manage.py property_sed_exchange --overdue >> logs/cron-property.log 2>&1
+
+# ГАР: изменения, выложенные в /var/lib/delayu/gar/delta.zip, загружаются 3-го числа
+0 3 3 * * delayu [ -f /var/lib/delayu/gar/delta.zip ] && cd /opt/delayu && .venv/bin/python manage.py property_gar_import /var/lib/delayu/gar/delta.zip --delta >> logs/cron-property.log 2>&1
+
+# Мониторинг: при проблемах — запись в системный журнал (journalctl -t delayu-health) для дежурного
+20 * * * * delayu cd /opt/delayu && .venv/bin/python manage.py property_health --backup-dir /var/backups/delayu >> logs/health.log 2>&1 || logger -p user.err -t delayu-health "АИС Имущество: проблемы, см. /opt/delayu/logs/health.log"
+
+# Резервная копия БД и файлов — ежедневно в 02:30
+30 2 * * * root /usr/local/sbin/delayu-backup >> /var/log/delayu-backup.log 2>&1

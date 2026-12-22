@@ -1,0 +1,47 @@
+{% extends layout_path %}
+
+{% block title %}Календарь заседаний — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Календарь судебных заседаний</h4>
+    <p class="text-muted mb-0">{{ month|date:'F Y' }}{% if mine %} · только мои дела{% endif %}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="?month={{ prev_month }}{% if mine %}&mine=1{% endif %}">‹ Пред.</a>
+    <a class="btn btn-outline-secondary" href="?{% if mine %}mine=1{% endif %}">Текущий</a>
+    <a class="btn btn-outline-secondary" href="?month={{ next_month }}{% if mine %}&mine=1{% endif %}">След. ›</a>
+    <a class="btn btn-outline-primary" href="?month={{ month|date:'Y-m' }}{% if not mine %}&mine=1{% endif %}">{% if mine %}Все дела{% else %}Мои дела{% endif %}</a>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+{% if no_result %}
+<div class="alert alert-warning">
+  <div class="fw-medium mb-1">Прошедшие заседания без внесённого результата: {{ no_result|length }}</div>
+  {% for h in no_result %}<div class="small">{{ h.starts_at|date:'d.m.Y H:i' }} — <a href="{% url 'property-lawsuit-detail' h.lawsuit_id %}">{{ h.lawsuit }}</a></div>{% endfor %}
+</div>
+{% endif %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th style="width: 9rem">День</th><th>Время</th><th>Дело</th><th>Ответчик</th><th>Инстанция, зал</th><th>Юрист</th><th>Результат</th></tr></thead>
+      <tbody>
+        {% for day, items in days %}
+          {% for h in items %}
+          <tr {% if day == today %}class="table-primary"{% endif %}>
+            {% if forloop.first %}<td rowspan="{{ items|length }}" class="text-nowrap fw-medium">{{ day|date:'d.m.Y, D' }}</td>{% endif %}
+            <td class="text-nowrap">{{ h.starts_at|time:'H:i' }}</td>
+            <td class="small"><a href="{% url 'property-lawsuit-detail' h.lawsuit_id %}">{{ h.lawsuit.case_number|default:h.lawsuit.number }}</a><div class="text-muted">{{ h.kind }}</div></td>
+            <td class="small">{{ h.lawsuit.defendant.name }}</td>
+            <td class="small">{{ h.get_instance_display }}{% if h.room %}, зал {{ h.room }}{% endif %}{% if h.judge %}<div class="text-muted">{{ h.judge }}</div>{% endif %}</td>
+            <td class="small">{{ h.lawsuit.lawyer.get_full_name|default:h.lawsuit.lawyer|default:"—" }}</td>
+            <td class="small">{{ h.result|default:"—"|truncatechars:80 }}</td>
+          </tr>
+          {% endfor %}
+        {% empty %}<tr><td colspan="7" class="text-muted">В этом месяце заседаний нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% if saumi_brief %}
+<div class="uzhv-card-fields">
+  {% for row in saumi_brief %}
+  <div class="uzhv-card-field{% if row.value|length > 42 %} is-wide{% endif %}">
+    <span{% if row.label == "Не проживать" %} title="Признак САУМИ DO_NOT_LIVE: объект отмечен как непригодный для проживания"{% endif %}>{{ row.label }}</span>
+    <b>{{ row.value }}</b>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

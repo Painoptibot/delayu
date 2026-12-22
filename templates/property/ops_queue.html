@@ -1,0 +1,90 @@
+{% extends layout_path %}
+{% load property_ui %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ page_title }}</h4>
+    <p class="text-muted mb-0">Единая очередь задач по реестру, доходам, контролю и взысканию.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if can_change %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="refresh"><button class="btn btn-outline-primary" type="submit"><i class="icon-base ri ri-refresh-line icon-18px me-1"></i>Обновить</button></form>
+    {% endif %}
+    {% if not egrn_mode %}<a class="btn btn-outline-secondary" href="{% url 'property-ops-egrn' %}">Сверка ЕГРН</a>{% else %}<a class="btn btn-outline-secondary" href="{% url 'property-ops-queue' %}">Вся очередь</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Открыто всего</div><h5 class="mb-0">{{ counts.total }}</h5></div></div></div>
+  {% for k in counts.kinds %}
+  {% if k.count %}
+  <div class="col-6 col-md-3 col-xl-2">
+    <a class="card h-100 text-reset {% if filters.kind == k.code %}border-primary{% endif %}" href="?kind={{ k.code }}&status={{ filters.status }}">
+      <div class="card-body py-3"><div class="text-muted small">{{ k.label }}</div><h6 class="mb-0">{{ k.count }}</h6></div>
+    </a>
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="f-kind">Вид</label>
+        <select class="form-select" id="f-kind" name="kind"><option value="">Все</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="f-status">Статус</label>
+        <select class="form-select" id="f-status" name="status"><option value="open" {% if filters.status == 'open' %}selected{% endif %}>К работе</option>{% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="f-mine">Исполнитель</label>
+        <select class="form-select" id="f-mine" name="mine"><option value="">Все</option><option value="1" {% if filters.mine %}selected{% endif %}>Мои</option></select></div>
+      <div class="col-md-3"><label class="form-label" for="f-q">Поиск</label><input class="form-control" id="f-q" name="q" value="{{ filters.q }}"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Приоритет</th><th>Вид</th><th>Заголовок</th><th>Срок</th><th>Исполнитель</th><th class="text-end">Действия</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="text-nowrap small">{{ r.get_priority_display }}</td>
+          <td class="small text-muted">{{ r.get_kind_display }}</td>
+          <td class="small">
+            {% if r.url %}<a href="{{ r.url }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}
+            {% if r.body %}<div class="text-muted">{{ r.body|truncatechars:120 }}</div>{% endif %}
+            {% if egrn_mode and r.exchange_id %}
+            <div class="mt-1"><a class="small" href="{% url 'property-integration' r.exchange_id %}">Карточка обмена</a>
+              {% if r.apply_url %} · <a class="small" href="{{ r.apply_url }}">Применить выписку</a>{% endif %}
+            </div>
+            {% endif %}
+          </td>
+          <td class="text-nowrap">{% if r.due_date %}{% deadline_badge r.due_date r.status "open in_progress" %}{% else %}—{% endif %}</td>
+          <td class="small">{% if r.assignee %}{{ r.assignee.get_full_name|default:r.assignee.username }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="text-end text-nowrap">
+            {% if r.allow_ops %}
+            <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="item" value="{{ r.pk }}">
+              {% if r.status == 'open' %}<button class="btn btn-sm btn-outline-primary" name="action" value="take" type="submit">В работу</button>{% endif %}
+              {% if r.kind == 'actual_use' %}<button class="btn btn-sm btn-primary" name="action" value="actual_use" type="submit">Оформить пользование</button>{% endif %}
+              {% if r.kind == 'free_fund' %}<button class="btn btn-sm btn-primary" name="action" value="to_trade" type="submit">В торги</button>{% endif %}
+              {% if r.kind == 'egrn_diff' %}<button class="btn btn-sm btn-primary" name="action" value="apply_egrn" type="submit">Внести в карточку</button>{% endif %}
+              {% if r.kind == 'contract_gap' %}<button class="btn btn-sm btn-primary" name="action" value="claim" type="submit">Претензия</button>{% endif %}
+            </form>
+            {% if r.status == 'in_progress' %}
+            <form method="post" class="d-inline-flex gap-1 align-items-center">{% csrf_token %}<input type="hidden" name="item" value="{{ r.pk }}"><input type="hidden" name="action" value="resolve"><input class="form-control form-control-sm" style="max-width:8rem" name="resolution" placeholder="Решение"><button class="btn btn-sm btn-success" type="submit">Закрыть</button></form>
+            {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Задач по условиям нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj %}{% include "property/_pagination.html" %}{% endif %}
+</div>
+{% endblock %}

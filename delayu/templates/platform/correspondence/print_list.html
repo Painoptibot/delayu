@@ -12,9 +12,21 @@
       {% for t in templates %}
       <tr>
         <td><code>{{ t.code }}</code></td>
-        <td>{{ t.name }}</td>
+        <td>{{ t.name }} <span class="badge bg-label-secondary">{{ t.get_output_format_display }}</span>{% if t.template_file %} <span class="badge bg-label-primary">файл</span>{% endif %}</td>
         <td>{% if t.is_active %}Да{% else %}Нет{% endif %}</td>
-        <td><a href="{% url 'platform-print-template-preview' t.pk %}">Предпросмотр</a></td>
+        <td class="text-end text-nowrap">
+          <div class="d-inline-flex gap-1">
+            <a href="{% url 'platform-print-template-preview' t.pk %}" class="btn btn-sm btn-outline-secondary">Предпросмотр</a>
+            {% if can_change %}<a href="{% url 'platform-print-template-edit' t.pk %}" class="btn btn-sm btn-outline-primary">Изменить</a>{% endif %}
+            {% if can_delete %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить шаблон «{{ t.name }}»? Документ по нему перестанет собираться.');">{% csrf_token %}
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="pk" value="{{ t.pk }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
       </tr>
       {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">Шаблонов нет</td></tr>{% endfor %}
     </tbody>

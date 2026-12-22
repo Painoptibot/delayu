@@ -7,26 +7,31 @@
 
 {% block vendor_css %}
 {{ block.super }}
+{% if show_chart %}
 <link rel="stylesheet" href="{% static 'vendor/libs/apex-charts/apex-charts.css' %}" />
+{% endif %}
 {% endblock vendor_css %}
 
 {% block vendor_js %}
 {{ block.super }}
+{% if show_chart %}
 <script src="{% static 'vendor/libs/apex-charts/apexcharts.js' %}"></script>
+{% endif %}
 {% endblock vendor_js %}
 
 {% block page_css %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'vendor/css/pages/cards-statistics.css' %}" />
-<link rel="stylesheet" href="{% static 'css/delayu-welcome-scene.css' %}" />
-<link rel="stylesheet" href="{% static 'css/delayu-home-widgets.css' %}?v=20261016c" />
+<link rel="stylesheet" href="{% static 'css/delayu-welcome-scene.css' %}?v=20261106a" />
+<link rel="stylesheet" href="{% static 'css/delayu-home-widgets.css' %}?v=20261107b" />
 {% endblock page_css %}
 
 {% block page_js %}
 {{ block.super }}
-<script>window.DELAYU_DASHBOARD = {{ dashboard_json|safe }};</script>
-<script src="{% static 'js/delayu-dashboard-analytics.js' %}"></script>
-<script src="{% static 'js/delayu-welcome-scene.js' %}"></script>
+<script src="{% static 'js/delayu-welcome-scene.js' %}?v=20261105d"></script>
+{% if show_chart %}
+<script>window.DELAYU_HOME_CHARTS = {{ dashboard_json|safe }};</script>
+<script src="{% static 'js/delayu-home-charts.js' %}?v=20261106g"></script>
+{% endif %}
 {% endblock page_js %}
 
 {% block content %}
@@ -36,417 +41,341 @@
 </div>
 {% else %}
 
-<div class="row g-6">
-  <div class="col-md-12 col-xxl-8">
-    <div class="card">
-      <div class="card-body delayu-welcome-card pb-2">
-        <div class="row g-3 align-items-start">
-          <div class="col-lg-6">
-            <h4 class="card-title mb-3 mb-lg-4">Добро пожаловать, <span class="fw-bold">{{ request.user.first_name|default:request.user.username }}</span>!</h4>
-            <p class="mb-0">Сводка по платформе «ДелаЮ» — {{ active_membership.subsystem.name }}.</p>
-            <p class="mb-0 text-body-secondary small">Показатели и графики за последние 30 дней по данным вашего контура.</p>
-          </div>
-          <div class="col-lg-6 delayu-welcome-card__visual">
-            <div class="d-flex flex-wrap gap-2 mb-2 delayu-welcome-card__actions">
-              <a href="{% url 'platform-cabinet' %}" class="btn btn-primary btn-sm">Личный кабинет</a>
-              {% if active_membership.subsystem.code == "uzhv" %}
-              <a href="{% url 'uzhv-hub' %}" class="btn btn-outline-primary btn-sm">Обзор АИС УЖВ</a>
-              {% endif %}
-              <a href="{% url 'platform-dashboard' %}" class="btn btn-outline-secondary btn-sm">Аналитика</a>
-            </div>
-            <div class="delayu-welcome-scene-host d-flex justify-content-center justify-content-lg-end">
-              {% include "partials/delayu_welcome_scene.html" %}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xxl-2 col-sm-6">
-    <div class="card h-100">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-          <div class="avatar">
-            <div class="avatar-initial bg-label-primary rounded-3">
-              <i class="icon-base ri ri-folder-3-line icon-24px"></i>
-            </div>
-          </div>
-          {% if kpi.cases_overdue %}
-          <span class="badge bg-label-danger rounded-pill">{{ kpi.cases_overdue }} проср.</span>
-          {% endif %}
-        </div>
-        <div class="card-info mt-5">
-          <h5 class="mb-1">{{ stats.cases }}</h5>
-          <p class="mb-0">Активных дел</p>
-          <a href="{% url 'platform-cases' %}" class="badge bg-label-secondary rounded-pill text-decoration-none mt-2">Реестр дел</a>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xxl-2 col-sm-6">
-    <div class="card h-100">
-      <div class="card-header pb-0">
-        <div class="d-flex align-items-center mb-1 flex-wrap">
-          <h5 class="mb-0 me-1">{{ weekly_summary.new_cases_week }}</h5>
-        </div>
-        <span class="d-block card-subtitle">Новых дел за 7 дней</span>
-      </div>
-      <div class="card-body">
-        <div id="sessions"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-xxl-8">
-    <div class="card h-100">
-      <div class="row row-bordered g-0 h-100">
-        <div class="col-md-7 col-12 order-2 order-md-0">
-          <div class="card-header">
-            <h5 class="mb-0">Задачи по исполнителям</h5>
-          </div>
-          <div class="card-body">
-            <div id="totalTransactionChart"></div>
-          </div>
-        </div>
-        <div class="col-md-5 col-12">
-          <div class="card-header">
-            <h5 class="mb-1">Сводка контура</h5>
-            <p class="mb-0 card-subtitle">Текущие показатели подсистемы</p>
-          </div>
-          <div class="card-body pt-4">
-            <div class="row">
-              <div class="col-6 border-end">
-                <div class="d-flex flex-column align-items-center text-center px-2">
-                  <div class="avatar">
-                    <div class="avatar-initial bg-label-success rounded-3">
-                      <i class="icon-base ri ri-folder-add-line icon-24px"></i>
-                    </div>
-                  </div>
-                  <p class="mt-3 mb-1">За неделю</p>
-                  <h6 class="mb-0">{{ weekly_summary.new_cases_week }}</h6>
-                  <small class="text-muted">новых дел</small>
-                </div>
-              </div>
-              <div class="col-6">
-                <div class="d-flex flex-column align-items-center text-center px-2">
-                  <div class="avatar">
-                    <div class="avatar-initial bg-label-danger rounded-3">
-                      <i class="icon-base ri ri-alarm-warning-line icon-24px"></i>
-                    </div>
-                  </div>
-                  <p class="mt-3 mb-1">Просрочено</p>
-                  <h6 class="mb-0 text-danger">{{ weekly_summary.overdue_cases }}</h6>
-                  <small class="text-muted">дел</small>
-                </div>
-              </div>
-            </div>
-            <hr class="my-4" />
-            <div class="d-flex justify-content-around align-items-center flex-wrap gap-2">
-              <div>
-                <p class="mb-1">С исполнителем</p>
-                <h6 class="mb-0">{{ quality.assignee_fill_pct|default:"0" }}%</h6>
-              </div>
-              <div>
-                <a href="{% url 'platform-overdue' %}" class="btn btn-primary btn-sm">Мониторинг сроков</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-xxl-4 col-md-6">
-    <div class="card h-100">
-      <div class="card-header">
-        <h5 class="mb-1">Нагрузка по направлениям</h5>
-      </div>
-      <div class="card-body">
-        <div id="performanceChart"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-md-6 col-xxl-4">
-    <div class="card h-100">
-      <div class="card-header d-flex align-items-center justify-content-between">
-        <h5 class="card-title m-0 me-2">Сводка по направлениям</h5>
-      </div>
-      <div class="d-flex justify-content-between p-4 border-bottom">
-        <p class="mb-0 fs-xsmall">НАПРАВЛЕНИЕ</p>
-        <p class="mb-0 fs-xsmall">КОЛИЧЕСТВО</p>
-      </div>
-      <div class="card-body">
-        <ul class="p-0 m-0">
-          {% for row in module_breakdown %}
-          <li class="d-flex align-items-center{% if not forloop.last %} mb-4{% endif %}">
-            <div class="avatar avatar-md flex-shrink-0 me-3">
-              <div class="avatar-initial bg-label-{{ row.color }} rounded-3">
-                <i class="icon-base {{ row.icon }} icon-24px"></i>
-              </div>
-            </div>
-            <div class="d-flex w-100 flex-wrap align-items-center justify-content-between gap-2">
-              <div class="me-2">
-                <h6 class="mb-0">{{ row.title }}</h6>
-                <small class="text-muted">{{ row.subtitle }}</small>
-              </div>
-              <div class="badge bg-label-{{ row.color }} rounded-pill">{{ row.count }}</div>
-            </div>
-          </li>
-          {% empty %}
-          <li class="text-muted">Нет данных по контуру</li>
+<div class="delayu-home-desk">
+  <section class="delayu-home-band delayu-welcome-card">
+    <div class="delayu-home-band__copy">
+      <p class="delayu-home-kicker">{{ home_date }}</p>
+      <h2 class="delayu-home-title">{{ welcome.greeting }}, {{ welcome.name }}!</h2>
+      {% if welcome.role %}<p class="delayu-home-role">{{ welcome.role }}</p>{% endif %}
+      <p class="delayu-home-lead delayu-home-lead--{{ welcome.kind }}">{{ welcome.work }}</p>
+      {% if welcome.nearest %}
+      <a class="delayu-home-duecard" href="{{ welcome.nearest.url }}">
+        <span class="delayu-home-duecard__body">
+          <span class="delayu-home-duecard__kicker">Ближайший срок</span>
+          <span class="delayu-home-duecard__title">{{ welcome.nearest.title }}</span>
+        </span>
+        <span class="delayu-home-duecard__when">{{ welcome.nearest.when }}</span>
+      </a>
+      {% endif %}
+      {% if welcome.resume %}
+      <p class="delayu-home-next"><a class="delayu-home-resume" href="{{ welcome.resume.url }}">Вернуться: {{ welcome.resume.label }}</a></p>
+      {% endif %}
+      {% if welcome.empty_action %}
+      <p class="delayu-home-next"><a class="btn btn-sm btn-primary" href="{% url welcome.empty_action.url_name %}">{{ welcome.empty_action.label }}</a></p>
+      {% endif %}
+      {% if welcome.health_ok %}
+      <p class="delayu-home-health">Контур в норме</p>
+      {% else %}
+      <p class="delayu-home-health"><a href="{% url 'platform-health' %}">Контур требует внимания</a>{% if welcome.health_problems %}: {{ welcome.health_problems }}{% endif %}</p>
+      {% endif %}
+      <div class="delayu-home-toolbar">
+        <span class="delayu-home-scope-wrap">
+          <span class="delayu-home-scope">
+            <a href="{% url 'platform-home' %}?scope=mine" class="{% if home_scope == 'mine' %}is-on{% endif %}">Только мои</a>
+            <a href="{% url 'platform-home' %}?scope=contour" class="{% if home_scope == 'contour' %}is-on{% endif %}">Весь контур</a>
+          </span>
+          <p class="delayu-home-scope-note">«Только мои» — ваши записи. «Весь контур» — цифры, срок и очередь всех сотрудников.</p>
+        </span>
+        <span class="delayu-home-links">
+          {% for link in welcome.links %}
+          <a class="delayu-home-pill" href="{% url link.url_name %}">{{ link.label }}</a>
           {% endfor %}
-        </ul>
+        </span>
       </div>
     </div>
+    <div class="delayu-home-band__scene">
+      <div class="delayu-welcome-scene-host">
+        {% include "partials/delayu_welcome_scene.html" %}
+      </div>
+    </div>
+  </section>
+
+  <div class="row g-4">
+    {% for door in home_doors %}
+    <div class="{% if home_doors|length >= 4 %}col-sm-6 col-xl-3{% elif home_doors|length == 3 %}col-md-4{% else %}col-sm-6{% endif %}">
+      <a class="card card-border-shadow-{{ door.tone|default:'primary' }} h-100" href="{% url door.url_name %}">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-2">
+            <div class="avatar me-3">
+              <span class="avatar-initial rounded bg-label-{{ door.tone|default:'primary' }}">
+                <i class="ri {{ door.icon|default:'ri-dashboard-line' }} ri-24px"></i>
+              </span>
+            </div>
+            <h4 class="mb-0">{{ door.count }}</h4>
+          </div>
+          <p class="mb-0">{{ door.title }}</p>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
   </div>
 
-  <div class="col-md-6 col-xxl-4">
-    <div class="row g-4">
-      <div class="col-md-6 col-sm-6">
-        <div class="card h-100">
-          <div class="card-header pb-xl-8">
-            <h5 class="mb-0">{{ weekly_summary.new_cases_week }}</h5>
-            <span class="d-block card-subtitle">Новых дел за неделю</span>
-          </div>
-          <div class="card-body">
-            <div id="totalRevenue"></div>
-          </div>
+  {% if show_chart %}
+  <div class="row g-4">
+    {% if home_charts.donut %}
+    <div class="col-xl-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5 class="mb-1">{{ home_charts.donut.title }}</h5>
+          <p class="mb-0 card-subtitle">{{ home_charts.donut.subtitle }}</p>
         </div>
-      </div>
-      <div class="col-md-6 col-sm-6">
-        <div class="card h-100">
-          <div class="card-body">
-            <div class="avatar mb-4">
-              <div class="avatar-initial bg-label-success rounded-3">
-                <i class="icon-base ri ri-mail-line icon-24px"></i>
-              </div>
-            </div>
-            <div class="card-info">
-              <h5 class="mb-1">{{ stats.inbox }}</h5>
-              <p class="mb-0">Входящих в работе</p>
-              <a href="{% url 'platform-inbox' %}" class="badge bg-label-secondary rounded-pill text-decoration-none mt-2">Входящие</a>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-6 col-sm-6">
-        <div class="card h-100">
-          <div class="card-body">
-            <div class="avatar mb-4">
-              <div class="avatar-initial bg-label-info rounded-3">
-                <i class="icon-base ri ri-file-text-line icon-24px"></i>
-              </div>
-            </div>
-            <div class="card-info">
-              <h5 class="mb-1">{{ stats.documents }}</h5>
-              <p class="mb-0">Документов в делах</p>
-              <span class="badge bg-label-secondary rounded-pill mt-2">Актуальные версии</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-6 col-sm-6">
-        <div class="card h-100">
-          <div class="card-header pb-xl-7">
-            <h5 class="mb-0">{{ kpi.cases_done }}/{{ kpi.cases_total }}</h5>
-            <span class="d-block card-subtitle">Доля исполненных дел</span>
-          </div>
-          <div class="card-body pb-xl-8">
-            <div id="overviewChart" class="d-flex align-items-center"></div>
-          </div>
+        <div class="card-body">
+          <div id="delayuHomeDonut"></div>
         </div>
       </div>
     </div>
-  </div>
-
-  <div class="col-12 col-xxl-4 col-md-6">
-    <div class="card h-100">
-      <div class="card-header">
-        <h5 class="mb-1">Дела по статусам</h5>
-        <p class="mb-0 card-subtitle">Всего активных: {{ stats.cases }}</p>
-      </div>
-      <div class="card-body pb-1 px-0">
-        <div id="salesCountryChart"></div>
+    {% endif %}
+    {% if home_charts.area %}
+    <div class="col-xl-5">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5 class="mb-1">{{ home_charts.area.title }}</h5>
+          <p class="mb-0 card-subtitle">{{ home_charts.area.subtitle }}</p>
+        </div>
+        <div class="card-body">
+          <div id="delayuHomeArea"></div>
+        </div>
       </div>
     </div>
-  </div>
-
-  <div class="col-12 col-xxl-8">
-    <div class="card h-100">
-      <div class="card-header">
-        <h5 class="card-title mb-1">Очереди по модулям</h5>
-        <p class="card-subtitle mb-0">Последние записи в реестрах контура</p>
+    {% endif %}
+    {% if home_charts.radial %}
+    <div class="col-xl-3">
+      <div class="card h-100">
+        <div class="card-header pb-0">
+          <h5 class="mb-1">{{ home_charts.radial.label }}</h5>
+          <p class="mb-0 card-subtitle">{{ home_charts.radial.caption }}</p>
+        </div>
+        <div class="card-body d-flex flex-column">
+          <div id="delayuHomeRadial" class="flex-grow-1"></div>
+        </div>
       </div>
-      <div class="card-body pb-0">
-        <ul class="nav nav-tabs nav-tabs-widget pb-4 gap-2 mx-1 d-flex flex-wrap justify-content-start" role="tablist">
-          {% for tab in queue_tabs %}
-          <li class="nav-item home-queue-tab">
-            <a
-              href="javascript:void(0);"
-              class="nav-link btn{% if forloop.first %} active{% endif %} d-flex flex-column align-items-center justify-content-center"
-              role="tab"
-              data-bs-toggle="tab"
-              data-bs-target="#{{ tab.tab_id }}"
-              aria-controls="{{ tab.tab_id }}"
-              aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
-              title="{{ tab.label }}">
-              <div class="avatar avatar-sm">
-                <div class="avatar-initial bg-label-{{ tab.color }} rounded">
-                  <i class="icon-base ri {{ tab.icon }} icon-22px"></i>
-                </div>
-              </div>
-              <span class="home-queue-tab__label small mt-1">{{ tab.label }}</span>
-            </a>
-          </li>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if home_charts.facts %}
+  <div class="row g-4 delayu-home-facts">
+    {% for fact in home_charts.facts %}
+    <div class="col-sm-6 col-xl-3">
+      <a class="card card-border-shadow-{{ fact.tone }} h-100" href="{% url fact.url_name %}">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-2">
+            <div class="avatar me-3">
+              <span class="avatar-initial rounded bg-label-{{ fact.tone }}">
+                <i class="ri {{ fact.icon }} ri-24px"></i>
+              </span>
+            </div>
+            <h4 class="mb-0" data-count-up="{{ fact.count }}">{{ fact.count }}</h4>
+          </div>
+          <p class="mb-0">{{ fact.title }}</p>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if home_charts.meters or home_charts.contract_bars or home_charts.active_radial %}
+  <div class="row g-4">
+    {% if home_charts.meters %}
+    <div class="col-xl-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5 class="mb-1">Фонд</h5>
+          <p class="mb-0 card-subtitle">состояние домов и занятость помещений</p>
+        </div>
+        <div class="card-body">
+          {% for group in home_charts.meters %}
+          <p class="mb-2 fw-medium">{{ group.title }}</p>
+          {% for row in group.rows %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small mb-1">
+              <span>{{ row.title }}</span>
+              <span>{{ row.count }} · {{ row.share }}%</span>
+            </div>
+            <div class="delayu-home-meter">
+              <span class="is-{{ row.tone }}" style="--meter: {{ row.share }}%;"></span>
+            </div>
+          </div>
           {% endfor %}
-        </ul>
-      </div>
-      <div class="tab-content p-0">
-        {% for tab in queue_tabs %}
-        <div class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="{{ tab.tab_id }}" role="tabpanel">
-          <div class="table-responsive text-nowrap">
-            <table class="table border-top">
-              <thead>
-                <tr>
-                  <th class="bg-transparent border-bottom">Наименование</th>
-                  <th class="bg-transparent border-bottom">Статус</th>
-                  <th class="text-end bg-transparent border-bottom">{% if tab.label == "Задачи" %}Приоритет{% else %}Срок / дата{% endif %}</th>
-                  <th class="text-end bg-transparent border-bottom">{% if tab.label == "БПМ" %}Дело{% else %}Исполнитель{% endif %}</th>
-                </tr>
-              </thead>
-              <tbody class="table-border-bottom-0">
-                {% for row in tab.rows %}
-                <tr>
-                  <td>{{ row.title }}</td>
-                  <td>
-                    <div class="badge bg-label-{{ row.status_class }} rounded-pill">{{ row.status }}</div>
-                  </td>
-                  <td class="text-end fw-medium">{{ row.col3 }}</td>
-                  <td class="text-end fw-medium">{{ row.col4 }}</td>
-                </tr>
-                {% empty %}
-                <tr>
-                  <td colspan="4" class="text-muted py-4 text-center">Записей пока нет</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-xxl-4 col-md-6">
-    <div class="card h-100">
-      <div class="card-header">
-        <h5 class="mb-1">Динамика регистрации дел</h5>
-        <p class="mb-0 card-subtitle">За последние 30 дней</p>
-      </div>
-      <div class="card-body">
-        <div class="row mb-4">
-          <div class="col-6 d-flex align-items-center">
-            <div class="avatar">
-              <div class="avatar-initial bg-label-primary rounded">
-                <i class="icon-base ri ri-folder-add-line icon-24px"></i>
-              </div>
-            </div>
-            <div class="ms-3 d-flex flex-column">
-              <p class="mb-0">Новых за неделю</p>
-              <h6 class="mb-0">{{ weekly_summary.new_cases_week }}</h6>
-            </div>
-          </div>
-          <div class="col-6 d-flex align-items-center">
-            <div class="avatar">
-              <div class="avatar-initial bg-label-warning rounded">
-                <i class="icon-base ri ri-alarm-warning-line icon-24px"></i>
-              </div>
-            </div>
-            <div class="ms-3 d-flex flex-column">
-              <p class="mb-0">Просрочено</p>
-              <h6 class="mb-0">{{ weekly_summary.overdue_cases }}</h6>
-            </div>
-          </div>
-        </div>
-        <div id="weeklySalesChart"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-xxl-4 col-md-6">
-    <div class="card h-100">
-      <div class="card-header">
-        <h5 class="mb-1">Приоритет открытых задач</h5>
-        <p class="mb-0 card-subtitle">Всего открытых: {{ stats.tasks }}</p>
-      </div>
-      <div class="card-body pt-xl-5">
-        <div id="visitsByDayChart"></div>
-        <div class="d-flex justify-content-between mt-4">
-          <div>
-            <h6 class="mb-0">Просроченных задач</h6>
-            <p class="mb-0 small text-muted">{{ kpi.tasks_overdue }} из {{ stats.tasks }}</p>
-          </div>
-          <a href="{% url 'platform-kanban' %}" class="avatar text-decoration-none">
-            <div class="avatar-initial bg-label-warning rounded">
-              <i class="icon-base ri ri-arrow-right-s-line icon-24px scaleX-n1-rtl"></i>
-            </div>
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-xxl-8">
-    <div class="card h-100">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">Лента активности</h5>
-        <a href="{% url 'platform-activity' %}" class="btn btn-sm btn-link">Вся лента</a>
-      </div>
-      <div class="card-body pt-2">
-        <ul class="timeline card-timeline mb-0">
-          {% for ev in activity_feed %}
-          <li class="timeline-item timeline-item-transparent">
-            <span class="timeline-point timeline-point-{% cycle 'primary' 'success' 'info' 'warning' %}"></span>
-            <div class="timeline-event">
-              <div class="timeline-header mb-2">
-                <h6 class="mb-0">{{ ev.verb }}</h6>
-                <small class="text-body-secondary">{{ ev.created_at|date:"d.m.Y H:i" }}</small>
-              </div>
-              <p class="mb-1">{{ ev.target_repr }}</p>
-              {% if ev.actor %}
-              <small class="text-muted">{{ ev.actor.get_full_name|default:ev.actor.username }}</small>
-              {% endif %}
-            </div>
-          </li>
-          {% empty %}
-          <li class="text-muted py-3">Событий в контуре пока нет. Действия по делам и документам появятся здесь автоматически.</li>
           {% endfor %}
-        </ul>
+        </div>
       </div>
     </div>
+    {% endif %}
+    {% if home_charts.contract_bars %}
+    <div class="col-xl-5">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5 class="mb-1">{{ home_charts.contract_bars.title }}</h5>
+          <p class="mb-0 card-subtitle">{{ home_charts.contract_bars.subtitle }}</p>
+        </div>
+        <div class="card-body">
+          <div id="delayuHomeContracts"></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    {% if home_charts.active_radial %}
+    <div class="col-xl-3">
+      <div class="card h-100">
+        <div class="card-header pb-0">
+          <h5 class="mb-1">{{ home_charts.active_radial.label }}</h5>
+          <p class="mb-0 card-subtitle">{{ home_charts.active_radial.caption }}</p>
+        </div>
+        <div class="card-body">
+          <div id="delayuHomeActive"></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
   </div>
+  {% endif %}
+
+  {% if home_charts.visit_columns or home_charts.conclusion_donut or home_charts.decade_columns %}
+  <div class="row g-4">
+    {% if home_charts.visit_columns %}
+    <div class="col-xl-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5 class="mb-1">{{ home_charts.visit_columns.title }}</h5>
+          <p class="mb-0 card-subtitle">{{ home_charts.visit_columns.subtitle }}</p>
+        </div>
+        <div class="card-body">
+          <div id="delayuHomeVisits"></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    {% if home_charts.conclusion_donut %}
+    <div class="col-xl-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5 class="mb-1">{{ home_charts.conclusion_donut.title }}</h5>
+          <p class="mb-0 card-subtitle">{{ home_charts.conclusion_donut.subtitle }}</p>
+        </div>
+        <div class="card-body">
+          <div id="delayuHomeConclusions"></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    {% if home_charts.decade_columns %}
+    <div class="col-xl-4">
+      <div class="card h-100">
+        <div class="card-header">
+          <h5 class="mb-1">{{ home_charts.decade_columns.title }}</h5>
+          <p class="mb-0 card-subtitle">{{ home_charts.decade_columns.subtitle }}</p>
+        </div>
+        <div class="card-body">
+          <div id="delayuHomeDecades"></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
 
   {% if overdue_cases %}
-  <div class="col-12 col-xxl-4">
-    <div class="card h-100 border-danger">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0 text-danger">Просроченные дела</h5>
-        <a href="{% url 'platform-overdue' %}" class="btn btn-sm btn-outline-danger">Все</a>
-      </div>
-      <ul class="list-group list-group-flush">
-        {% for c in overdue_cases %}
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          <a href="{% url 'platform-case-detail' c.pk %}">{{ c.number }} — {{ c.title|truncatechars:40 }}</a>
-          <span class="small text-danger">{{ c.due_date|date:"d.m.Y" }}</span>
-        </li>
-        {% endfor %}
-      </ul>
+  <section class="delayu-home-overdue">
+    <div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
+      <h3 class="h6 mb-0">Просрочено</h3>
+      <a href="{% url 'platform-overdue' %}">Все</a>
     </div>
-  </div>
+    <div class="delayu-home-table">
+      {% for c in overdue_cases %}
+      <a class="delayu-home-row" href="{% url 'platform-case-detail' c.pk %}">
+        <span>{{ c.number }}</span>
+        <span>{{ c.title|truncatechars:72 }}</span>
+        <span>Просрочено</span>
+        <span class="delayu-home-due is-late">{{ c.due_date|date:"d.m.Y" }}</span>
+        <span></span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if queue_has_rows %}
+  <section>
+    <h3 class="h5 mb-3">{{ home_title }}</h3>
+    <ul class="nav delayu-home-tabs" role="tablist">
+      {% for tab in queue_tabs %}
+      <li class="nav-item">
+        <a
+          href="javascript:void(0);"
+          class="nav-link{% if forloop.first %} active{% endif %}"
+          role="tab"
+          data-bs-toggle="tab"
+          data-bs-target="#{{ tab.tab_id }}"
+          aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">{{ tab.label }} {{ tab.rows|length }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="tab-content">
+      {% for tab in queue_tabs %}
+      <div class="tab-pane fade{% if forloop.first %} show active{% endif %}" id="{{ tab.tab_id }}" role="tabpanel">
+        <div class="delayu-home-table">
+          <div class="delayu-home-row delayu-home-row--head">
+            <span>Номер</span>
+            <span>Тема</span>
+            <span>Статус</span>
+            <span>Срок</span>
+            <span></span>
+          </div>
+          {% for row in tab.rows %}
+          <div class="delayu-home-row">
+            {% if row.url %}
+            <a href="{{ row.url }}">{{ row.number|default:"—" }}</a>
+            <a href="{{ row.url }}">{{ row.subject }}</a>
+            {% else %}
+            <span>{{ row.number|default:"—" }}</span>
+            <span>{{ row.subject }}</span>
+            {% endif %}
+            <span>{{ row.status }}</span>
+            <span class="delayu-home-due{% if row.overdue %} is-late{% endif %}">{{ row.due|default:"—" }}</span>
+            {% if row.claim %}
+            <form method="post" action="{% url 'platform-home-claim' row.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="scope" value="{{ home_scope }}">
+              <button type="submit" class="btn btn-sm btn-outline-primary">Взять в работу</button>
+            </form>
+            {% else %}
+            <span></span>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  <p class="delayu-home-quiet mb-0">
+    {% if home_scope == "mine" %}Вам ничего не назначено.{% else %}В очередях записей нет.{% endif %}
+  </p>
+  {% endif %}
+
+  {% if activity_feed %}
+  <section>
+    <div class="d-flex justify-content-between align-items-baseline mb-2">
+      <h3 class="h6 mb-0">Лента</h3>
+      <a href="{% url 'platform-activity' %}">Вся лента</a>
+    </div>
+    <ul class="list-unstyled mb-0">
+      {% for ev in activity_feed %}
+      <li class="py-2 border-top">
+        <div class="d-flex justify-content-between gap-3">
+          <strong>{{ ev.label }}{% if ev.count > 1 %} × {{ ev.count }}{% endif %}</strong>
+          <span class="text-muted">{{ ev.when|date:"j E" }}</span>
+        </div>
+        {% if ev.target %}<div>{{ ev.target }}</div>{% endif %}
+        {% if ev.actor %}<small class="text-muted">{{ ev.actor }}</small>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% endif %}
 </div>
 {% endif %}

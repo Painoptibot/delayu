@@ -1,0 +1,94 @@
+{% extends layout_path %}
+
+{% block title %}Заявка № {{ req.number }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="small text-muted mb-1"><a href="{% url 'property-holder-requests' %}">← Заявки</a></div>
+    <h4 class="mb-1">Заявка № {{ req.number }} · {{ req.get_kind_display|lower }}</h4>
+    <p class="text-muted mb-0">{{ req.holder }}{% if req.holder.inn %} (ИНН {{ req.holder.inn }}){% endif %} · подана {{ req.created_at|date:'d.m.Y H:i' }}{% if req.author %}, {{ req.author.get_full_name|default:req.author.username }}{% endif %}
+      <span class="badge ms-1 {% if req.status == 'accepted' %}bg-label-success{% elif req.status == 'rejected' %}bg-label-warning{% elif req.status == 'withdrawn' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ req.get_status_display }}</span></p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if req.object %}
+    <a class="btn btn-outline-primary" href="{% url 'property-cabinet-object' req.object.pk %}">Объект {{ req.object.reg_number }}</a>
+    {% if can_registry %}<a class="btn btn-outline-primary" href="{% url 'property-object-detail' req.object.pk %}?tab=history">История в реестре</a>{% endif %}
+    {% endif %}
+    {% if can_withdraw %}
+    <form method="post" onsubmit="return confirm('Отозвать заявку?')">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><button class="btn btn-outline-secondary" type="submit">Отозвать</button></form>
+    {% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+{% if req.status == 'accepted' %}
+<div class="alert alert-success">Принята {{ req.reviewed_at|date:'d.m.Y H:i' }}{% if req.reviewer %}, {{ req.reviewer.get_full_name|default:req.reviewer.username }}{% endif %}. Сведения внесены в реестр{% if req.basis %} на основании: {{ req.basis }}{% endif %}.{% if req.result_object %} Объекту присвоен реестровый номер <a href="{% url 'property-cabinet-object' req.result_object.pk %}">{{ req.result_object.reg_number }}</a>.{% endif %}{% if req.review_comment %}<div class="mt-1">{{ req.review_comment }}</div>{% endif %}</div>
+{% elif req.status == 'rejected' %}
+<div class="alert alert-warning">Отклонена {{ req.reviewed_at|date:'d.m.Y H:i' }}{% if req.reviewer %}, {{ req.reviewer.get_full_name|default:req.reviewer.username }}{% endif %}: {{ req.review_comment }}</div>
+{% elif req.status == 'withdrawn' %}
+<div class="alert alert-secondary">Отозвана балансодержателем {{ req.reviewed_at|date:'d.m.Y H:i' }}.</div>
+{% endif %}
+{% if stale %}
+<div class="alert alert-warning">После подачи заявки сведения реестра по отмеченным полям изменились — сверьте столбец «Сейчас в реестре».</div>
+{% endif %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">{% if req.kind == 'new' %}Сведения о новом объекте{% else %}Было / стало{% endif %}</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>{% if req.kind == 'value' %}Объект, вид стоимости{% else %}Сведения{% endif %}</th>{% if req.kind != 'new' %}<th>Было</th>{% endif %}<th>{% if req.kind == 'new' %}Значение{% else %}Стало{% endif %}</th>{% if stale %}<th>Сейчас в реестре</th>{% endif %}</tr></thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              <td class="small">{{ row.label }}</td>
+              {% if req.kind != 'new' %}<td class="small text-muted">{{ row.old }}</td>{% endif %}
+              <td class="small fw-medium">{{ row.new }}</td>
+              {% if stale %}<td class="small {% if row.current is not None %}text-warning{% endif %}">{% if row.current is not None %}{{ row.current }}{% endif %}</td>{% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if can_review %}
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Решение департамента</h6></div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          <label class="form-label" for="review-comment">Комментарий (для отклонения — обязательно)</label>
+          <textarea class="form-control mb-3" id="review-comment" name="comment" rows="3"></textarea>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit" name="action" value="accept">Принять и внести в реестр</button>
+            <button class="btn btn-outline-danger" type="submit" name="action" value="reject">Отклонить</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-xl-4">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Реквизиты заявки</h6></div>
+      <div class="card-body">
+        <dl class="row mb-0 small">
+          <dt class="col-5 text-muted fw-normal">{% if req.kind == 'disposal' %}Дата выбытия{% elif req.kind == 'new' %}Принят к учёту{% elif req.kind == 'value' %}Стоимость на дату{% else %}Действует с{% endif %}</dt><dd class="col-7">{{ req.effective_date|date:'d.m.Y' }}</dd>
+          {% if object_kind_label %}<dt class="col-5 text-muted fw-normal">Вид объекта</dt><dd class="col-7">{{ object_kind_label }}</dd>{% endif %}
+          {% if right_kind_label %}<dt class="col-5 text-muted fw-normal">Вид права</dt><dd class="col-7">{{ right_kind_label }}</dd>{% endif %}
+          {% if disposal_label %}<dt class="col-5 text-muted fw-normal">Основание выбытия</dt><dd class="col-7">{{ disposal_label }}</dd>{% endif %}
+          <dt class="col-5 text-muted fw-normal">Документ-основание</dt><dd class="col-7">{{ basis_kind_label }} № {{ req.basis_number }} от {{ req.basis_date|date:'d.m.Y' }}{% if req.basis_title %}<div class="text-muted">{{ req.basis_title }}</div>{% endif %}</dd>
+          {% if req.comment %}<dt class="col-5 text-muted fw-normal">Пояснение</dt><dd class="col-7">{{ req.comment|linebreaksbr }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Файлы</h6></div>
+      <ul class="list-group list-group-flush">
+        {% if req.source_file %}<li class="list-group-item small"><a href="?download={{ req.source_file.pk }}">{{ req.source_file.title }}</a> <span class="text-muted">— загруженная таблица</span></li>{% endif %}
+        {% for f in files %}<li class="list-group-item small"><a href="?download={{ f.pk }}">{{ f.title }}</a></li>{% empty %}{% if not req.source_file %}<li class="list-group-item small text-muted">Файлов нет.</li>{% endif %}{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

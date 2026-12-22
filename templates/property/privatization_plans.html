@@ -1,0 +1,55 @@
+{% extends layout_path %}
+
+{% block title %}Прогнозные планы приватизации — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Прогнозные планы приватизации</h4>
+    <p class="text-muted mb-0">Статья 10 Федерального закона № 178-ФЗ: план на срок до трёх лет, способы приватизации, отчёт о результатах.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-auctions' %}">Торги</a>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Объектов в плане текущего года</div><h5 class="mb-0">{{ summary.plan_total }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Приватизировано в этом году</div><h5 class="mb-0">{{ summary.sold_year }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Поступления в этом году, руб.</div><h5 class="mb-0">{{ summary.income_year|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Истёк срок ответа арендатора</div><h5 class="mb-0">{{ summary.offers_overdue }}</h5></div></div></div>
+</div>
+
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>План</th><th>Статус</th><th>Утверждён</th><th>Объектов</th><th>Приватизировано</th><th>Поступления, руб.</th></tr></thead>
+      <tbody>
+        {% for p in plans %}
+        <tr>
+          <td><a href="{% url 'property-privatization-plan' p.pk %}">{{ p }}</a><div class="small text-muted">{{ p.title }}</div></td>
+          <td><span class="badge bg-label-primary">{{ p.get_status_display }}</span></td>
+          <td class="small">{% if p.approval_number %}№ {{ p.approval_number }} от {{ p.approval_date|date:'d.m.Y' }}{% else %}—{% endif %}</td>
+          <td>{{ p.n }}</td><td>{{ p.sold }}</td><td>{{ p.income|default:0|floatformat:2 }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Планов нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_create %}
+<div class="card">
+  <div class="card-header"><h6 class="mb-0">Новый план</h6></div>
+  <div class="card-body">
+    <form method="post" class="row g-3 align-items-end">
+      {% csrf_token %}
+      {% include "property/_field.html" with field=form.year_from col="col-md-2" %}
+      {% include "property/_field.html" with field=form.year_to col="col-md-2" %}
+      {% include "property/_field.html" with field=form.title col="col-md-5" %}
+      {% include "property/_field.html" with field=form.expected_income col="col-md-3" %}
+      <div class="col-12"><button class="btn btn-primary" type="submit">Создать план</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

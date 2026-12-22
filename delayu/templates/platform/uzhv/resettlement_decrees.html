@@ -1,0 +1,48 @@
+{% extends "platform/_page.html" %}
+{% block title %}Постановления по аварийности{% endblock %}
+{% block header_actions %}
+<a href="{% url 'uzhv-resettlement' %}" class="btn btn-outline-secondary btn-sm">← Расселение</a>
+<form method="get" class="d-flex gap-2 uzhv-filter-form">
+  <input type="search" name="q" value="{{ filter_q }}" class="form-control form-control-sm" placeholder="Номер, дата, название…">
+</form>
+{% endblock %}
+{% block card_body %}
+<p class="text-muted small">Акты, которыми дома признаны аварийными или включены в переселение. Раздел модуля переселения из аварийного жилья.</p>
+<div class="table-responsive uzhv-table-wrap">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr>
+        <th>Вид</th>
+        <th>Акт</th>
+        <th>Название</th>
+        <th>Домов</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in decrees %}
+      <tr>
+        <td>{{ row.kind_label }}</td>
+        <td>
+          {% if row.document_id %}
+          <a href="{% url 'uzhv-document-detail' row.document_id %}"><strong>{{ row.label }}</strong></a>
+          {% else %}
+          <strong>{{ row.label }}</strong>
+          {% endif %}
+        </td>
+        <td class="small">{{ row.title|default:"—"|truncatechars:90 }}</td>
+        <td><a href="{% url 'uzhv-resettlement' %}?act={{ row.number|urlencode }}">{{ row.house_count }}</a></td>
+        <td class="text-end">
+          {% if row.document_id %}
+          <a href="{% url 'uzhv-document-detail' row.document_id %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Карточка акта"><i class="icon-base ri ri-eye-line icon-20px"></i></a>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="text-muted text-center py-4">Постановлений по аварийности нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "platform/uzhv/_pagination.html" %}
+{% endblock %}

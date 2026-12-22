@@ -21,3 +21,29 @@
 [data-bs-theme="dark"] .menu-item--subsystem.active.open > .menu-link.menu-toggle {
   background-color: rgba(255, 255, 255, 0.09);
 }
+
+.menu-item--empty > .menu-link,
+.menu-item--empty > .menu-link div,
+.menu-item--empty > .menu-link .menu-icon {
+  color: rgba(38, 43, 67, 0.38);
+}
+
+.menu-item--empty > .menu-link {
+  background-color: rgba(38, 43, 67, 0.02);
+}
+
+.menu-item--empty.active > .menu-link,
+.menu-item--empty.active > .menu-link div,
+.menu-item--empty.active > .menu-link .menu-icon {
+  color: rgba(38, 43, 67, 0.55);
+}
+
+[data-bs-theme="dark"] .menu-item--empty > .menu-link,
+[data-bs-theme="dark"] .menu-item--empty > .menu-link div,
+[data-bs-theme="dark"] .menu-item--empty > .menu-link .menu-icon {
+  color: rgba(255, 255, 255, 0.38);
+}
+
+[data-bs-theme="dark"] .menu-item--empty > .menu-link {
+  background-color: rgba(255, 255, 255, 0.02);
+}

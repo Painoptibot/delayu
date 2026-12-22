@@ -1,10 +1,12 @@
 """Глобальный поиск по сущностям АИС УЖВ (Ctrl+K)."""
 from django.db.models import Q
+from django.urls import reverse
 
 from delayu.models_uzhv import (
     HousingAppeal,
     HousingCitizen,
     HousingContract,
+    HousingContractVisit,
     HousingCourtCase,
     HousingInspection,
     HousingInspectionOrder,
@@ -14,6 +16,7 @@ from delayu.models_uzhv import (
     MunicipalBuilding,
 )
 from delayu.services.privacy import mask_value, user_may_view_pii
+from delayu.services.uzhv_roles import url_in_department
 
 UZHV_SEARCH_TYPES = (
     ("uzhv_case", HousingQueueCase, "Учётное дело", "uzhv-cases"),
@@ -21,6 +24,7 @@ UZHV_SEARCH_TYPES = (
     ("uzhv_appeal", HousingAppeal, "Обращение", "uzhv-appeals"),
     ("uzhv_building", MunicipalBuilding, "МКД", "uzhv-fund"),
     ("uzhv_contract", HousingContract, "Договор", "uzhv-contracts"),
+    ("uzhv_visit", HousingContractVisit, "Обращение за договором", "uzhv-contract-visits"),
     ("uzhv_inspection", HousingInspection, "Проверка", "uzhv-inspections"),
     ("uzhv_inspection_order", HousingInspectionOrder, "Предписание на проверку", "uzhv-inspection-order-edit"),
     ("uzhv_prescription", HousingPrescription, "Предписание", "uzhv-prescriptions"),
@@ -98,8 +102,20 @@ def _filter_qs(kind: str, qs, q: str):
         return qs.filter(Q(address__icontains=q) | Q(cadastral_number__icontains=q))
     if kind == "uzhv_contract":
         return qs.filter(
-            Q(contract_number__icontains=q) | Q(citizen__last_name__icontains=q)
+            Q(contract_number__icontains=q)
+            | Q(incoming_number__icontains=q)
+            | Q(mfc_number__icontains=q)
+            | Q(citizen__last_name__icontains=q)
+            | Q(premise__privatization_family__last_name__icontains=q)
         ).select_related("citizen")
+    if kind == "uzhv_visit":
+        return qs.filter(
+            Q(applicant_name__icontains=q)
+            | Q(address__icontains=q)
+            | Q(executor__icontains=q)
+            | Q(result__icontains=q)
+            | Q(requisites__icontains=q)
+        )
     if kind == "uzhv_inspection":
         return qs.filter(
             Q(inspection_number__icontains=q)
@@ -148,6 +164,8 @@ def _title(kind: str, obj, *, allow_pii: bool) -> str:
     if kind == "uzhv_contract":
         name = _display_name(obj.citizen.full_name, allow_pii=allow_pii)
         return f"{obj.contract_number} — {name}"
+    if kind == "uzhv_visit":
+        return f"{obj.applicant_name} — {obj.address[:60]}"
     if kind == "uzhv_inspection":
         addr = obj.building.address if obj.building_id else obj.counterparty_name
         return f"{obj.inspection_number} — {addr[:60]}"
@@ -163,6 +181,17 @@ def _title(kind: str, obj, *, allow_pii: bool) -> str:
     return str(obj)
 
 
+def _search_role(user) -> str:
+    if user is None or not getattr(user, "is_authenticated", False):
+        return ""
+    from delayu.menu import get_active_membership
+
+    membership = get_active_membership(user)
+    if membership is None:
+        return ""
+    return getattr(getattr(membership, "role", None), "code", "") or ""
+
+
 def uzhv_global_search(subsystem, query: str, *, limit: int = 20, user=None):
     type_filter, q = parse_uzhv_search_query(query)
     if len(q) < 2 and not type_filter:
@@ -170,6 +199,7 @@ def uzhv_global_search(subsystem, query: str, *, limit: int = 20, user=None):
     if len(q) < 2:
         return []
     allow_pii = user_may_view_pii(user) if user else False
+    role_code = _search_role(user)
     types = UZHV_SEARCH_TYPES
     if type_filter:
         types = [t for t in UZHV_SEARCH_TYPES if t[0] == type_filter]
@@ -185,6 +215,21 @@ def uzhv_global_search(subsystem, query: str, *, limit: int = 20, user=None):
         else:
             qs = model.objects.filter(subsystem=subsystem)
         qs = _filter_qs(kind, qs, q)
+        if not url_in_department(role_code, url_name):
+            if kind == "uzhv_building" and url_in_department(role_code, "uzhv-contract-privatization"):
+                from urllib.parse import quote
+
+                for obj in qs[:per_type]:
+                    results.append(
+                        {
+                            "type": kind,
+                            "type_label": label,
+                            "id": obj.pk,
+                            "title": _title(kind, obj, allow_pii=allow_pii),
+                            "url": reverse("uzhv-contract-privatization") + "?address=" + quote(obj.address or ""),
+                        }
+                    )
+            continue
         for obj in qs[:per_type]:
             results.append(
                 {
@@ -198,4 +243,23 @@ def uzhv_global_search(subsystem, query: str, *, limit: int = 20, user=None):
             )
         if len(results) >= limit:
             break
+    if not type_filter and not any(item["type"] == "uzhv_visit" for item in results):
+        results = results[: max(limit - 2, 0)]
+        visit_qs = _filter_qs(
+            "uzhv_visit",
+            HousingContractVisit.objects.filter(subsystem=subsystem),
+            q,
+        )
+        if url_in_department(role_code, "uzhv-contract-visits"):
+            for obj in visit_qs[:2]:
+                results.append(
+                    {
+                        "type": "uzhv_visit",
+                        "type_label": "Обращение за договором",
+                        "id": obj.pk,
+                        "title": _title("uzhv_visit", obj, allow_pii=allow_pii),
+                        "url_name": "uzhv-contract-visits",
+                        "open_on_list": True,
+                    }
+                )
     return results[:limit]

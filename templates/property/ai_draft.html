@@ -1,0 +1,49 @@
+{% extends layout_path %}
+
+{% block title %}{{ draft.title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ draft.title }}</h4>
+    <p class="text-muted mb-0">{{ obj }}. Черновик готовится по фактам из карточки; перед отправкой проверьте и при необходимости оформите по шаблону P12.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    {% include "property/_ai_status.html" %}
+    <a class="btn btn-outline-secondary" href="{{ draft.back_url }}">← К карточке</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Факты для черновика</h6></div>
+      <table class="table table-sm mb-0"><tbody>
+        {% for k, v in draft.facts %}<tr><th class="fw-normal text-muted">{{ k }}</th><td class="small">{{ v }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% if can_change %}
+      <div class="card-footer">
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate"><button class="btn btn-primary" type="submit" id="draft-generate">{% if draft.text %}Сформировать заново{% else %}Сформировать черновик{% endif %}</button></form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-8">
+    {% if draft.text %}
+    <div class="card" id="draft-result">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Черновик</h6>
+        <span class="small text-muted">{% if draft.model %}{{ draft.model }}{% else %}шаблон без модели{% if draft.offline %} ({{ draft.offline }}){% endif %}{% endif %}</span>
+      </div>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="action" value="docx">
+        <div class="card-body"><textarea class="form-control" name="text" rows="22" aria-label="Текст черновика">{{ draft.text }}</textarea></div>
+        <div class="card-footer d-flex gap-2"><button class="btn btn-outline-primary" type="submit">Скачать DOCX</button></div>
+      </form>
+    </div>
+    {% else %}
+    <div class="alert alert-secondary">Нажмите «Сформировать черновик». Модель получает только факты слева; недостающее она отметит в квадратных скобках.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

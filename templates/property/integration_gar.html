@@ -1,0 +1,83 @@
+{% extends layout_path %}
+
+{% block title %}Адреса ГАР — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Адреса ГАР</h4>
+    <p class="text-muted mb-0">Государственный адресный реестр (выгрузка ФНС) по региону {{ cfg.gar_region }}: актуальных адресов {{ gar_total }}; привязано объектов реестра {{ bound }} из {{ total }}.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-integrations' %}">← Интеграции</a>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-7">
+    <div class="card h-100">
+      <h5 class="card-header">Поиск адреса</h5>
+      <div class="card-body">
+        <form method="get" class="d-flex gap-2 mb-3"><input class="form-control" name="q" value="{{ q }}" placeholder="Например: Красная 100"><button class="btn btn-outline-primary">Найти</button></form>
+        {% if q %}
+        <ul class="list-group">
+          {% for g in results %}<li class="list-group-item small d-flex justify-content-between"><span>{{ g.full_address }}</span><span class="text-muted">{{ g.get_kind_display }}</span></li>
+          {% empty %}<li class="list-group-item small text-muted">Не найдено.</li>{% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card h-100">
+      <h5 class="card-header">Загрузка выгрузки</h5>
+      <div class="card-body">
+        {% if can_load %}
+        <form method="post" enctype="multipart/form-data" class="row g-3">
+          {% csrf_token %}
+          {% include "property/_field.html" with field=upload_form.file col="col-12" %}
+          {% include "property/_field.html" with field=upload_form.full col="col-12" %}
+          <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primary" name="action" value="upload">Загрузить</button>
+            <button class="btn btn-outline-secondary" name="action" value="demo" formnovalidate>Демонстрационная выгрузка</button>
+          </div>
+        </form>
+        <div class="small text-muted mt-3">Архив gar_xml с сайта ФНС: файлы AS_ADDR_OBJ, AS_HOUSES, AS_STEADS, AS_ADM_HIERARCHY каталога региона. Регулярное обновление — командой <code>property_gar_import</code> по расписанию.</div>
+        {% else %}<div class="small text-muted">Загрузка доступна администратору контура.</div>{% endif %}
+        <table class="table table-sm mt-3 mb-0">
+          <tbody>{% for i in imports %}<tr><td class="small">{{ i.created_at|date:'d.m.Y H:i' }}</td><td class="small">{{ i.file_name }}</td><td class="small">+{{ i.created }} / ~{{ i.updated }} / −{{ i.deactivated }}</td></tr>{% empty %}<tr><td class="small text-muted">Выгрузка ещё не загружалась.</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Объекты без привязки к ГАР</h5>
+    {% if can_bind and suggestions %}<form method="post">{% csrf_token %}<button class="btn btn-sm btn-primary" name="action" value="auto">Привязать однозначные</button></form>{% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Объект</th><th>Адрес в карточке</th><th>Найдено в ГАР</th><th></th></tr></thead>
+      <tbody>
+        {% for row in suggestions %}
+        <tr>
+          <td class="small text-nowrap"><a href="{% url 'property-object-detail' row.object.pk %}">{{ row.object.reg_number }}</a><div class="text-muted">{{ row.object.get_kind_display }}</div></td>
+          <td class="small">{{ row.object.address }}</td>
+          <td class="small">{% if row.gar %}{{ row.gar.full_address }}{% else %}<span class="text-muted">{{ row.reason }}</span>{% endif %}</td>
+          <td class="text-end">
+            {% if can_bind and row.gar %}
+            <form method="post" class="d-flex gap-2 justify-content-end align-items-center">{% csrf_token %}
+              <input type="hidden" name="pk" value="{{ row.object.pk }}"><input type="hidden" name="guid" value="{{ row.gar.guid }}">
+              <label class="small text-nowrap"><input class="form-check-input" type="checkbox" name="replace" value="1"> заменить адрес</label>
+              <button class="btn btn-sm btn-outline-primary" name="action" value="bind">Привязать</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">Все объекты с адресом привязаны к ГАР.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

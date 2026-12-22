@@ -1,0 +1,281 @@
+{% extends layout_path %}
+
+{% block title %}{{ obj.reg_number }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ obj.subsection }}. {{ subsection_title }} · {{ obj.get_kind_display }}</div>
+    <h4 class="mb-1">{{ obj.reg_number }} — {{ obj.name }}</h4>
+    <span class="badge {% if obj.status == 'active' %}bg-label-primary{% else %}bg-label-secondary{% endif %}">{{ obj.get_status_display }}</span>
+    {% if obj.in_treasury %}<span class="badge bg-label-info">Казна</span>{% endif %}
+    {% for st in legal_states_now %}<span class="badge bg-label-warning">{{ st.get_kind_display }}</span>{% endfor %}
+    {% for b in card_badges %}{% if b.url %}<a class="badge bg-label-{{ b.color }}" href="{{ b.url }}" title="{{ b.hint }}" data-badge="{{ b.code }}">{{ b.label }}</a>{% else %}<span class="badge bg-label-{{ b.color }}" title="{{ b.hint }}" data-badge="{{ b.code }}">{{ b.label }}</span>{% endif %}{% endfor %}
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-registry' %}">← К реестру</a>
+    {% if obj.subsection|slice:":2" == "1." %}<a class="btn btn-outline-primary" href="{% url 'property-map' %}?focus={{ obj.pk }}"><i class="icon-base ri ri-map-pin-line icon-18px me-1"></i>На карте</a>{% endif %}
+    {% if geo_applicable %}<a class="btn btn-outline-primary" href="{% url 'property-object-contour' obj.pk %}" data-action="contour"><i class="icon-base ri ri-shape-line icon-18px me-1"></i>Контур</a>{% endif %}
+    {% if obj.cadastral_number %}<a class="btn btn-outline-primary" href="{% url 'property-object-egrn-pdf' obj.pk %}" title="Загрузить выписку ЕГРН и сравнить с карточкой">Сверить выписку</a>{% endif %}
+    {% if can_egrn and obj.status == 'active' %}<form method="post" action="{% url 'property-egrn-request' %}">{% csrf_token %}<input type="hidden" name="ids" value="{{ obj.pk }}"><button class="btn btn-outline-primary" type="submit">Запросить выписку ЕГРН</button></form>{% endif %}
+    {% if can_change %}<a class="btn btn-primary" href="{% url 'property-object-edit' obj.pk %}">Изменить</a>{% endif %}
+    {% if can_delete %}<a class="btn btn-outline-danger" href="{% url 'property-object-exclude' obj.pk %}">Исключить из реестра</a>{% endif %}
+  </div>
+</div>
+
+{% include "property/_messages.html" %}
+
+<form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-4">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div>
+    <label class="form-label small mb-1" for="on-date">Сведения на дату</label>
+    <input class="form-control form-control-sm" type="date" id="on-date" name="on" value="{{ on|date:'Y-m-d' }}">
+  </div>
+  <button class="btn btn-sm btn-outline-primary" type="submit">Показать</button>
+  {% if not is_today %}<a class="btn btn-sm btn-outline-secondary" href="?tab={{ tab }}">На сегодня</a>
+  <span class="badge bg-label-warning align-self-center">Исторический срез на {{ on|date:'d.m.Y' }}</span>{% endif %}
+</form>
+
+<ul class="nav nav-tabs mb-0" role="tablist">
+  {% for code, label in tabs %}
+  <li class="nav-item"><a class="nav-link {% if tab == code %}active{% endif %}" href="?tab={{ code }}{% if not is_today %}&on={{ on|date:'Y-m-d' }}{% endif %}">{{ label }}</a></li>
+  {% endfor %}
+</ul>
+
+<div class="card rounded-top-0">
+<div class="card-body">
+{% if tab == 'main' %}
+  {% if state is None %}
+  <div class="alert alert-warning mb-0">На {{ on|date:'d.m.Y' }} объект в реестре не числится (включён {{ obj.included_at|date:'d.m.Y' }}{% if obj.excluded_at %}, исключён {{ obj.excluded_at|date:'d.m.Y' }}{% endif %}).</div>
+  {% else %}
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <h6 class="text-uppercase text-muted">Основные сведения</h6>
+      <table class="table table-sm">
+        <tbody>
+          {% for label, value in main_rows %}<tr><th class="w-50 fw-normal text-muted">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
+          <tr><th class="fw-normal text-muted">Дата включения в реестр</th><td>{{ obj.included_at|date:'d.m.Y' }}</td></tr>
+          {% if disposal %}<tr><th class="fw-normal text-muted">Исключён из реестра</th><td>{{ disposal.date|date:'d.m.Y' }}, {{ disposal.get_kind_display }}{% if disposal.basis %}, {{ disposal.basis }}{% endif %}</td></tr>{% endif %}
+          {% if obj.legacy_id %}<tr><th class="fw-normal text-muted">Ключ в ПК SAUMI</th><td>{{ obj.legacy_id }}</td></tr>{% endif %}
+          {% if gar_applicable %}<tr><th class="fw-normal text-muted">Адрес в ГАР</th><td>{% if gar_address %}{{ gar_address.full_address }}{% if not gar_address.is_active %} <span class="badge bg-label-warning">неактуален</span>{% endif %}{% elif obj.gar_guid %}{{ obj.gar_guid }}{% else %}<span class="text-muted">не привязан</span>{% endif %}</td></tr>{% endif %}
+        </tbody>
+      </table>
+      {% if egrn_exchanges %}
+      <h6 class="text-uppercase text-muted mt-4">Запросы в Росреестр</h6>
+      {% for e in egrn_exchanges %}<div class="small mb-1"><a href="{% url 'property-integration' e.pk %}">{{ e.created_at|date:'d.m.Y H:i' }}</a> — {{ e.get_status_display }}{% if e.status == 'answered' and e.diff %}, расхождений: {{ e.diff|length }}{% endif %}</div>{% endfor %}
+      {% endif %}
+    </div>
+    <div class="col-lg-5">
+      {% if attr_rows %}
+      <h6 class="text-uppercase text-muted">Сведения по виду объекта</h6>
+      <table class="table table-sm">
+        <tbody>{% for label, value in attr_rows %}<tr><th class="w-50 fw-normal text-muted">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
+      <h6 class="text-uppercase text-muted mt-4">Права на {{ on|date:'d.m.Y' }}</h6>
+      {% for r in rights_now %}<div>{{ r.get_kind_display }} — <a href="{% url 'property-subject-detail' r.holder_id %}">{{ r.holder }}</a>{% if r.share %} ({{ r.share }}){% endif %}</div>{% empty %}<div class="text-muted">{% if obj.in_treasury %}Казна муниципального образования{% else %}Не зарегистрированы{% endif %}</div>{% endfor %}
+      <h6 class="text-uppercase text-muted mt-4">Обременения на {{ on|date:'d.m.Y' }}</h6>
+      {% for e in encumbrances_now %}<div>{{ e.get_kind_display }}{% if e.beneficiary %} — {{ e.beneficiary }}{% endif %}{% if e.date_to %}, до {{ e.date_to|date:'d.m.Y' }}{% endif %}</div>{% empty %}<div class="text-muted">Нет</div>{% endfor %}
+      {% if geo_applicable %}
+      <h6 class="text-uppercase text-muted mt-4">Границы на карте</h6>
+      <div data-geo-block>
+        {% if geo_check.contour %}
+        <div><a href="{% url 'property-object-contour' obj.pk %}">Контур задан</a>: {{ geo_check.contour.area_m2|floatformat:"1g" }} кв. м, {{ geo_check.contour.get_source_display|lower }}</div>
+        {% for f in geo_check.findings %}<div class="text-warning small" data-geo-finding="{{ f.code }}">{{ f.text }}</div>{% empty %}<div class="text-success small">Пространственные проверки пройдены.</div>{% endfor %}
+        {% else %}
+        <div class="text-muted">{% if map_point %}Показан точкой. {% endif %}<a href="{% url 'property-object-contour' obj.pk %}">Задать контур</a></div>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if card_timeline %}
+      <h6 class="text-uppercase text-muted mt-4">Хронология</h6>
+      <ul class="list-unstyled mb-0" data-timeline>
+        {% for e in card_timeline %}
+        <li class="d-flex gap-2 mb-2">
+          <i class="icon-base ri {{ e.icon }} icon-18px text-primary flex-shrink-0"></i>
+          <div><span class="text-muted small me-1">{{ e.date|date:'d.m.Y' }}</span>{% if e.url %}<a href="{{ e.url }}">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+{% elif tab == 'rights' %}
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Вещные права</h6>
+    {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-object-related-add' obj.pk 'right' %}">Добавить право</a>{% endif %}
+  </div>
+  <div class="table-responsive mb-5">
+    <table class="table table-sm">
+      <thead><tr><th>Вид права</th><th>Правообладатель</th><th>Доля</th><th>Период</th><th>Регистрация в ЕГРН</th><th>Основание</th><th></th></tr></thead>
+      <tbody>
+        {% for r in rights %}
+        <tr class="{% if r.date_to %}text-muted{% endif %}">
+          <td>{{ r.get_kind_display }}</td>
+          <td><a href="{% url 'property-subject-detail' r.holder_id %}">{{ r.holder }}</a></td>
+          <td>{{ r.share|default:"—" }}</td>
+          <td class="text-nowrap">{{ r.date_from|date:'d.m.Y' }} — {{ r.date_to|date:'d.m.Y'|default:"н. в." }}</td>
+          <td class="small">{{ r.egrn_number|default:"—" }}{% if r.egrn_date %} от {{ r.egrn_date|date:'d.m.Y' }}{% endif %}</td>
+          <td class="small">{{ r.basis|default:"—" }}</td>
+          <td class="text-end">{% if can_change and not r.date_to %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'property-object-related-terminate' 'right' r.pk %}">Прекратить</a>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Права не внесены.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Ограничения (обременения)</h6>
+    {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-object-related-add' obj.pk 'encumbrance' %}">Добавить обременение</a>{% endif %}
+  </div>
+  <div class="table-responsive mb-5">
+    <table class="table table-sm">
+      <thead><tr><th>Вид</th><th>В пользу</th><th>Площадь</th><th>Период</th><th>Договор</th><th>Основание</th><th></th></tr></thead>
+      <tbody>
+        {% for e in encumbrances %}
+        <tr class="{% if e.date_to and e.date_to <= on %}text-muted{% endif %}">
+          <td>{{ e.get_kind_display }}</td>
+          <td>{{ e.beneficiary|default:"—" }}</td>
+          <td>{{ e.area|default:"—" }}</td>
+          <td class="text-nowrap">{{ e.date_from|date:'d.m.Y' }} — {{ e.date_to|date:'d.m.Y'|default:"н. в." }}</td>
+          <td>{{ e.contract_number|default:"—" }}</td>
+          <td class="small">{{ e.basis|default:"—" }}</td>
+          <td class="text-end">{% if can_change and not e.date_to %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'property-object-related-terminate' 'encumbrance' e.pk %}">Прекратить</a>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Обременения не внесены.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Правовые состояния</h6>
+    {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-object-related-add' obj.pk 'legal-state' %}">Добавить</a>{% endif %}
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Состояние</th><th>Период</th><th>Основание</th><th>Комментарий</th><th></th></tr></thead>
+    <tbody>
+      {% for s in legal_states %}
+      <tr>
+        <td>{{ s.get_kind_display }}</td>
+        <td class="text-nowrap">{{ s.date_from|date:'d.m.Y' }} — {{ s.date_to|date:'d.m.Y'|default:"н. в." }}</td>
+        <td class="small">{{ s.basis|default:"—" }}</td>
+        <td class="small">{{ s.note|default:"—" }}</td>
+        <td class="text-end">{% if can_change and not s.date_to %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'property-object-related-terminate' 'legal-state' s.pk %}">Прекратить</a>{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="5" class="text-muted">Нет.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+{% elif tab == 'values' %}
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Стоимость</h6>
+    {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-object-related-add' obj.pk 'value' %}">Добавить</a>{% endif %}
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Вид</th><th class="text-end">Сумма, руб.</th><th class="text-end">Амортизация, руб.</th><th>Дата</th></tr></thead>
+    <tbody>
+      {% for v in values %}
+      <tr><td>{{ v.get_kind_display }}</td><td class="text-end">{{ v.amount|floatformat:"2g" }}</td><td class="text-end">{{ v.depreciation|floatformat:"2g"|default:"—" }}</td><td>{{ v.date|date:'d.m.Y' }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="text-muted">Сведения о стоимости не внесены.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+{% elif tab == 'links' %}
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Связанные объекты</h6>
+    {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-object-related-add' obj.pk 'link' %}">Добавить связь</a>{% endif %}
+  </div>
+  <table class="table table-sm">
+    <tbody>
+      {% if obj.parent %}<tr><td class="text-muted">Входит в состав</td><td><a href="{% url 'property-object-detail' obj.parent_id %}">{{ obj.parent }}</a></td></tr>{% endif %}
+      {% for child in children %}<tr><td class="text-muted">В составе объекта</td><td><a href="{% url 'property-object-detail' child.pk %}">{{ child }}</a></td></tr>{% endfor %}
+      {% for link in links_out %}<tr><td class="text-muted">{{ link.get_kind_display }}</td><td><a href="{% url 'property-object-detail' link.to_object_id %}">{{ link.to_object }}</a></td></tr>{% endfor %}
+      {% for link in links_in %}<tr><td class="text-muted">{{ link.get_kind_display }} (обратная связь)</td><td><a href="{% url 'property-object-detail' link.from_object_id %}">{{ link.from_object }}</a></td></tr>{% endfor %}
+      {% if not obj.parent and not children and not links_out and not links_in %}<tr><td class="text-muted">Связей нет.</td></tr>{% endif %}
+    </tbody>
+  </table>
+
+{% elif tab == 'contracts' %}
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Договоры по объекту</h6>
+    {% if can_contract %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-contract-create' %}?object={{ obj.pk }}">Оформить договор</a>{% endif %}
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Договор</th><th>Вид</th><th>Контрагент</th><th>Срок</th><th>Статус</th></tr></thead>
+    <tbody>
+      {% for c in contracts %}
+      <tr>
+        <td class="text-nowrap"><a href="{% url 'property-contract-detail' c.pk %}">{{ c.number }}</a> от {{ c.signed_at|date:'d.m.Y' }}</td>
+        <td class="small">{{ c.get_kind_display }}</td>
+        <td class="small">{{ c.tenant }}</td>
+        <td class="small text-nowrap">{{ c.date_from|date:'d.m.Y' }} — {{ c.date_to|date:'d.m.Y'|default:"бессрочно" }}</td>
+        <td><span class="badge bg-label-primary">{{ c.get_status_display }}</span></td>
+      </tr>
+      {% empty %}<tr><td colspan="5" class="text-muted">Договоров нет.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+{% elif tab == 'files' %}
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Документы и сканы</h6>
+    {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-object-related-add' obj.pk 'attachment' %}">Загрузить файл</a>{% endif %}
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Вид</th><th>Наименование</th><th>Загружен</th></tr></thead>
+    <tbody>
+      {% for a in attachments %}
+      <tr><td>{{ a.get_kind_display }}</td><td><a href="{% url 'property-attachment-download' a.pk %}">{{ a.document.title }}</a></td><td>{{ a.created_at|date:'d.m.Y H:i' }}</td></tr>
+      {% empty %}<tr><td colspan="3" class="text-muted">Файлов нет.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if can_documents %}
+  <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+    <h6 class="mb-0">Входящие и исходящие</h6>
+    {% if can_documents_create %}<a class="btn btn-sm btn-outline-primary" href="{% url 'property-document-create' %}?object={{ obj.pk }}">Создать документ</a>{% endif %}
+  </div>
+  {% include "property/_documents_table.html" %}
+  {% endif %}
+
+{% elif tab == 'history' %}
+  <div class="table-responsive">
+    <table class="table table-sm">
+      <thead><tr><th>Действует</th><th>Изменения</th><th>Основание</th><th>Внёс</th></tr></thead>
+      <tbody>
+        {% for row in history_rows %}
+        <tr>
+          <td class="text-nowrap"><a href="?tab=main&on={{ row.version.valid_from|date:'Y-m-d' }}">{{ row.version.valid_from|date:'d.m.Y' }}</a> — {{ row.version.valid_to|date:'d.m.Y'|default:"н. в." }}</td>
+          <td>
+            {% for ch in row.changes %}<div><span class="text-muted">{{ ch.label }}:</span> {{ ch.old }} → <strong>{{ ch.new }}</strong></div>
+            {% empty %}<span class="text-muted">{{ row.version.note|default:"Без изменений сведений" }}</span>{% endfor %}
+            {% if row.changes and row.version.note %}<div class="small text-muted">{{ row.version.note }}</div>{% endif %}
+          </td>
+          <td class="small">{{ row.version.basis|default:"—" }}</td>
+          <td class="small">{{ row.version.author|default:"—" }}<div class="text-muted">{{ row.version.created_at|date:'d.m.Y H:i' }}</div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+{% elif tab == 'extracts' %}
+  {% if can_extract %}
+  <form method="post" action="{% url 'property-object-extract' obj.pk %}" class="row g-3 align-items-end mb-4">
+    {% csrf_token %}
+    {% for field in extract_form %}{% include "property/_field.html" with col="col-md-3" %}{% endfor %}
+    <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Сформировать выписку</button></div>
+  </form>
+  {% endif %}
+  <table class="table table-sm">
+    <thead><tr><th>Номер</th><th>На дату</th><th>Выдана</th><th>Кому</th></tr></thead>
+    <tbody>
+      {% for ex in extracts %}
+      <tr><td><a href="{% url 'property-extract-download' ex.pk %}">{{ ex.number }}</a></td><td>{{ ex.on_date|date:'d.m.Y' }}</td><td>{{ ex.issued_at|date:'d.m.Y H:i' }}</td><td>{{ ex.recipient|default:"—" }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="text-muted">Выписки не выдавались.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+</div>
+</div>
+{% endblock %}

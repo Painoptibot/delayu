@@ -24,20 +24,651 @@
   }
 }
 
-.delayu-welcome-card .delayu-welcome-scene-host {
-  max-height: 168px;
-  min-height: 168px;
-  overflow: hidden;
+.delayu-home-screen,
+.delayu-home-desk {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 1.5rem;
 }
 
-.delayu-welcome-card .delayu-welcome-scene {
-  height: 168px;
-  max-width: 240px;
-  width: 100%;
-  margin-inline: 0 0 0 auto;
+.delayu-home-kicker {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+
+.delayu-home-title {
+  margin: 0.15rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.delayu-home-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.85rem;
+}
+
+.delayu-home-scope {
+  display: flex;
+  gap: 0.9rem;
+}
+
+.delayu-home-scope a {
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+}
+
+.delayu-home-scope a.is-on {
+  color: var(--bs-body-color);
+  font-weight: 700;
+}
+
+.delayu-home-table {
+  overflow-x: auto;
+}
+
+.delayu-home-row {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(12rem, 1fr) 8.5rem 6.5rem 11rem;
+  gap: 0.65rem 1rem;
+  align-items: center;
+  min-width: 44rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--bs-border-color);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.delayu-home-row:hover {
+  color: inherit;
+}
+
+.delayu-home-row a {
+  color: inherit;
+}
+
+.delayu-home-row--head {
+  border-top: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.78rem;
+  padding-top: 0;
+}
+
+.delayu-home-due.is-late {
+  color: var(--bs-danger);
+}
+
+.delayu-home-row form {
+  margin: 0;
+}
+
+.delayu-home-desk .card {
+  color: inherit;
+  text-decoration: none;
+}
+
+.delayu-home-desk a.card:hover {
+  border-color: var(--bs-primary);
+}
+
+.delayu-home-meter {
+  height: 0.45rem;
   overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bs-body-color) 8%, transparent);
+}
+
+.delayu-home-meter > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--bs-primary);
+  animation: delayu-home-meter 1.2s cubic-bezier(0.22, 0.8, 0.28, 1) forwards;
+}
+
+.delayu-home-meter > span.is-success { background: var(--bs-success); }
+.delayu-home-meter > span.is-danger { background: var(--bs-danger); }
+.delayu-home-meter > span.is-warning { background: var(--bs-warning); }
+.delayu-home-meter > span.is-info { background: var(--bs-info); }
+
+@keyframes delayu-home-meter {
+  to { width: var(--meter, 0%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delayu-home-meter > span {
+    animation: none;
+  }
+
+  .delayu-home-meter > span {
+    width: var(--meter, 0%);
+  }
+}
+
+.delayu-home-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  padding: 1.35rem 1.45rem 1.35rem 1.65rem;
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(180deg, transparent, transparent),
+    color-mix(in srgb, var(--bs-primary) 20%, var(--bs-body-bg));
+  border: 1px solid color-mix(in srgb, var(--bs-primary) 46%, transparent);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--bs-body-color) 10%, transparent);
+}
+
+.delayu-contour--uzhv .delayu-home-band {
+  background: color-mix(in srgb, #3d8bfd 22%, var(--bs-body-bg));
+  border-color: color-mix(in srgb, #3d8bfd 50%, transparent);
+}
+
+.delayu-contour--uzhv .delayu-home-go {
+  background: #3d8bfd;
+  border-color: #3d8bfd;
+}
+
+.delayu-contour--invest .delayu-home-go {
+  background: #8b6cff;
+  border-color: #8b6cff;
+}
+
+.delayu-contour--fuel .delayu-home-go {
+  background: #e8890c;
+  border-color: #e8890c;
+  color: #1f1b16;
+}
+
+.delayu-contour--service .delayu-home-go {
+  background: #1aa179;
+  border-color: #1aa179;
+}
+
+.delayu-contour--invest .delayu-home-band {
+  background: color-mix(in srgb, #8b6cff 22%, var(--bs-body-bg));
+  border-color: color-mix(in srgb, #8b6cff 50%, transparent);
+}
+
+.delayu-contour--fuel .delayu-home-band {
+  background: color-mix(in srgb, #e8890c 22%, var(--bs-body-bg));
+  border-color: color-mix(in srgb, #e8890c 50%, transparent);
+}
+
+.delayu-contour--service .delayu-home-band {
+  background: color-mix(in srgb, #1aa179 22%, var(--bs-body-bg));
+  border-color: color-mix(in srgb, #1aa179 50%, transparent);
+}
+
+.delayu-home-greet {
+  margin: 0 0 0.55rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+}
+
+.delayu-home-band .delayu-home-title {
+  margin-top: 0.2rem;
+  font-size: clamp(1.9rem, 2.6vw, 2.45rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+
+.delayu-home-band__copy {
+  min-width: 0;
+}
+
+.delayu-home-band__scene {
+  justify-self: end;
+}
+
+.delayu-home-state {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.delayu-home-lead {
+  max-width: 36rem;
+  margin: 0.65rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.delayu-home-lead--overdue {
+  color: var(--bs-danger);
+}
+
+.delayu-home-lead--inbox,
+.delayu-home-lead--tasks {
+  color: var(--bs-primary);
+}
+
+.delayu-home-lead--empty {
+  color: var(--bs-secondary-color);
+  font-weight: 500;
+}
+
+.delayu-home-role,
+.delayu-home-next,
+.delayu-home-health {
+  max-width: 36rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.92rem;
+}
+
+.delayu-home-role {
+  color: var(--bs-secondary-color);
+}
+
+.delayu-home-duecard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 36rem;
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--bs-body-bg) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bs-primary) 24%, transparent);
+  color: inherit;
+  text-decoration: none;
+}
+
+.delayu-home-duecard:hover {
+  border-color: var(--bs-primary);
+  color: inherit;
+}
+
+.delayu-home-duecard__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.delayu-home-duecard__kicker {
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+}
+
+.delayu-home-duecard__title {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delayu-home-duecard__when {
+  flex: none;
+  font-weight: 700;
+  color: var(--bs-primary);
+}
+
+.delayu-home-resume {
+  display: inline-flex;
+  margin-top: 0.55rem;
+  padding: 0.28rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--bs-body-color) 18%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bs-body-bg) 62%, transparent);
+  color: var(--bs-body-color);
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+.delayu-home-resume:hover {
+  border-color: var(--bs-primary);
+  color: var(--bs-body-color);
+}
+
+.delayu-home-scope-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-width: 18rem;
+}
+
+.delayu-home-scope-note {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.delayu-home-health {
+  color: var(--bs-secondary-color);
+}
+
+.delayu-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.1rem;
+  margin-top: 0.85rem;
+}
+
+.delayu-home-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.delayu-home-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--bs-primary) 32%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+  color: var(--bs-body-color);
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+.delayu-home-pill:hover {
+  border-color: var(--bs-primary);
+  color: var(--bs-body-color);
+}
+
+.delayu-home-quiet {
+  margin: 1rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.95rem;
+}
+
+.delayu-home-live {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.delayu-home-live a {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding: 0.95rem 1.15rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.9rem;
+  background: var(--bs-paper-bg, var(--bs-body-bg));
+  color: inherit;
+  text-decoration: none;
+}
+
+.delayu-home-live a:hover {
+  border-color: var(--bs-primary);
+}
+
+.delayu-home-live strong {
+  font-size: 1.85rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.delayu-home-label {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+
+.delayu-home-doors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem 0;
+  margin: 0;
+}
+
+.delayu-home-door {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-height: 0;
+  padding: 0.35rem 1.1rem;
+  border: 0;
+  border-left: 1px solid var(--bs-border-color);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+}
+
+.delayu-home-door:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.delayu-home-door:hover {
+  color: inherit;
+}
+
+.delayu-home-door strong {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.delayu-home-door b {
+  color: var(--bs-secondary-color);
+  font-weight: 600;
+}
+
+.delayu-home-door.is-current {
+  padding: 0.45rem 0.85rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--bs-primary) 14%, var(--bs-body-bg));
+}
+
+.delayu-home-actions .delayu-home-links {
+  margin-top: 0;
+}
+
+.delayu-home-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.95rem 0 0;
+  padding: 0;
+}
+
+.delayu-home-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+  color: inherit;
+  text-decoration: none;
+}
+
+.delayu-home-metric b {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.delayu-home-metric span {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+.delayu-home-metric.is-current b {
+  color: var(--bs-primary);
+}
+
+.delayu-contour--uzhv .delayu-home-metric.is-current b {
+  color: #3d8bfd;
+}
+
+.delayu-contour--invest .delayu-home-metric.is-current b {
+  color: #8b6cff;
+}
+
+.delayu-contour--fuel .delayu-home-metric.is-current b {
+  color: #e8890c;
+}
+
+.delayu-contour--service .delayu-home-metric.is-current b {
+  color: #1aa179;
+}
+
+.delayu-home-below {
+  margin-top: 0;
+}
+
+.delayu-home-work--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(18rem, 0.8fr);
+  gap: 1.75rem 2.25rem;
+  align-items: start;
+}
+
+.delayu-home-side .delayu-home-vote {
+  width: 100%;
+  margin-top: 1.5rem;
+}
+
+.delayu-home-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.delayu-home-tabs .nav-link {
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--bs-secondary-color);
+}
+
+.delayu-home-tabs .nav-link.active {
+  color: var(--bs-body-color);
+  font-weight: 700;
+  border-bottom: 2px solid var(--bs-primary);
+}
+
+.delayu-home-queue-line {
+  margin: 0;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.delayu-home-vote {
+  width: min(22rem, 100%);
+}
+
+.delayu-home-screen .delayu-home {
+  margin-top: 0.25rem;
+}
+
+.delayu-home-band .delayu-welcome-card__visual {
+  width: 280px;
+  flex-shrink: 0;
+}
+
+.delayu-home-band .delayu-welcome-scene-host {
+  width: 280px;
+  height: 210px;
+  min-height: 210px;
+  max-height: 210px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.delayu-home-band .delayu-welcome-scene {
+  height: 210px;
+  max-width: none;
+  width: 280px;
+  margin-inline: 0;
+  overflow: hidden;
+}
+
+.delayu-home-band .delayu-welcome-scene__semicircle,
+.delayu-home-band .delayu-welcome-scene__semicircle-wrap {
+  display: none;
+}
+
+.delayu-home-band.delayu-welcome-card .delayu-welcome-scene__layer--man {
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: 6px;
+  height: 164px;
+  width: max-content;
+  transform: translateX(-50%);
+}
+
+.delayu-home-band .delayu-welcome-scene__inner--man {
+  justify-content: center;
+  animation: delayu-welcome-man-enter 0.8s cubic-bezier(0.22, 1, 0.36, 1) both,
+    delayu-home-man-float 5.5s ease-in-out 0.8s infinite;
+}
+
+.delayu-home-band.delayu-welcome-card .delayu-welcome-scene__man {
+  height: 164px;
+  max-height: 164px;
+}
+
+.delayu-home-band .delayu-welcome-scene__layer--lightning {
+  top: 6px;
+  right: 8px;
+  width: 58px;
+  z-index: 5;
+}
+
+.delayu-home-band .delayu-welcome-scene__layer--stars {
+  left: 8px;
+  bottom: 34%;
+}
+
+@keyframes delayu-home-man-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (max-width: 991.98px) {
+  .delayu-home-band,
+  .delayu-home-work--split {
+    grid-template-columns: 1fr;
+  }
+
+  .delayu-home-band .delayu-welcome-scene-host {
+    justify-content: center;
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .delayu-home-state {
+    font-size: 1.35rem;
+  }
 }
 
 /* Очереди по модулям — длинные подписи вкладок */

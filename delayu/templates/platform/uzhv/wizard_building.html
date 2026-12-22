@@ -11,7 +11,7 @@
     </div>
     <div class="bs-stepper-content">
       <div id="uzhv-s1" class="content">
-        <div class="row g-0">
+        <div class="row g-3 uzhv-fields">
           {% include "platform/uzhv/_wizard_field.html" with field=form.address col=12 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.cadastral_number col=6 %}
         </div>
@@ -21,7 +21,7 @@
         </div>
       </div>
       <div id="uzhv-s2" class="content">
-        <div class="row g-0">
+        <div class="row g-3 uzhv-fields">
           {% include "platform/uzhv/_wizard_field.html" with field=form.condition col=6 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.floors col=3 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.year_built col=3 %}
@@ -34,7 +34,7 @@
         </div>
       </div>
       <div id="uzhv-s3" class="content">
-        <div class="row g-0">
+        <div class="row g-3 uzhv-fields">
           {% include "platform/uzhv/_wizard_field.html" with field=form.latitude col=4 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.longitude col=4 %}
           {% include "platform/uzhv/_wizard_field.html" with field=form.geocode_from_address col=12 %}

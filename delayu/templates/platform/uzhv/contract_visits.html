@@ -1,0 +1,96 @@
+{% extends "platform/_page.html" %}
+{% block title %}Обращения за договорами{% endblock %}
+{% block header_actions %}
+<a href="{% url 'uzhv-contracts' %}" class="btn btn-outline-secondary btn-sm">Договоры</a>
+<a href="?{% if request.GET.urlencode %}{{ request.GET.urlencode }}&amp;{% endif %}fmt=docx" class="btn btn-outline-secondary btn-sm">Печать за день</a>
+<a href="?{{ request.GET.urlencode }}&amp;fmt=xlsx" class="btn btn-outline-primary btn-sm">Excel</a>
+{% endblock %}
+{% block card_body %}
+<form method="get" class="uzhv-filter-form mb-2">
+  <div class="d-flex flex-wrap gap-2 align-items-end">
+    <div style="width:10rem">
+      <label class="form-label small mb-0" for="visit-q">ФИО</label>
+      <input id="visit-q" type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Фамилия">
+    </div>
+    <div style="width:12rem">
+      <label class="form-label small mb-0" for="visit-address">Адрес</label>
+      <input id="visit-address" type="search" name="address" value="{{ filters.address }}" class="form-control form-control-sm" placeholder="Улица, дом">
+    </div>
+    <div style="width:10rem">
+      <label class="form-label small mb-0" for="visit-executor">Исполнитель</label>
+      <input id="visit-executor" type="search" name="executor" value="{{ filters.executor }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:10rem">
+      <label class="form-label small mb-0" for="visit-result">Результат</label>
+      <input id="visit-result" type="search" name="result" value="{{ filters.result }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:10rem">
+      <label class="form-label small mb-0" for="visit-requisites">Реквизиты</label>
+      <input id="visit-requisites" type="search" name="requisites" value="{{ filters.requisites }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:11rem">
+      <label class="form-label small mb-0" for="visit-kind">Журнал</label>
+      <select id="visit-kind" name="kind" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">Все</option>
+        {% for val, label in kind_choices %}
+        <option value="{{ val }}"{% if filters.kind == val %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="width:9.5rem">
+      <label class="form-label small mb-0" for="visit-from">Дата с</label>
+      <input id="visit-from" type="date" name="date_from" value="{{ filters.date_from }}" class="form-control form-control-sm">
+    </div>
+    <div style="width:9.5rem">
+      <label class="form-label small mb-0" for="visit-to">Дата по</label>
+      <input id="visit-to" type="date" name="date_to" value="{{ filters.date_to }}" class="form-control form-control-sm">
+    </div>
+    <button class="btn btn-sm btn-outline-primary" type="submit">Найти</button>
+  </div>
+</form>
+<div class="table-responsive uzhv-table-wrap">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr>
+        <th>Дата</th>
+        <th>Заявитель</th>
+        <th>Адрес</th>
+        <th>Журнал</th>
+        <th>Результат</th>
+        <th>Реквизиты</th>
+        <th>Исполнитель</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in visits %}
+      <tr>
+        <td>{{ item.visited_on|date:"d.m.Y"|default:"—" }}</td>
+        <td>
+          {% if item.applicant_name %}
+          <a href="{% url 'uzhv-citizens' %}?q={{ item.applicant_name|urlencode }}">{{ item.applicant_name }}</a>
+          <div class="small"><a href="{% url 'uzhv-citizens' %}?q={{ item.applicant_name|urlencode }}">Найти</a></div>
+          {% else %}—{% endif %}
+          {% if item.phone %}<div class="small text-muted">{{ item.phone }}</div>{% endif %}
+          {% if item.related_person %}<div class="small text-muted">{{ item.related_person }}</div>{% endif %}
+        </td>
+        <td>
+          {% if item.address %}
+          <a href="{% url 'uzhv-fund' %}?q={{ item.address|urlencode }}">{{ item.address }}</a>
+          <div class="small"><a href="{% url 'uzhv-fund' %}?q={{ item.address|urlencode }}">Найти дом</a></div>
+          {% else %}—{% endif %}
+        </td>
+        <td>{{ item.get_kind_display }}{% if item.contract_kind %}<div class="small text-muted">{{ item.contract_kind }}</div>{% endif %}</td>
+        <td>{{ item.result|default:"—" }}
+          {% if item.previous_visit %}<div class="small text-muted">Прошлый визит {{ item.previous_visit.visited_on|date:"d.m.Y" }}: {{ item.previous_visit.result|default:"—" }}</div>{% endif %}
+        </td>
+        <td>{{ item.requisites|default:item.basis|default:"—" }}</td>
+        <td>{{ item.executor|default:"—" }}{% if item.notes %}<div class="small text-muted">{{ item.notes|truncatechars:80 }}</div>{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="text-muted text-center py-4">Обращения не найдены</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "platform/uzhv/_pagination.html" %}
+{% endblock %}

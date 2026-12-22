@@ -52,6 +52,9 @@ class CaseListView(ModulePermissionMixin, TemplateView):
         ctx["filter_assignee"] = self.request.GET.get("assignee", "")
         ctx["filter_priority"] = self.request.GET.get("priority", "")
         ctx["filter_overdue"] = self.request.GET.get("overdue", "")
+        from django.utils import timezone
+
+        ctx["today"] = timezone.localdate()
         ctx["status_choices"] = CaseFile.Status.choices
         ctx["assignees"] = User.objects.filter(
             subsystem_memberships__subsystem=m.subsystem
@@ -160,6 +163,13 @@ class CaseDetailView(ModulePermissionMixin, DetailView):
 
         ctx["completeness_pack"] = casefile_completeness_summary(self.object)
         ctx["can_m06_change"] = user_can(self.request.user, "M06", "change")
+        from delayu.models import AuditLog
+
+        ctx["case_audit"] = AuditLog.objects.filter(
+            subsystem=self.object.subsystem,
+            model_name="CaseFile",
+            object_id=str(self.object.pk),
+        ).select_related("user").order_by("-created_at")[:8]
         ctx["can_archive"] = user_can(self.request.user, "M06", "archive")
         ctx["can_change"] = user_can(self.request.user, "M22", "change")
         ctx["status_choices"] = CaseFile.Status.choices

@@ -1,0 +1,32 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ page_title }}</h4>
+    <p class="text-muted mb-0">Ручной ввод платёжного документа. После сохранения платёж разносится автоматически, если однозначно сопоставлен с договором.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-payments' %}">← К поступлениям</a>
+</div>
+{% include "property/_messages.html" %}
+<form method="post" class="card" novalidate>
+  {% csrf_token %}
+  <div class="card-body row g-3">
+    {% if form.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+    {% include "property/_field.html" with field=form.date col="col-md-3" %}
+    {% include "property/_field.html" with field=form.amount col="col-md-3" %}
+    {% include "property/_field.html" with field=form.doc_number col="col-md-3" %}
+    {% include "property/_field.html" with field=form.doc_date col="col-md-3" %}
+    {% include "property/_field.html" with field=form.payer_name col="col-md-6" %}
+    {% include "property/_field.html" with field=form.payer_inn col="col-md-3" %}
+    {% include "property/_field.html" with field=form.payer_kpp col="col-md-3" %}
+    {% include "property/_field.html" with field=form.kbk col="col-md-4" %}
+    {% include "property/_field.html" with field=form.oktmo col="col-md-4" %}
+    {% include "property/_field.html" with field=form.uin col="col-md-4" %}
+    {% include "property/_field.html" with field=form.purpose col="col-12" %}
+  </div>
+  <div class="card-footer text-end"><button class="btn btn-primary" type="submit">Сохранить</button></div>
+</form>
+{% endblock %}

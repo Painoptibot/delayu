@@ -6,17 +6,19 @@
         <h5 class="modal-title" id="tzModalLabel">{{ tz_title|default:"Техническое описание — ДелаЮ" }}</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
       </div>
-      <div class="modal-body tz-doc-content">
-        {% if tz_html %}
-        {{ tz_html|safe }}
-        {% else %}
-        <p class="text-muted">Документ ТЗ не найден.</p>
-        {% endif %}
+      <div class="modal-body">
+        <p>
+          «ДелаЮ» — платформа учёта дел, документов, сроков и отчётности.
+          Контур заказчика собирается из модулей каталога: платформа, АИС УЖВ,
+          инвестконтур или топливный пропуск.
+        </p>
+        <p class="mb-0">Полный перечень разделов и функций — на странице технического описания.</p>
       </div>
       <div class="modal-footer flex-wrap gap-2">
         <span class="text-muted small me-auto">{{ tz_meta }}</span>
-        <a href="{% url 'platform-tz-download' %}" class="btn btn-outline-primary btn-sm" download>Скачать TZ-PLATFORM-2.2.md</a>
-        <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+        <a href="{% url 'platform-tech-description' %}" class="btn btn-primary btn-sm">Открыть описание</a>
+        <a href="{% url 'platform-tz-download' %}" class="btn btn-outline-primary btn-sm" download>Скачать ТЗ</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
       </div>
     </div>
   </div>

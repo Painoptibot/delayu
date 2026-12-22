@@ -1,0 +1,70 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">Договор <a href="{% url 'property-contract-detail' r.contract_id %}?tab=claims">{{ r.contract.number }}</a> · {{ r.contract.tenant.name }}</div>
+    <h4 class="mb-1">{{ r }}</h4>
+    <span class="badge {% if r.status == 'completed' %}bg-label-success{% elif r.status == 'violated' %}bg-label-danger{% elif r.status == 'cancelled' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ r.get_status_display }}</span>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-restructurings' %}">← К соглашениям</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">По графику</div><h5 class="mb-0">{{ r.amount|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Оплачено</div><h5 class="mb-0">{{ paid|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Остаток</div><h5 class="mb-0 {% if left > 0 %}text-danger{% endif %}">{{ left|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Отказ от пени</div><h5 class="mb-0">{{ r.penalty_waived|floatformat:2 }}</h5></div></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">График: план и факт</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Срок</th><th class="text-end">План</th><th class="text-end">Оплачено</th><th class="text-end">Остаток</th><th></th></tr></thead>
+          <tbody>
+            {% for row in rows %}
+            <tr {% if row.late %}class="table-danger"{% endif %}>
+              <td>{{ row.item.due_date|date:'d.m.Y' }}</td><td class="text-end">{{ row.item.amount|floatformat:2 }}</td><td class="text-end">{{ row.paid|floatformat:2 }}</td><td class="text-end">{{ row.left|floatformat:2 }}</td>
+              <td class="small">{% if row.left <= 0 %}<span class="text-success">оплачен</span>{% elif row.late %}<span class="text-danger">просрочен</span>{% elif row.item.due_date < today %}в пределах {{ r.grace_days }} дн.{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Условия</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Пени на время исполнения</th><td>{% if r.pause_penalty %}не начисляются{% else %}начисляются{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Допустимая задержка</th><td>{{ r.grace_days }} дн.</td></tr>
+            {% if r.lawsuit %}<tr><th class="fw-normal text-muted">Иск</th><td><a href="{% url 'property-lawsuit-detail' r.lawsuit_id %}">{{ r.lawsuit }}</a></td></tr>{% endif %}
+            {% if r.violated_at %}<tr><th class="fw-normal text-muted">График нарушен</th><td class="text-danger">{{ r.violated_at|date:'d.m.Y' }}</td></tr>{% endif %}
+            {% if r.completed_at %}<tr><th class="fw-normal text-muted">Исполнено</th><td>{{ r.completed_at|date:'d.m.Y' }}</td></tr>{% endif %}
+            {% if r.note %}<tr><th class="fw-normal text-muted">Условия</th><td class="small">{{ r.note|linebreaksbr }}</td></tr>{% endif %}
+            <tr><th class="fw-normal text-muted">Зарегистрировал</th><td class="small">{{ r.author|default:"—" }}, {{ r.created_at|date:'d.m.Y H:i' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if can_change %}
+    <div class="card">
+      <div class="card-body d-flex flex-wrap gap-2 align-items-end">
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="check"><button class="btn btn-outline-primary" type="submit">Проверить график</button></form>
+        <form method="post" class="d-flex gap-2 ms-auto">{% csrf_token %}<input type="hidden" name="action" value="cancel">
+          <input class="form-control" type="date" name="day" value="{{ today|date:'Y-m-d' }}" aria-label="Дата расторжения">
+          <button class="btn btn-outline-danger text-nowrap" type="submit">Расторгнуть</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

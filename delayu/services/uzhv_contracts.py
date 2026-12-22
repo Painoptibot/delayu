@@ -24,10 +24,13 @@ def save_housing_contract(contract: HousingContract, *, old_premise_id: int | No
     if contract.is_active:
         contract.terminated_at = None
         contract.termination_reason = ""
+    from delayu.services.uzhv_contract_process import apply_application_defaults
+
+    apply_application_defaults(contract)
     contract.save()
-    sync_premise_occupancy(contract.premise)
-    if old_premise_id and old_premise_id != (contract.premise_id or 0):
-        old = MunicipalPremise.objects.filter(pk=old_premise_id).first()
-        if old:
-            sync_premise_occupancy(old)
+    from delayu.services.uzhv_fund_hub import receive_hire_status, receive_occupancy
+
+    receive_occupancy(contract.premise, old_premise_id)
+    if contract.contract_type != "privatization":
+        receive_hire_status(contract)
     return contract

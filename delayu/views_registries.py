@@ -124,6 +124,7 @@ class RegistryRecordsView(ModulePermissionMixin, TemplateView):
             qs = qs.filter(data__icontains=q)
         schema = resolve_registry_schema(self.registry_type)
         records = list(qs[:200])
+        ctx["records_total"] = qs.count()
         for rec in records:
             rec.row_cells = [rec.data.get(f.get("key"), "") for f in schema]
         ctx["records"] = records

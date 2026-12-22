@@ -1,0 +1,120 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}Связи договоров{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+{% endblock %}
+{% block header_actions %}
+<div class="d-flex gap-2 flex-wrap align-items-center">
+  <form method="get" class="d-flex gap-2 uzhv-filter-form">
+    <input type="search" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Адрес, фамилия, номер договора">
+    <button class="btn btn-outline-secondary btn-sm" type="submit">Найти</button>
+  </form>
+  {% if query %}<a href="{% url 'uzhv-contract-links' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>{% endif %}
+  <a href="{% url 'uzhv-contracts' %}" class="btn btn-outline-secondary btn-sm">Договоры</a>
+</div>
+{% endblock %}
+{% block card_body %}
+<div class="uzhv-links">
+  <section class="uzhv-links-lead">
+    <div>
+      <h2>Поздний договор продолжает предыдущий на том же помещении</h2>
+      <p>Если человек сначала получил жильё как ребёнок-сирота, потом заключил социальный найм, а затем подал на приватизацию, это одна история, а не три случайных договора. Здесь отмечают, какой документ какую запись продолжает. Связь пишется в поле «Продолжает договор».</p>
+    </div>
+    <ol class="uzhv-links-chain">
+      <li>
+        <strong>Детей-сирот</strong>
+        <span>первый договор на помещение</span>
+      </li>
+      <li>
+        <strong>Социальный найм</strong>
+        <span>продолжает договор детей-сирот</span>
+      </li>
+      <li>
+        <strong>Приватизация</strong>
+        <span>продолжает социальный найм</span>
+      </li>
+    </ol>
+  </section>
+
+  <ul class="uzhv-links-rules">
+    <li>Помещение в обоих договорах должно быть одним и тем же. Разные квартиры не связываются.</li>
+    <li>Направление только такое: дети-сироты, затем социальный найм, затем приватизация. Обратную связь страница не ставит.</li>
+    <li>Коммерческий, служебный, маневренный и безвозмездное пользование в эту цепочку не входят.</li>
+    <li>Если в договоре не заполнено помещение, пары здесь не будет. Сначала укажите помещение в карточке договора.</li>
+  </ul>
+
+  {% if can_change %}
+  <form method="post" class="mb-3">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="link_clear">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Отметить пары, где предыдущий договор ровно один</button>
+  </form>
+  {% endif %}
+
+  <div class="uzhv-links-stats">
+    <div>
+      <b>{{ gap_count }}</b>
+      <span>{{ gap_word }}{% if query %} по запросу{% else %} без отметки{% endif %}{% if gap_limited %}, на экране первые 50{% endif %}</span>
+    </div>
+    <div>
+      <b>{{ linked_count }}</b>
+      <span>{{ linked_word }} уже в карточках</span>
+    </div>
+  </div>
+
+  {% for gap in gaps %}
+  <article class="uzhv-links-card">
+    <header>
+      <h3>{{ gap.address }}</h3>
+      <p>На помещении есть «{{ gap.earlier_label }}» и «{{ gap.later_label }}», а у позднего договора предшественник ещё не выбран.</p>
+    </header>
+    <div class="uzhv-links-pair">
+      <div>
+        <p class="uzhv-links-side">Уже есть</p>
+        <ul>
+          {% for earlier in gap.earlier %}
+          <li>
+            <strong>{{ earlier.contract_number }}</strong>
+            <span>{{ earlier.citizen.full_name }}</span>
+            <span>{{ earlier.signed_at|date:"d.m.Y" }} · {{ gap.earlier_label }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <p class="uzhv-links-side">Нужно связать</p>
+        {% for later in gap.later %}
+        <form method="post" class="uzhv-links-form">
+          {% csrf_token %}
+          <input type="hidden" name="later" value="{{ later.pk }}">
+          {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+          <p>
+            <strong>{{ later.contract_number }}</strong>
+            <span>{{ later.citizen.full_name }}</span>
+            <span>{{ later.signed_at|date:"d.m.Y" }} · {{ gap.later_label }}</span>
+          </p>
+          {% if can_change %}
+          <label>
+            <span>Какой договор он продолжает</span>
+            <select name="earlier" class="form-select form-select-sm" required>
+              <option value="">Выберите предыдущий</option>
+              {% for earlier in gap.earlier %}
+              <option value="{{ earlier.pk }}"{% if gap.earlier|length == 1 %} selected{% endif %}>{{ earlier.contract_number }} — {{ earlier.citizen.full_name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button class="btn btn-sm btn-primary" type="submit">Сохранить связь</button>
+          {% else %}
+          <p class="uzhv-links-readonly">Смотреть можно. Отметить связь может сотрудник с правом правки договоров.</p>
+          {% endif %}
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+  </article>
+  {% empty %}
+  <p class="uzhv-links-empty">{% if query %}По этому запросу неотмеченных пар нет.{% else %}Неотмеченных пар нет. Новая появится, когда на одном помещении окажутся договор детей-сирот и социальный найм либо социальный найм и приватизация, и у позднего поле «Продолжает договор» ещё пустое.{% endif %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

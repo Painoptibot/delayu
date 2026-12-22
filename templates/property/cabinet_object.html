@@ -1,0 +1,102 @@
+{% extends layout_path %}
+
+{% block title %}{{ obj.reg_number }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="small text-muted mb-1"><a href="{% url 'property-cabinet' %}">← Мои объекты</a></div>
+    <h4 class="mb-1">{{ obj.reg_number }} · {{ obj.name }}</h4>
+    <p class="text-muted mb-0">{{ obj.get_kind_display }} · подраздел {{ obj.subsection }} «{{ subsection_title }}» · в реестре с {{ obj.included_at|date:'d.m.Y' }}
+      <span class="badge ms-1 {% if obj.status == 'active' %}bg-label-success{% else %}bg-label-secondary{% endif %}">{{ obj.get_status_display }}</span></p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if can_registry %}<a class="btn btn-outline-primary" href="{% url 'property-object-detail' obj.pk %}">Карточка в реестре</a>{% endif %}
+    {% if can_request %}
+    {% if not open_request %}
+    <a class="btn btn-primary" href="{% url 'property-holder-request-create' %}?kind=change&object={{ obj.pk }}">Изменить характеристики</a>
+    {% endif %}
+    <a class="btn btn-outline-primary" href="{% url 'property-holder-request-create' %}?kind=value&object={{ obj.pk }}">Сообщить стоимость</a>
+    {% if not open_request %}
+    <a class="btn btn-outline-danger" href="{% url 'property-holder-request-create' %}?kind=disposal&object={{ obj.pk }}">Выбытие</a>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+{% if open_request %}
+<div class="alert alert-info">По объекту рассматривается заявка <a href="{% url 'property-holder-request' open_request.pk %}">№ {{ open_request.number }}</a> ({{ open_request.get_kind_display|lower }}). Новая заявка на изменение или выбытие — после решения по ней.</div>
+{% endif %}
+{% if disposal %}
+<div class="alert alert-secondary">Исключён из реестра {{ disposal.date|date:'d.m.Y' }}: {{ disposal.get_kind_display|lower }}{% if disposal.basis %}, {{ disposal.basis }}{% endif %}.</div>
+{% endif %}
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Сведения реестра на {{ today|date:'d.m.Y' }}</h6></div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          {% for label, value in main_rows %}<dt class="col-sm-5 text-muted fw-normal">{{ label }}</dt><dd class="col-sm-7">{{ value }}</dd>{% endfor %}
+          {% for label, value in attr_rows %}<dt class="col-sm-5 text-muted fw-normal">{{ label }}</dt><dd class="col-sm-7">{{ value }}</dd>{% endfor %}
+        </dl>
+      </div>
+    </div>
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Права и обременения</h6></div>
+      <div class="card-body">
+        {% for r in rights_now %}<div>{{ r.get_kind_display }} — {{ r.holder }}, с {{ r.date_from|date:'d.m.Y' }}{% if r.egrn_number %}, ЕГРН № {{ r.egrn_number }}{% endif %}</div>{% empty %}<div class="text-muted">Права не зарегистрированы.</div>{% endfor %}
+        {% for e in encumbrances_now %}<div class="mt-2">{{ e.get_kind_display }}{% if e.beneficiary %} в пользу {{ e.beneficiary }}{% endif %}, с {{ e.date_from|date:'d.m.Y' }}{% if e.date_to %} по {{ e.date_to|date:'d.m.Y' }}{% endif %}{% if e.contract_number %}, договор {{ e.contract_number }}{% endif %}</div>{% endfor %}
+        {% for s in legal_states_now %}<div class="mt-2 text-muted">{{ s.get_kind_display }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">История изменений</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>С даты</th><th>Изменения</th><th>Основание</th></tr></thead>
+          <tbody>
+            {% for row in history_rows %}
+            <tr>
+              <td class="text-nowrap">{{ row.version.valid_from|date:'d.m.Y' }}</td>
+              <td class="small">{% for c in row.changes %}<div>{{ c.label }}: {{ c.old }} → <strong>{{ c.new }}</strong></div>{% empty %}{{ row.version.note|default:"Включение в реестр" }}{% endfor %}{% if row.changes and row.version.note %}<div class="text-muted">{{ row.version.note }}</div>{% endif %}</td>
+              <td class="small">{{ row.version.basis|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Стоимость</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Вид</th><th class="text-end">Сумма, руб.</th><th>На дату</th></tr></thead>
+          <tbody>
+            {% for v in values %}
+            <tr><td class="small">{{ v.get_kind_display }}</td><td class="text-end text-nowrap">{{ v.amount|floatformat:"2g" }}{% if v.depreciation is not None %}<div class="small text-muted">износ {{ v.depreciation|floatformat:"2g" }}</div>{% endif %}</td><td class="small">{{ v.date|date:'d.m.Y' }}</td></tr>
+            {% empty %}<tr><td colspan="3" class="text-muted">Стоимость не внесена.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Заявки по объекту</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% for r in requests %}
+            <tr>
+              <td class="text-nowrap"><a href="{% url 'property-holder-request' r.pk %}">{{ r.number }}</a><div class="small text-muted">{{ r.created_at|date:'d.m.Y' }}</div></td>
+              <td class="small">{{ r.get_kind_display }}</td>
+              <td><span class="badge {% if r.status == 'accepted' %}bg-label-success{% elif r.status == 'rejected' %}bg-label-warning{% elif r.status == 'withdrawn' %}bg-label-secondary{% else %}bg-label-primary{% endif %}">{{ r.get_status_display }}</span></td>
+            </tr>
+            {% empty %}<tr><td class="text-muted">Заявок не было.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

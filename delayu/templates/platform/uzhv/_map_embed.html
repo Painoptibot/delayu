@@ -1,6 +1,7 @@
-{% if map_points %}
+{% if map_points or show_map_empty %}
 <div class="uzhv-modal-section">
   <div class="uzhv-modal-section-title"><i class="ri-map-pin-line"></i> {{ map_title|default:"На карте" }}</div>
+  {% if map_points %}
   <div
     class="uzhv-map-embed rounded overflow-hidden border"
     data-uzhv-map
@@ -9,13 +10,40 @@
     data-height="{{ map_height|default:220 }}"
     data-single-zoom="16"
   ></div>
+  {% if show_geocode and can_change %}
+  <div class="d-flex gap-2 flex-wrap mt-2">
+    <form method="post" class="mb-0">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="geocode">
+      <button type="submit" class="btn btn-sm btn-outline-primary">Перепроверить</button>
+    </form>
+    <form method="post" class="mb-0">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="geocode_clear">
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Удалить координаты</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if geo_saved %}
+  <p class="small text-success mt-2 mb-0">Координаты записаны</p>
+  {% elif geo_cleared %}
+  <p class="small text-muted mt-2 mb-0">Координаты удалены</p>
+  {% endif %}
   {% if map_footer %}
   <p class="small text-muted mt-2 mb-0">{{ map_footer }}</p>
   {% endif %}
-</div>
-{% elif show_map_empty %}
-<div class="uzhv-modal-section">
-  <div class="uzhv-modal-section-title"><i class="ri-map-pin-line"></i> Расположение</div>
-  <p class="small text-muted mb-0">Координаты не заданы. Укажите широту и долготу в карточке МКД или включите «Определить координаты по адресу» (Яндекс.Геокодер при наличии ключа API).</p>
+  {% else %}
+  <p class="small text-muted mb-2">Координаты не заданы.</p>
+  {% if show_geocode and can_change %}
+  <form method="post" class="mb-0">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="geocode">
+    <button type="submit" class="btn btn-sm btn-outline-primary">Найти координаты по адресу</button>
+  </form>
+  {% endif %}
+  {% if geo_miss %}
+  <p class="small text-danger mt-2 mb-0">Координаты не найдены</p>
+  {% endif %}
+  {% endif %}
 </div>
 {% endif %}

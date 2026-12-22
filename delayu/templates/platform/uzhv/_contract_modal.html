@@ -1,3 +1,4 @@
+{% load uzhv_mpa uzhv_notes %}
 <div class="uzhv-modal-card">
   <div class="uzhv-modal-hero uzhv-modal-hero--contract">
     <div class="uzhv-modal-avatar uzhv-modal-avatar--contract" aria-hidden="true"><i class="ri-file-text-line fs-4"></i></div>
@@ -60,15 +61,38 @@
         <dd>
           {% if contract.premise %}
           {% if contract.premise.building_id %}
-          <a href="#" class="uzhv-modal-link" data-modal-url="{% url 'uzhv-building-modal' contract.premise.building_id %}" data-modal-title="{{ contract.premise.building.address }}">{{ contract.premise }}</a>
+          <a href="{% url 'uzhv-premise-detail' contract.premise_id %}">{{ contract.premise }}</a>
           {% else %}{{ contract.premise }}{% endif %}
           {% else %}—{% endif %}
         </dd>
         {% if contract.terminated_at %}
         <dt>Расторгнут</dt><dd>{{ contract.terminated_at|date:"d.m.Y" }}</dd>
         {% endif %}
+        {% if contract.basis %}
+        <dt>Основание</dt>
+        <dd>{{ contract.get_basis_display }}{% if contract.basis_details %}: {{ contract.basis_details }}{% endif %}</dd>
+        {% endif %}
+        {% if contract.predecessor_id %}
+        <dt>Продолжает</dt><dd>{{ contract.predecessor.contract_number }}</dd>
+        {% endif %}
+        {% if contract.mfc_number %}
+        <dt>Номер МФЦ</dt><dd>{{ contract.mfc_number }}</dd>
+        {% endif %}
+        {% if contract.incoming_number %}
+        <dt>Входящий номер</dt><dd>{{ contract.incoming_number }}</dd>
+        {% endif %}
+        {% if contract.received_on %}
+        <dt>Поступило</dt><dd>{{ contract.received_on|date:"d.m.Y" }}</dd>
+        {% endif %}
+        {% if contract.execution_on %}
+        <dt>Исполнение</dt><dd>{{ contract.execution_on|date:"d.m.Y" }}</dd>
+        {% endif %}
+        {% if contract.application_status %}
+        <dt>Результат</dt>
+        <dd>{{ contract.get_application_status_display }}{% if contract.contract_requisites %}: {{ contract.contract_requisites }}{% endif %}</dd>
+        {% endif %}
         {% if contract.termination_reason %}
-        <dt>Основание</dt><dd>{{ contract.termination_reason }}</dd>
+        <dt>Расторжение</dt><dd>{{ contract.termination_reason }}</dd>
         {% endif %}
       </dl>
     </div>
@@ -92,10 +116,83 @@
   </div>
   {% endif %}
 
+  {% if contract.contract_type == "privatization" %}
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title"><i class="ri-group-line"></i> Семья адреса</div>
+    <div class="uzhv-modal-section-body">
+      {% if family_rows %}
+      <ul class="uzhv-modal-related">
+        {% for row in family_rows %}
+        <li>
+          <span class="d-flex align-items-center justify-content-between gap-2 px-2 py-1">
+            <span>{{ row.member.full_name }}{% if row.member.birth_date %} <span class="text-muted">{{ row.member.birth_date|date:"d.m.Y" }}</span>{% endif %}</span>
+            {% if row.chosen %}<span class="badge bg-label-success">в услуге</span>{% else %}<span class="badge bg-label-secondary">не в этой услуге</span>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-muted small mb-0 px-2">Состав семьи ещё не восстановлен и не заполнен.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if contract.subject %}
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title"><i class="ri-file-text-line"></i> Предмет</div>
+    <p class="mb-0">{{ contract.subject }}</p>
+  </div>
+  {% endif %}
+  {% if contract.basis == "decree" %}
+  {% mpa_documents contract.subsystem contract.basis_details as decree_docs %}
+  {% if decree_docs %}
+  <div class="uzhv-modal-section">
+    <div class="uzhv-modal-section-title"><i class="ri-file-pdf-line"></i> Постановление</div>
+    <div class="uzhv-modal-section-body">
+      {% for doc in decree_docs %}
+        {% for item in doc.files.all %}
+        <a class="btn btn-sm btn-outline-primary me-2 mb-1" href="{{ item.file.url }}" target="_blank" rel="noopener">№ {{ doc.act_number }} от {{ doc.act_date|date:"d.m.Y" }}</a>
+        {% empty %}
+        <a class="btn btn-sm btn-outline-primary me-2 mb-1" href="{{ doc.file.url }}" target="_blank" rel="noopener">№ {{ doc.act_number }} от {{ doc.act_date|date:"d.m.Y" }}</a>
+        {% endfor %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
   {% if contract.notes %}
+  {% contract_note_rows contract.notes as note %}
+  {% mpa_documents contract.subsystem contract.notes contract.basis_details contract.subject as mpa_docs %}
+  {% if note.rows or note.prose or mpa_docs %}
   <div class="uzhv-modal-section">
     <div class="uzhv-modal-section-title"><i class="ri-sticky-note-line"></i> Примечание</div>
-    <p class="uzhv-modal-quote mb-0">{{ contract.notes|truncatechars:300 }}</p>
+    {% if note.rows %}
+    <div class="uzhv-note-rows">
+      {% for row in note.rows %}
+      <div class="uzhv-note-line"><span>{{ row.label }}</span><b>{{ row.value }}</b></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if note.prose %}
+    <p class="uzhv-modal-quote mb-0">{{ note.prose }}</p>
+    {% endif %}
+    {% if mpa_docs %}
+    <div class="mt-2">
+      {% for doc in mpa_docs %}
+        {% for item in doc.files.all %}
+        <a class="btn btn-sm btn-outline-primary me-2 mb-1" href="{{ item.file.url }}" target="_blank" rel="noopener">
+          <i class="ri-file-pdf-line"></i> № {{ doc.act_number }} от {{ doc.act_date|date:"d.m.Y" }}
+        </a>
+        {% empty %}
+        <a class="btn btn-sm btn-outline-primary me-2 mb-1" href="{{ doc.file.url }}" target="_blank" rel="noopener">
+          <i class="ri-file-pdf-line"></i> № {{ doc.act_number }} от {{ doc.act_date|date:"d.m.Y" }}
+        </a>
+        {% endfor %}
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
+  {% endif %}
   {% endif %}
 </div>

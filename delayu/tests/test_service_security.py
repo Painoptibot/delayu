@@ -30,7 +30,9 @@ def _grant(subsystem, role):
     for code, name in (("S01", "Карточка"), ("S02", "Объекты")):
         module, _created = ModuleCatalog.objects.get_or_create(code=code, defaults={"name": name})
         SubsystemModule.objects.create(subsystem=subsystem, module=module, enabled=True)
-        RoleModulePermission.objects.create(role=role, module=module, can_view=True)
+        RoleModulePermission.objects.create(
+            role=role, module=module, can_view=True, can_create=True, can_change=True
+        )
 
 
 class ServiceSecurityTests(TestCase):
@@ -137,6 +139,31 @@ class ServiceSecurityTests(TestCase):
         response = client.post(reverse("service-playbooks"), {"action": "type", "code": "hack", "title": "Hack"})
         self.assertEqual(response.status_code, 403)
         self.assertFalse(ServicePlaybook.objects.filter(job_type="hack").exists())
+
+    def test_view_only_role_reads_the_card_and_cannot_change_it(self):
+        role = Role.objects.create(subsystem=self.sub, code="viewer", name="Просмотр")
+        for module in ModuleCatalog.objects.filter(code__in=("S01", "S02")):
+            RoleModulePermission.objects.create(role=role, module=module, can_view=True)
+        viewer = User.objects.create_user("svc_view", password="svc-pass")
+        SubsystemMembership.objects.create(
+            user=viewer,
+            subsystem=self.sub,
+            organization=Organization.objects.get(subsystem=self.sub),
+            role=role,
+            is_default=True,
+        )
+        self.client.logout()
+        self.client.login(username="svc_view", password="svc-pass")
+        page = self.client.get(reverse("service-customer", args=[self.customer.pk]))
+        self.assertEqual(page.status_code, 200)
+        before = self.customer.display_name
+        denied = self.client.post(
+            reverse("service-customer", args=[self.customer.pk]),
+            {"action": "rename", "display_name": "Подмена"},
+        )
+        self.assertEqual(denied.status_code, 403)
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.display_name, before)
 
     def test_uploaded_media_is_not_a_public_url(self):
         self.client.logout()

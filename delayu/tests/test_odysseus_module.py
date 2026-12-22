@@ -18,10 +18,21 @@ from delayu.models import (
     SubsystemModule,
 )
 from delayu.models_odysseus import OdysseusSettings
-from delayu.services.odysseus_proxy import path_allowed
+from delayu.services.odysseus_proxy import mount_location, path_allowed
 from delayu.services.odysseus_settings import check_odysseus_health, ensure_odysseus_settings
 
 User = get_user_model()
+
+
+def test_odysseus_login_redirect_stays_inside_the_shell():
+    assert mount_location("/login", "http://127.0.0.1:7000") == "/ai/odysseus/proxy/login"
+    assert (
+        mount_location("http://127.0.0.1:7000/login", "http://127.0.0.1:7000")
+        == "/ai/odysseus/proxy/login"
+    )
+    assert mount_location("/ai/odysseus/proxy/login", "http://127.0.0.1:7000") == (
+        "/ai/odysseus/proxy/login"
+    )
 
 
 @pytest.mark.django_db

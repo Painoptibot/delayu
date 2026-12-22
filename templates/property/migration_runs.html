@@ -1,0 +1,61 @@
+{% extends layout_path %}
+
+{% block title %}Перенос данных из SAUMI — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Перенос данных из ПК SAUMI</h4>
+    <p class="text-muted mb-0">Прогоны выполняются на сервере командой и повторяемы: неизменённые записи пропускаются, изменённые обновляются, дубли не создаются. Здесь — результаты прогонов, отчёт сверки и протокол замечаний.</p>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-body small">
+        <div class="fw-semibold mb-2">Запуск прогона</div>
+        <div class="mb-1">Из каталога CSV-выгрузки таблиц SAUMI (Windows-1251, разделитель «;»):</div>
+        <pre class="bg-light p-2 rounded mb-2" style="white-space:pre-wrap;word-break:break-all"><code>python manage.py property_migrate --subsystem {{ subsystem_code }} --source csv:/srv/saumi/export --transition-date ГГГГ-ММ-ДД --user &lt;логин&gt;</code></pre>
+        <div class="mb-1">Напрямую из базы Oracle SAUMI (файлы — из каталога хранилища):</div>
+        <pre class="bg-light p-2 rounded mb-2" style="white-space:pre-wrap;word-break:break-all"><code>python manage.py property_migrate --subsystem {{ subsystem_code }} --source oracle:&lt;user&gt;/&lt;пароль&gt;@&lt;host&gt;:1521/&lt;service&gt;#&lt;схема&gt; --files-root /srv/saumi/files --transition-date ГГГГ-ММ-ДД</code></pre>
+        <div class="text-muted">Этапы: извлечение → staging → преобразование → загрузка → сверка (<code>--stages</code>); отдельные сущности — <code>--entities</code>; продолжение прерванного прогона — <code>--run N</code>. Соответствие полей и справочников: <code>{{ mapping_path }}</code>.</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="fw-semibold mb-2">Загружено из SAUMI (по ключам)</div>
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% for label, n in mapped %}<tr><td>{{ label }}</td><td class="text-end">{{ n }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>№</th><th>Начат</th><th>Источник</th><th>Дата перехода</th><th>Этапы</th><th>Статус</th><th>Сверка</th><th class="text-end">Ошибок</th><th class="text-end">Предупр.</th></tr></thead>
+      <tbody>
+        {% for r in runs %}
+        <tr>
+          <td><a href="{% url 'property-migration-run' r.pk %}">{{ r.number }}</a></td>
+          <td class="small text-nowrap">{{ r.started_at|date:'d.m.Y H:i' }}<div class="text-muted">{{ r.author|default:"" }}</div></td>
+          <td class="small text-break">{{ r.get_source_kind_display }}<div class="text-muted">{{ r.source }}</div></td>
+          <td class="text-nowrap">{{ r.transition_date|date:'d.m.Y' }}</td>
+          <td class="small">{{ r.stages_done|join:", "|default:"—" }}</td>
+          <td>{% if r.status == 'done' %}<span class="badge bg-label-success">{{ r.get_status_display }}</span>{% elif r.status == 'failed' %}<span class="badge bg-label-danger">{{ r.get_status_display }}</span>{% else %}<span class="badge bg-label-warning">{{ r.get_status_display }}</span>{% endif %}</td>
+          <td>{% if r.verify %}{% if r.verify.ok %}<span class="badge bg-label-success">сошлось</span>{% else %}<span class="badge bg-label-danger">расхождения</span>{% endif %}{% else %}—{% endif %}</td>
+          <td class="text-end">{{ r.errors }}</td><td class="text-end">{{ r.warnings }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="9" class="text-muted">Прогонов не было.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

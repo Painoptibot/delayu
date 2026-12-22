@@ -14,7 +14,13 @@
   </div>
 </div>
 
-<div class="row g-4">
+<div class="alert {% if enforcement_on %}alert-warning{% else %}alert-info{% endif %} py-2 no-print">
+  {% if enforcement_on %}
+  Допуск по местам включён. Новое место можно выдать, пока лицензия действует и свободные места есть.
+  {% else %}
+  Ни одно место в контуре не выдано. Допуск по лицензии ещё не включён. Первое место включит проверку для всех, у кого места нет.
+  {% endif %}
+</div>
   <div class="col-lg-7">
     {% include "platform/ux/_license_card.html" with license=license used=used visual=visual %}
   </div>

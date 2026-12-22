@@ -103,6 +103,21 @@ class PublicRegistrySourceCodeView(AuthView):
         return ctx
 
 
+class TechDescriptionView(AuthView):
+    """Публичное техническое описание всего функционала."""
+
+    template_name = "public/tech_description.html"
+
+    def get_context_data(self, **kwargs):
+        from delayu.services.system_description import build_system_description
+
+        ctx = super().get_context_data(**kwargs)
+        ctx["page_title"] = "Техническое описание — ДелаЮ"
+        ctx["description"] = build_system_description()
+        ctx["has_customizer"] = False
+        return ctx
+
+
 class PublicRegistryExportView(View):
     """PDF-экспорт без входа (для экспертизы реестра)."""
 

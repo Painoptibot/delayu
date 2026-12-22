@@ -90,6 +90,14 @@ class HousingQueueCase(models.Model):
         verbose_name="Исполнитель",
     )
     notes = models.TextField("Примечание", blank=True)
+    provided_premise = models.ForeignKey(
+        "MunicipalPremise",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="queue_cases",
+        verbose_name="Предоставленное помещение",
+    )
     household_size = models.PositiveSmallIntegerField(
         "Число членов семьи", null=True, blank=True
     )
@@ -254,7 +262,11 @@ class MunicipalBuilding(models.Model):
         "Subsystem", on_delete=models.CASCADE, related_name="municipal_buildings"
     )
     address = models.CharField("Адрес", max_length=500)
+    address_key = models.CharField("Ключ адреса", max_length=300, blank=True, default="")
     cadastral_number = models.CharField("Кадастровый номер", max_length=64, blank=True)
+    fias_id = models.CharField("Код ФИАС", max_length=36, blank=True, default="")
+    fias_facts = models.JSONField("Сведения ФИАС", default=dict, blank=True)
+    rosreestr_facts = models.JSONField("Сведения Росреестра", default=dict, blank=True)
     floors = models.PositiveSmallIntegerField("Этажность", null=True, blank=True)
     year_built = models.PositiveSmallIntegerField("Год постройки", null=True, blank=True)
     condition = models.CharField(
@@ -287,6 +299,21 @@ class MunicipalBuilding(models.Model):
         verbose_name = "МКД (жилфонд)"
         verbose_name_plural = "МКД (жилфонд)"
         ordering = ["address"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["subsystem", "address_key"],
+                name="uzhv_building_address_key",
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        from delayu.services.uzhv_address import parse_house_address
+
+        self.address_key = parse_house_address(self.address).key
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"address_key"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.address
@@ -476,16 +503,33 @@ class HousingContract(models.Model):
     """Договор найма / соцнайма (упрощённый реестр)."""
 
     class ContractType(models.TextChoices):
-        SOCIAL = "social", "Социальный найм"
-        SPECIAL = "special", "Специализированный"
-        COMMERCIAL = "commercial", "Коммерческий"
-        PRIVATIZATION = "privatization", "Приватизация"
+        SOCIAL = "social", "Социальный найм (СЦ)"
+        MANEUVER = "maneuver", "Маневренный (М)"
+        COMMERCIAL = "commercial", "Коммерческий (К)"
+        GRATUITOUS = "gratuitous", "Безвозмездное пользование (БП)"
+        SERVICE = "service", "Служебный (СЛ)"
+        ORPHAN = "orphan", "Детей-сирот (ДС)"
+        PRIVATIZATION = "privatization", "Приватизация (П)"
+        SPECIAL = "special", "Специализированный, без уточнения"
+
+    class BasisKind(models.TextChoices):
+        DECREE = "decree", "Постановление администрации муниципального образования город Краснодар"
+        COURT = "court", "Решение суда"
+        WARRANT = "warrant", "Ордер"
+
+    class ApplicationStatus(models.TextChoices):
+        REVIEW = "review", "Рассмотрение"
+        REFUSAL = "refusal", "Отказ"
+        CONTRACT = "contract", "Договор"
+        RETURNED = "returned", "Возврат документов"
+        ANSWERED = "answered", "Направлен ответ"
 
     subsystem = models.ForeignKey(
         "Subsystem", on_delete=models.CASCADE, related_name="housing_contracts"
     )
     contract_number = models.CharField("Номер", max_length=64)
     contract_type = models.CharField(max_length=20, choices=ContractType.choices)
+    type_seq = models.PositiveIntegerField("Порядковый номер вида", null=True, blank=True)
     citizen = models.ForeignKey(
         HousingCitizen, on_delete=models.PROTECT, related_name="contracts"
     )
@@ -501,6 +545,76 @@ class HousingContract(models.Model):
     is_active = models.BooleanField(default=True)
     terminated_at = models.DateField("Дата расторжения", null=True, blank=True)
     termination_reason = models.CharField("Основание расторжения", max_length=500, blank=True)
+    subject = models.TextField("Предмет", blank=True)
+    basis = models.CharField(
+        "Основание", max_length=16, choices=BasisKind.choices, blank=True
+    )
+    basis_details = models.CharField(
+        "Реквизиты основания",
+        max_length=255,
+        blank=True,
+        help_text="Номер и дата постановления, решения суда или ордера.",
+    )
+    predecessor = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="successors",
+        verbose_name="Продолжает договор",
+    )
+    incoming_number = models.CharField("Входящий номер", max_length=64, blank=True)
+    mfc_number = models.CharField("Номер МФЦ", max_length=64, blank=True)
+    universal_number = models.CharField("Универсальный номер", max_length=64, blank=True, default="")
+    delo_number = models.CharField("Номер РК в ДЕЛО", max_length=64, blank=True, default="")
+    delo_checked = models.BooleanField("Номер сверен с приёмной", default=False)
+    received_on = models.DateField("Дата поступления", null=True, blank=True)
+    registered_time = models.TimeField("Время регистрации", null=True, blank=True)
+    execution_on = models.DateField("Дата исполнения", null=True, blank=True)
+    contract_on = models.DateField("Дата договора", null=True, blank=True)
+    result_on = models.DateField("Дата результата", null=True, blank=True)
+    issued_on = models.DateField("Дата выдачи", null=True, blank=True)
+    assigned_on = models.DateField("Закреплено", null=True, blank=True)
+    notary = models.BooleanField("Нотариус", default=False)
+    in_deprivatization = models.BooleanField("Участвует в расприватизации", default=False)
+    case_living_area = models.DecimalField(
+        "Жилая площадь, м²", max_digits=8, decimal_places=2, null=True, blank=True
+    )
+    case_total_area = models.DecimalField(
+        "Общая площадь, м²", max_digits=8, decimal_places=2, null=True, blank=True
+    )
+    case_cadastral = models.CharField("Кадастровый номер", max_length=64, blank=True, default="")
+    case_street = models.CharField("Улица", max_length=255, blank=True, default="")
+    case_house = models.CharField("Дом", max_length=128, blank=True, default="")
+    case_okrug = models.CharField("Округ", max_length=128, blank=True, default="")
+    case_flat = models.CharField("Квартира", max_length=64, blank=True, default="")
+    application_status = models.CharField(
+        "Результат заявления",
+        max_length=16,
+        choices=ApplicationStatus.choices,
+        blank=True,
+    )
+    contract_requisites = models.CharField(
+        "Реквизиты договора",
+        max_length=255,
+        blank=True,
+        help_text="Номер и дата, когда результат заявления — договор.",
+    )
+    result_comment = models.TextField("Комментарий", blank=True, default="")
+    archive_place = models.CharField("Архив", max_length=64, blank=True, default="")
+    executor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="uzhv_contract_work",
+        verbose_name="Исполнитель",
+    )
+    refusal_reason = models.TextField("Причина отказа", blank=True)
+    service_position = models.CharField(
+        "Должность по служебному найму", max_length=255, blank=True
+    )
+    mfc_office_code = models.CharField("Отделение МФЦ", max_length=16, blank=True)
     notes = models.TextField("Примечание", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -509,6 +623,149 @@ class HousingContract(models.Model):
         verbose_name_plural = "Договоры УЖВ"
         unique_together = [("subsystem", "contract_number")]
         ordering = ["-signed_at"]
+
+
+class HousingContractEvent(models.Model):
+    """Кто изменил статус, основание или номер МФЦ."""
+
+    contract = models.ForeignKey(
+        HousingContract, on_delete=models.CASCADE, related_name="events"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
+    )
+    summary = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "История договора"
+        ordering = ["-created_at"]
+
+
+class HousingContractVisit(models.Model):
+    """Факт обращения за договором. Это не сам договор и не примечание к дому."""
+
+    class Kind(models.TextChoices):
+        VISIT = "visit", "Обращение за договором"
+        MOVE_IN = "move_in", "Согласие на вселение"
+        DECREE = "decree", "По постановлению"
+        COMMERCIAL = "commercial", "Коммерческий найм"
+        SERVICE = "service", "Служебный"
+        COURT = "court", "По решению суда"
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="housing_contract_visits"
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.VISIT)
+    visited_on = models.DateField("Дата", null=True, blank=True)
+    applicant_name = models.CharField("Заявитель", max_length=255)
+    address = models.CharField("Адрес", max_length=500, blank=True)
+    phone = models.CharField("Телефон", max_length=64, blank=True)
+    result = models.CharField("Результат", max_length=500, blank=True)
+    requisites = models.CharField("Реквизиты", max_length=500, blank=True)
+    executor = models.CharField("Исполнитель", max_length=128, blank=True)
+    basis = models.CharField("Основание", max_length=500, blank=True)
+    contract_kind = models.CharField("Вид договора", max_length=64, blank=True)
+    related_person = models.CharField("Связанное лицо", max_length=255, blank=True)
+    notes = models.TextField("Примечание", blank=True)
+    source_sheet = models.CharField(max_length=64)
+    source_row = models.PositiveIntegerField()
+
+    class Meta:
+        verbose_name = "Обращение за договором"
+        verbose_name_plural = "Обращения за договорами"
+        ordering = ["-visited_on", "-source_row"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["subsystem", "source_sheet", "source_row"],
+                name="uzhv_contract_visit_source_row",
+            )
+        ]
+
+    def __str__(self):
+        return self.applicant_name
+
+
+class PrivatizationFamilyMember(models.Model):
+    """Семья адреса приватизации. Это не состав лицевого счёта найма."""
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="privatization_family"
+    )
+    premise = models.ForeignKey(
+        MunicipalPremise,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="privatization_family",
+        verbose_name="Помещение",
+    )
+    ugv_applicant_id = models.PositiveIntegerField(
+        "ID заявителя UGV", null=True, blank=True, unique=True
+    )
+    last_name = models.CharField("Фамилия", max_length=128)
+    first_name = models.CharField("Имя", max_length=128, blank=True)
+    middle_name = models.CharField("Отчество", max_length=128, blank=True)
+    birth_date = models.DateField("Дата рождения", null=True, blank=True)
+    share = models.CharField("Доля", max_length=32, blank=True, default="")
+    kinship = models.CharField("Родство", max_length=64, blank=True, default="")
+    registration = models.CharField("Регистрация", max_length=500, blank=True, default="")
+    comment = models.CharField("Комментарий", max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = "Член семьи адреса (приватизация)"
+        verbose_name_plural = "Семья адреса (приватизация)"
+        ordering = ["last_name", "first_name", "birth_date"]
+
+    def __str__(self):
+        return self.full_name
+
+    @property
+    def full_name(self):
+        return " ".join(part for part in (self.last_name, self.first_name, self.middle_name) if part)
+
+
+class PrivatizationPackageLine(models.Model):
+    """Строка пакета документов заявления на приватизацию."""
+
+    contract = models.ForeignKey(
+        HousingContract, on_delete=models.CASCADE, related_name="package_lines"
+    )
+    title = models.CharField("Документ", max_length=255)
+    present = models.BooleanField("Есть в пакете", default=False)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        managed = False
+        verbose_name = "Документ пакета"
+        verbose_name_plural = "Пакет документов"
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.title
+
+
+class PrivatizationServiceParticipant(models.Model):
+    """Кто из семьи адреса отмечен в конкретной услуге, как галочки старой карточки."""
+
+    contract = models.ForeignKey(
+        HousingContract, on_delete=models.CASCADE, related_name="service_participants"
+    )
+    member = models.ForeignKey(
+        PrivatizationFamilyMember, on_delete=models.CASCADE, related_name="participations"
+    )
+
+    class Meta:
+        verbose_name = "Участник услуги приватизации"
+        verbose_name_plural = "Участники услуги приватизации"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["contract", "member"], name="privatization_service_participant_unique"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.contract_id}:{self.member_id}"
 
 
 class HousingContractConsent(models.Model):
@@ -573,6 +830,7 @@ class HousingContractAttachment(models.Model):
         CONTRACT = "contract", "Договор"
         CONSENT = "consent", "Согласие / отказ"
         AGREEMENT = "agreement", "Соглашение"
+        BASIS = "basis", "Основание"
         OTHER = "other", "Прочее"
 
     contract = models.ForeignKey(
@@ -645,6 +903,33 @@ class HousingAppeal(models.Model):
     )
     subject = models.CharField("Тема", max_length=500)
     body = models.TextField("Содержание", blank=True)
+    building = models.ForeignKey(
+        "MunicipalBuilding",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="appeals",
+        verbose_name="Дом",
+    )
+    premise = models.ForeignKey(
+        "MunicipalPremise",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="appeals",
+        verbose_name="Помещение",
+    )
+    housing_effect = models.CharField(
+        "Изменение жилищного статуса",
+        max_length=20,
+        blank=True,
+        default="",
+        choices=(
+            ("", "Не меняет"),
+            ("occupancy", "Меняет занятость"),
+            ("accounting_stop", "Снимает с учёта"),
+        ),
+    )
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.REGISTERED
     )
@@ -1077,6 +1362,33 @@ class HousingCourtCase(models.Model):
     court_name = models.CharField("Наименование суда", max_length=255)
     case_number = models.CharField("№ дела", max_length=64, db_index=True)
     check_address = models.CharField("Адрес проверки", max_length=500, blank=True)
+    building = models.ForeignKey(
+        MunicipalBuilding,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="court_cases",
+        verbose_name="Дом",
+    )
+    premise = models.ForeignKey(
+        MunicipalPremise,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="court_cases",
+        verbose_name="Помещение",
+    )
+    housing_effect = models.CharField(
+        "Изменение жилищного статуса",
+        max_length=20,
+        blank=True,
+        default="",
+        choices=(
+            ("", "Не меняет"),
+            ("occupancy", "Меняет занятость"),
+            ("accounting_stop", "Снимает с учёта"),
+        ),
+    )
     defendant_name = models.CharField("Ответчик (ФИО/организация)", max_length=255, blank=True)
     next_hearing_date = models.DateField("Дата заседания", null=True, blank=True)
     ufssp_reference = models.CharField("№ ИП (УФССП)", max_length=128, blank=True)
@@ -1330,3 +1642,389 @@ class UzhvSupportMessage(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class UzhvMpaDocument(models.Model):
+    """Текст муниципального правового акта, выгруженный из АИС МПА."""
+
+    class Status(models.TextChoices):
+        FOUND = "found", "Найден"
+        MISSING = "missing", "Нет в МПА"
+        NOTED = "noted", "Уже было в контуре"
+        ERROR = "error", "Ошибка"
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="uzhv_mpa_documents"
+    )
+    act_kind = models.CharField("Вид", max_length=16)
+    act_number = models.CharField("Номер", max_length=32)
+    act_date = models.DateField("Дата")
+    mpa_isn = models.BigIntegerField("ISN в МПА", null=True, blank=True)
+    title = models.CharField("Название", max_length=500, blank=True)
+    file = models.FileField("Файл", upload_to="uzhv/mpa/%Y/", blank=True)
+    original_name = models.CharField("Имя файла", max_length=255, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.MISSING)
+    error_message = models.CharField(max_length=500, blank=True)
+    checked_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Документ АИС МПА"
+        verbose_name_plural = "Документы АИС МПА"
+        unique_together = [("subsystem", "act_kind", "act_number", "act_date")]
+        ordering = ["-act_date", "act_number"]
+
+    def __str__(self):
+        return f"№ {self.act_number} от {self.act_date:%d.%m.%Y}"
+
+    @property
+    def kind_label(self):
+        return {"post": "Постановление", "rik": "Решение РИК"}.get(self.act_kind, self.act_kind)
+
+
+class UzhvMpaDocumentFile(models.Model):
+    """Файл правового акта, скачанный из АИС МПА."""
+
+    document = models.ForeignKey(
+        UzhvMpaDocument, on_delete=models.CASCADE, related_name="files"
+    )
+    mpa_file_id = models.BigIntegerField("ISN файла в МПА")
+    original_name = models.CharField("Имя файла", max_length=255, blank=True)
+    file = models.FileField("Файл", upload_to="uzhv/mpa/%Y/")
+
+    class Meta:
+        verbose_name = "Файл АИС МПА"
+        verbose_name_plural = "Файлы АИС МПА"
+        unique_together = [("document", "mpa_file_id")]
+
+    def __str__(self):
+        return self.original_name or str(self.mpa_file_id)
+
+
+class UzhvSaumiLink(models.Model):
+    """Дом или помещение жилфонда, сопоставленное с ключом объекта САУМИ.
+
+    Учебный контур имущества эту связь не использует. В обмен входят только
+    объекты, которые ведёт УЖВ.
+    """
+
+    class Kind(models.TextChoices):
+        BUILDING = "building", "Дом"
+        PREMISE = "premise", "Помещение"
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="uzhv_saumi_links"
+    )
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    saumi_key = models.CharField("Ключ САУМИ", max_length=64)
+    object_key = models.CharField("Ключ OBJECTS", max_length=64, blank=True)
+    source_table = models.CharField("Таблица САУМИ", max_length=30)
+    building = models.ForeignKey(
+        MunicipalBuilding,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="saumi_links",
+    )
+    premise = models.ForeignKey(
+        MunicipalPremise,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="saumi_links",
+    )
+    seen_address = models.CharField("Адрес в САУМИ", max_length=500, blank=True)
+    snapshot = models.JSONField("Данные САУМИ", blank=True, null=True)
+    pulled_at = models.DateTimeField(auto_now=True)
+    closed_in_saumi = models.BooleanField("Закрыт в САУМИ", default=False)
+    last_seen_at = models.DateTimeField("Последний раз видели в САУМИ", null=True, blank=True)
+
+    class Meta:
+        managed = False
+        verbose_name = "Связь с САУМИ"
+        verbose_name_plural = "Связи с САУМИ"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["subsystem", "kind", "saumi_key"],
+                name="uzhv_saumi_object_key",
+            )
+        ]
+
+    def __str__(self):
+        return self.saumi_key
+
+
+class UzhvSaumiChange(models.Model):
+    """Правка сотрудника по уже связанному объекту. В САУМИ уходит отдельным шагом."""
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="uzhv_saumi_changes"
+    )
+    link = models.ForeignKey(
+        UzhvSaumiLink, on_delete=models.CASCADE, related_name="changes"
+    )
+    field_name = models.CharField(max_length=64)
+    old_value = models.CharField(max_length=500, blank=True)
+    new_value = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        verbose_name = "Правка для САУМИ"
+        verbose_name_plural = "Правки для САУМИ"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.link.saumi_key}: {self.field_name}"
+
+
+class UzhvFundEvent(models.Model):
+    """Событие карточки дома или квартиры. История читается из этого журнала."""
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="uzhv_fund_events"
+    )
+    building = models.ForeignKey(
+        MunicipalBuilding, on_delete=models.CASCADE, related_name="fund_events"
+    )
+    premise = models.ForeignKey(
+        MunicipalPremise,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="fund_events",
+    )
+    source_module = models.CharField(max_length=32)
+    source_id = models.CharField(max_length=64, blank=True)
+    kind = models.CharField(max_length=32)
+    title = models.CharField(max_length=255)
+    happened_at = models.DateTimeField()
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="uzhv_fund_events",
+    )
+
+    class Meta:
+        managed = False
+        verbose_name = "Событие жилфонда"
+        verbose_name_plural = "События жилфонда"
+        ordering = ["-happened_at", "-id"]
+
+    def __str__(self):
+        return self.title
+
+
+class UzhvSaumiMatch(models.Model):
+    """Строка САУМИ, которую забор не связал сам."""
+
+    class Reason(models.TextChoices):
+        AMBIGUOUS = "ambiguous_address", "Несколько домов с тем же адресом"
+        UNPARSEABLE = "unparseable_address", "Адрес не разобран"
+        DUPLICATE = "duplicate_key", "Ключ САУМИ уже занят"
+        COLLISION = "address_key_collision", "Ключ адреса уже занят"
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="uzhv_saumi_matches"
+    )
+    saumi_key = models.CharField(max_length=64)
+    kind = models.CharField(max_length=16)
+    seen_address = models.CharField(max_length=500, blank=True)
+    reason = models.CharField(max_length=32, choices=Reason.choices)
+    candidate_ids = models.JSONField(blank=True, null=True)
+    resolution = models.CharField(max_length=16, blank=True)
+    skip_reason = models.CharField(max_length=255, blank=True)
+    building = models.ForeignKey(
+        MunicipalBuilding,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="saumi_matches",
+    )
+    premise = models.ForeignKey(
+        MunicipalPremise,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="saumi_matches",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        verbose_name = "Строка сопоставления САУМИ"
+        verbose_name_plural = "Строки сопоставления САУМИ"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["subsystem", "kind", "saumi_key"],
+                name="uzhv_saumi_match_key",
+            )
+        ]
+
+    def __str__(self):
+        return self.saumi_key
+
+
+class UzhvSaumiPackage(models.Model):
+    """Пакет результата услуги или статуса. Поля карточки сюда не входят."""
+
+    class Kind(models.TextChoices):
+        PRIVATIZATION = "privatization_result", "Результат приватизации"
+        HIRE = "hire_status", "Статус найма"
+        ACCOUNTING_STOP = "accounting_stop", "Снятие с учёта"
+        UNFIT = "unfit_decision", "Решение о непригодности"
+        OCCUPANCY = "occupancy_status", "Статус занятости"
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="uzhv_saumi_packages"
+    )
+    link = models.ForeignKey(
+        UzhvSaumiLink,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="packages",
+    )
+    building = models.ForeignKey(
+        MunicipalBuilding,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="saumi_packages",
+    )
+    premise = models.ForeignKey(
+        MunicipalPremise,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="saumi_packages",
+    )
+    kind = models.CharField(max_length=32, choices=Kind.choices)
+    source_module = models.CharField(max_length=32)
+    source_id = models.CharField(max_length=64)
+    happened_on = models.DateField(null=True, blank=True)
+    decision_number = models.CharField(max_length=128, blank=True)
+    file_title = models.CharField(max_length=255, blank=True)
+    status_text = models.CharField(max_length=255, blank=True)
+    payload = models.JSONField(blank=True, null=True)
+    unlinked = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        verbose_name = "Пакет для САУМИ"
+        verbose_name_plural = "Пакеты для САУМИ"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.kind}: {self.source_id}"
+
+
+class HousingOkrugRegisterRow(models.Model):
+    """Строка окружного реестра муниципального жилья в том виде, как её ведут в Excel."""
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="housing_okrug_rows"
+    )
+    premise = models.OneToOneField(
+        MunicipalPremise, on_delete=models.CASCADE, related_name="okrug_register"
+    )
+    district = models.CharField("Округ", max_length=32, db_index=True)
+    street = models.CharField("Улица", max_length=255, blank=True, default="")
+    house = models.CharField("Дом", max_length=32, blank=True, default="")
+    liter = models.CharField("Литер", max_length=32, blank=True, default="")
+    purpose = models.CharField("Назначение помещения", max_length=128, blank=True, default="")
+    flat = models.CharField("Квартира", max_length=32, blank=True, default="")
+    area = models.CharField("Площадь квартиры", max_length=32, blank=True, default="")
+    uk_data = models.CharField("Данные УК, № квартиры и площадь", max_length=255, blank=True, default="")
+    uk_name = models.CharField("Наименование УК, ТСЖ", max_length=255, blank=True, default="")
+    residents = models.TextField("ФИО", blank=True, default="")
+    resident_count = models.CharField("Кол-во лиц", max_length=16, blank=True, default="")
+    privat_names = models.TextField("Приватизация: ФИО", blank=True, default="")
+    privat_number = models.CharField("Приватизация: № договора", max_length=64, blank=True, default="")
+    privat_date = models.CharField("Приватизация: дата", max_length=32, blank=True, default="")
+    exclude_info = models.TextField("Исключение из реестра", blank=True, default="")
+    exclude_extra = models.TextField("Доп. сведения об исключении", blank=True, default="")
+    rights_info = models.TextField("Зарегистрированные права", blank=True, default="")
+    rights_extra = models.TextField("Доп. сведения о правах", blank=True, default="")
+    service_order = models.TextField("Служебные ордера", blank=True, default="")
+    emergency = models.CharField("Аварийность / непригодность", max_length=255, blank=True, default="")
+    justice_request = models.CharField("Запрос в юстицию, БТИ", max_length=255, blank=True, default="")
+    source_file = models.CharField("Файл", max_length=255, blank=True, default="")
+    source_date = models.CharField("Дата реестра", max_length=32, blank=True, default="")
+    comment = models.TextField("Комментарий", blank=True, default="")
+    excluded = models.BooleanField("Исключена из реестра", default=False)
+    exclude_reason = models.CharField("Причина исключения", max_length=255, blank=True, default="")
+    manual_fields = models.JSONField("Поля ручной правки", default=list, blank=True)
+    updated_by_id = models.IntegerField("Кто правил", null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        managed = False
+        db_table = "delayu_housingokrugregisterrow"
+        verbose_name = "Строка реестра округа"
+        verbose_name_plural = "Реестр округов"
+        ordering = ["district", "street", "house", "flat"]
+
+    def district_title(self):
+        titles = {
+            "западный": "Западный",
+            "центральный": "Центральный",
+            "прикубанский": "Прикубанский",
+            "карасунский": "Карасунский",
+        }
+        return titles.get(self.district, self.district)
+
+    def __str__(self):
+        return f"{self.street}, {self.house}, кв. {self.flat}"
+
+
+class HousingOkrugRegisterChange(models.Model):
+    """Правка строки окружного реестра."""
+
+    row = models.ForeignKey(
+        HousingOkrugRegisterRow, on_delete=models.CASCADE, related_name="changes"
+    )
+    field = models.CharField("Поле", max_length=32)
+    old_value = models.TextField("Было", blank=True, default="")
+    new_value = models.TextField("Стало", blank=True, default="")
+    kind = models.CharField("Вид", max_length=16, default="edit")
+    actor_id = models.IntegerField(null=True, blank=True)
+    actor_name = models.CharField(max_length=150, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        managed = False
+        db_table = "delayu_housingokrugregisterchange"
+        verbose_name = "Правка реестра округа"
+        verbose_name_plural = "Правки реестра округа"
+        ordering = ["-created_at", "-id"]
+
+
+class HousingOkrugRegisterSnapshot(models.Model):
+    """Снимок строки реестра на дату загрузки. Нужен для сверки двух дат."""
+
+    subsystem = models.ForeignKey(
+        "Subsystem", on_delete=models.CASCADE, related_name="housing_okrug_snapshots"
+    )
+    premise = models.ForeignKey(
+        MunicipalPremise, on_delete=models.CASCADE, related_name="okrug_snapshots"
+    )
+    source_date = models.CharField("Дата реестра", max_length=32, db_index=True)
+    payload = models.JSONField("Поля строки", default=dict, blank=True)
+    excluded = models.BooleanField("Исключена", default=False)
+
+    class Meta:
+        managed = False
+        db_table = "delayu_housingokrugregistersnapshot"
+        verbose_name = "Снимок реестра округа"
+        verbose_name_plural = "Снимки реестра округа"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["subsystem", "source_date", "premise"],
+                name="uzhv_okrug_snapshot_date_premise",
+            )
+        ]

@@ -36,7 +36,7 @@ def test_privacy_mode_session(s6_sub):
     assert resp.status_code == 200
     data = resp.json()
     assert data["privacy_mode"] is True
-    assert data["allow_pii"] is False
+    assert data["allow_pii"] is True
     resp2 = client.get("/platform/privacy-mode/")
     assert resp2.json()["privacy_mode"] is True
 

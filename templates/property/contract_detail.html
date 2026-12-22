@@ -1,0 +1,294 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ contract.get_kind_display }} · {{ contract.get_basis_display }}</div>
+    <h4 class="mb-1">Договор {{ contract.number }} от {{ contract.signed_at|date:'d.m.Y' }}</h4>
+    <span class="badge bg-label-primary">{{ contract.get_status_display }}</span>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'property-contracts' %}">← К договорам</a>
+    {% if can_change %}
+    <a class="btn btn-outline-primary" href="{% url 'property-contract-edit' contract.pk %}">Реквизиты</a>
+    {% if contract.status == 'draft' %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="activate"><button class="btn btn-primary" type="submit">Активировать</button></form>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Начислено</div><h5 class="mb-0">{{ balance.accrued|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Оплачено</div><h5 class="mb-0">{{ balance.paid|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Задолженность</div><h5 class="mb-0 {% if balance.debt > 0 %}text-danger{% endif %}">{{ balance.debt|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Пени начислено</div><h5 class="mb-0">{{ balance.penalty|floatformat:2 }}</h5><div class="small text-muted">к оплате: {{ balance.penalty_debt|floatformat:2 }}</div>{% if penalty_preview and not penalty_preview.error %}<div class="small text-muted">расчёт на сегодня: {{ penalty_preview.amount }}</div>{% endif %}</div></div></div>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+  <li class="nav-item"><a class="nav-link {% if tab == 'main' %}active{% endif %}" href="?tab=main">Сведения</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'terms' %}active{% endif %}" href="?tab=terms">Условия платы</a></li>
+  {% if is_sale %}<li class="nav-item"><a class="nav-link {% if tab == 'schedule' %}active{% endif %}" href="?tab=schedule">График рассрочки</a></li>{% endif %}
+  <li class="nav-item"><a class="nav-link {% if tab == 'accruals' %}active{% endif %}" href="?tab=accruals">Начисления</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'payments' %}active{% endif %}" href="?tab=payments">Расчёты</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'agreements' %}active{% endif %}" href="?tab=agreements">Доп. соглашения</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'links' %}active{% endif %}" href="?tab=links">Связи</a></li>
+  {% if can_claims %}<li class="nav-item"><a class="nav-link {% if tab == 'claims' %}active{% endif %}" href="?tab=claims">Претензии и иски</a></li>{% endif %}
+  {% if can_documents %}<li class="nav-item"><a class="nav-link {% if tab == 'documents' %}active{% endif %}" href="?tab=documents">Документы</a></li>{% endif %}
+</ul>
+<div class="card border-top-0 rounded-top-0 mb-4">
+  <div class="card-body">
+  {% if tab == 'main' %}
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Арендодатель (сторона МО)</th><td><a href="{% url 'property-subject-detail' contract.lessor_id %}">{{ contract.lessor }}</a></td></tr>
+            <tr><th class="fw-normal text-muted">Контрагент</th><td><a href="{% url 'property-subject-detail' contract.tenant_id %}">{{ contract.tenant }}</a></td></tr>
+            <tr><th class="fw-normal text-muted">Срок действия</th><td>{{ contract.date_from|date:'d.m.Y' }} — {{ contract.date_to|date:'d.m.Y'|default:"бессрочно" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Прекращён</th><td>{% if contract.terminated_at %}{{ contract.terminated_at|date:'d.m.Y' }} — {{ contract.termination_reason }}{% else %}—{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Цель использования</th><td>{{ contract.purpose|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Регистрация в ЕГРН</th><td>{{ contract.egrn_number|default:"—" }}</td></tr>
+          </tbody>
+        </table>
+        {% if contract.notes %}<div class="small mt-3">{{ contract.notes|linebreaksbr }}</div>{% endif %}
+      </div>
+      <div class="col-lg-6">
+        <h6>Объекты</h6>
+        <table class="table table-sm">
+          <thead><tr><th>Объект</th><th>Площадь, кв. м</th></tr></thead>
+          <tbody>
+            {% for i in items %}<tr><td><a href="{% url 'property-object-detail' i.object_id %}">{{ i.object }}</a><div class="small text-muted">{{ i.object.address }}</div></td><td>{{ i.area|default:"—" }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% if ob %}
+        <h6 class="mt-3">Обязательство</h6>
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Вид платы</th><td>{{ ob.get_kind_display }}</td></tr>
+            <tr><th class="fw-normal text-muted">Методика</th><td>{% if ob.method %}<a href="{% url 'property-method-edit' ob.method_id %}">{{ ob.method.name }}</a>{% else %}Годовая сумма{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Периодичность, срок</th><td>{{ ob.get_periodicity_display }}, {{ ob.get_due_rule_display|lower }}, до {{ ob.due_day }}-го числа</td></tr>
+            <tr><th class="fw-normal text-muted">Пени</th><td>{{ ob.penalty_rule|default:"не начисляются" }}</td></tr>
+            <tr><th class="fw-normal text-muted">КБК / ОКТМО</th><td>{{ ob.kbk|default:"—" }} / {{ ob.oktmo|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Начислено по</th><td>{{ ob.accrued_to|date:'d.m.Y'|default:"—" }}</td></tr>
+          </tbody>
+        </table>
+        {% endif %}
+      </div>
+    </div>
+    {% if can_change %}
+    <hr>
+    <h6>Прекращение договора</h6>
+    <form method="post" class="row g-3 align-items-end">
+      {% csrf_token %}<input type="hidden" name="action" value="terminate">
+      {% include "property/_field.html" with field=terminate_form.day col="col-md-3" %}
+      {% include "property/_field.html" with field=terminate_form.reason col="col-md-6" %}
+      <div class="col-md-3"><button class="btn btn-outline-danger w-100" type="submit" onclick="return confirm('Прекратить договор? Начисления после даты будут сторнированы.')">Прекратить</button></div>
+    </form>
+    {% endif %}
+
+  {% elif tab == 'terms' %}
+    {% if ob %}
+    <p class="text-muted small">Формула годового размера платы: <code>{% if ob.method %}{{ ob.method.formula }}{% else %}annual_amount{% endif %}</code>. Плата за месяц — 1/12 годовой; неполный месяц — по дням.</p>
+    <table class="table table-sm">
+      <thead><tr><th>Действует с</th><th>Параметры</th><th>Основание</th><th>Автор</th></tr></thead>
+      <tbody>
+        {% for t in terms %}
+        <tr>
+          <td class="text-nowrap">{{ t.valid_from|date:'d.m.Y' }}</td>
+          <td class="small">{% for k, v in t.params.items %}<div>{{ k }} = {{ v }}</div>{% empty %}—{% endfor %}</td>
+          <td class="small">{% if t.agreement %}{{ t.agreement }}{% elif t.indexation %}Индексация ×{{ t.indexation.coefficient }}{% else %}{{ t.note|default:"—" }}{% endif %}</td>
+          <td class="small">{{ t.author|default:"" }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">Условий нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="text-muted mb-0">По договору нет платы.</p>{% endif %}
+
+  {% elif tab == 'schedule' %}
+    {% if schedule_form and can_change %}
+    <form method="post" class="row g-3 align-items-end mb-4">
+      {% csrf_token %}<input type="hidden" name="action" value="schedule">
+      {% for field in schedule_form %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+      <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Сформировать график</button></div>
+    </form>
+    {% endif %}
+    <table class="table table-sm">
+      <thead><tr><th>№</th><th>Срок</th><th class="text-end">Основной долг</th><th class="text-end">Проценты</th><th class="text-end">Остаток</th></tr></thead>
+      <tbody>
+        {% for r in schedule %}
+        <tr><td>{{ forloop.counter }}</td><td>{{ r.due_date|date:'d.m.Y' }}{% if r.is_early %} <span class="badge bg-label-info">досрочно</span>{% endif %}</td><td class="text-end">{{ r.principal }}</td><td class="text-end">{{ r.interest }}</td><td class="text-end">{{ r.balance_after }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">График не сформирован.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% if schedule and can_change %}
+    <form method="post" class="row g-3 align-items-end">
+      {% csrf_token %}<input type="hidden" name="action" value="early">
+      {% include "property/_field.html" with field=early_form.day col="col-md-4" %}
+      <div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit">Досрочное погашение</button></div>
+    </form>
+    {% endif %}
+
+  {% elif tab == 'accruals' %}
+    {% if can_any and ob and not is_sale %}
+    <div class="row g-3 mb-4">
+      <form method="post" class="col-md-6 row g-2 align-items-end">
+        {% csrf_token %}<input type="hidden" name="action" value="accrue">
+        {% include "property/_field.html" with field=day_form.day col="col-7" %}
+        <div class="col-5"><button class="btn btn-primary w-100" type="submit">Начислить по дату</button></div>
+      </form>
+      {% if ob.penalty_rule %}
+      <form method="post" class="col-md-6 row g-2 align-items-end">
+        {% csrf_token %}<input type="hidden" name="action" value="penalty">
+        {% include "property/_field.html" with field=penalty_form.day col="col-7" %}
+        <div class="col-5"><button class="btn btn-outline-primary w-100" type="submit">Начислить пени</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% elif can_any and ob and ob.penalty_rule %}
+    <form method="post" class="row g-2 align-items-end mb-4">
+      {% csrf_token %}<input type="hidden" name="action" value="penalty">
+      {% include "property/_field.html" with field=penalty_form.day col="col-md-4" %}
+      <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">Начислить пени</button></div>
+    </form>
+    {% endif %}
+    {% if penalty_preview.error %}<div class="alert alert-warning">{{ penalty_preview.error }}</div>{% endif %}
+    <div class="table-responsive">
+      <table class="table table-sm align-top">
+        <thead><tr><th>Период</th><th>Вид</th><th>Срок оплаты</th><th class="text-end">Сумма</th><th>Основание / протокол</th></tr></thead>
+        <tbody>
+          {% for a in accruals %}
+          <tr {% if a.kind == 'adjustment' %}class="table-light"{% endif %}>
+            <td class="text-nowrap">{{ a.period_from|date:'d.m.Y' }} — {{ a.period_to|date:'d.m.Y' }}</td>
+            <td class="small">{{ a.get_kind_display }}</td>
+            <td class="text-nowrap">{{ a.due_date|date:'d.m.Y' }}</td>
+            <td class="text-end text-nowrap {% if a.amount < 0 %}text-danger{% endif %}">{{ a.amount }}</td>
+            <td class="small">
+              {{ a.reason|default:"" }}
+              {% if a.calc %}<details><summary class="text-primary">Протокол расчёта</summary><pre class="small mb-0" style="white-space: pre-wrap">{{ a.calc.text }}</pre></details>{% endif %}
+            </td>
+          </tr>
+          {% empty %}<tr><td colspan="5" class="text-muted">Начислений нет.</td></tr>{% endfor %}
+        </tbody>
+        <tfoot>
+          <tr><th colspan="3">Итого</th><th class="text-end">{{ totals.total }}</th><th></th></tr>
+        </tfoot>
+      </table>
+    </div>
+
+  {% elif tab == 'payments' %}
+    <div class="row g-3 mb-4">
+      <form method="get" action="{% url 'property-contract-document' contract.pk 'statement' %}" class="col-lg-6 row g-2 align-items-end">
+        <div class="col-6 col-md-4"><label class="form-label small">С</label><input class="form-control" type="date" name="start" value="{{ doc_start|date:'Y-m-d' }}"></div>
+        <div class="col-6 col-md-4"><label class="form-label small">По</label><input class="form-control" type="date" name="end" value="{{ doc_end|date:'Y-m-d' }}"></div>
+        <div class="col-md-4 d-flex gap-2">
+          <button class="btn btn-outline-primary flex-fill" type="submit" title="Свод расчётов, XLSX">Свод</button>
+          <button class="btn btn-outline-primary flex-fill" type="submit" formaction="{% url 'property-contract-document' contract.pk 'reconciliation' %}" title="Акт сверки, DOCX">Акт сверки</button>
+        </div>
+      </form>
+      <form method="get" action="{% url 'property-contract-document' contract.pk 'receipt' %}" class="col-lg-6 row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label small">Сумма, руб.</label><input class="form-control" type="number" step="0.01" min="0.01" name="amount" value="{% if balance.debt > 0 %}{{ balance.debt|stringformat:'s' }}{% endif %}" required></div>
+        <div class="col-md-6"><label class="form-label small">Назначение платежа</label><input class="form-control" name="purpose" value="{{ receipt_purpose }}"></div>
+        <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">Квитанция с QR</button></div>
+      </form>
+    </div>
+    {% if payer_queue %}
+    <div class="alert alert-warning small">
+      В очереди разноски есть платежи с ИНН контрагента:
+      {% for p in payer_queue %}{% if can_payments %}<a href="{% url 'property-payment-detail' p.pk %}">{{ p }}</a>{% else %}{{ p }}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+    <div class="table-responsive">
+      <table class="table table-sm align-top">
+        <thead><tr><th>Дата учёта</th><th>Платёж</th><th>Вид</th><th class="text-end">Сумма</th><th>Разноска</th></tr></thead>
+        <tbody>
+          {% for a in allocations %}
+          <tr {% if a.cancelled_at %}class="text-muted"{% endif %}>
+            <td class="text-nowrap">{{ a.posted_on|date:'d.m.Y' }}</td>
+            <td class="small">{% if can_payments %}<a href="{% url 'property-payment-detail' a.payment_id %}">{{ a.payment }}</a>{% else %}{{ a.payment }}{% endif %}</td>
+            <td class="small">{{ a.get_kind_display }}</td>
+            <td class="text-end text-nowrap">{% if a.cancelled_at %}<s>{{ a.amount }}</s>{% else %}{{ a.amount }}{% endif %}</td>
+            <td class="small">{% if a.auto %}автоматически{% else %}вручную{% endif %}{% if a.rule %}: {{ a.rule }}{% endif %}
+              {% if a.cancelled_at %}<div class="text-danger">отменена {{ a.cancelled_at|date:'d.m.Y' }}: {{ a.cancel_reason }}</div>{% endif %}</td>
+          </tr>
+          {% empty %}<tr><td colspan="5" class="text-muted">Оплат нет.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  {% elif tab == 'agreements' %}
+    <table class="table table-sm">
+      <thead><tr><th>ДС</th><th>Подписано</th><th>Вступает в силу</th><th>Что меняет</th></tr></thead>
+      <tbody>
+        {% for a in agreements %}
+        <tr><td>№ {{ a.number }}</td><td>{{ a.signed_at|date:'d.m.Y' }}</td><td>{{ a.effective_from|date:'d.m.Y' }}</td><td class="small">{{ a.description|linebreaksbr }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">Дополнительных соглашений нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% if can_change and not is_sale %}
+    <hr>
+    <h6>Новое дополнительное соглашение</h6>
+    <p class="text-muted small">Новые значения параметров действуют с даты вступления в силу. Если период уже начислен, разница оформляется корректировкой; выставленные начисления не изменяются.</p>
+    <form method="post" class="row g-3 align-items-end">
+      {% csrf_token %}<input type="hidden" name="action" value="agreement">
+      {% for field in agreement_form %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+      <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Зарегистрировать ДС</button></div>
+    </form>
+    {% endif %}
+
+  {% elif tab == 'links' %}
+    <table class="table table-sm">
+      <thead><tr><th>Связь</th><th>Договор</th></tr></thead>
+      <tbody>
+        {% for l in links_out %}<tr><td>{{ l.get_kind_display }} →</td><td><a href="{% url 'property-contract-detail' l.to_contract_id %}">{{ l.to_contract }}</a></td></tr>{% endfor %}
+        {% for l in links_in %}<tr><td>← {{ l.get_kind_display }}</td><td><a href="{% url 'property-contract-detail' l.from_contract_id %}">{{ l.from_contract }}</a></td></tr>{% endfor %}
+        {% if not links_out and not links_in %}<tr><td colspan="2" class="text-muted">Связей нет.</td></tr>{% endif %}
+      </tbody>
+    </table>
+    {% if can_any %}
+    <form method="post" class="row g-3 align-items-end">
+      {% csrf_token %}<input type="hidden" name="action" value="link">
+      {% for field in link_form %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+      <div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit">Добавить связь</button></div>
+    </form>
+    {% endif %}
+  {% elif tab == 'claims' and can_claims %}
+    {% if can_claims_create %}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <form method="post" action="{% url 'property-claim-create' contract.pk %}" class="d-flex gap-2">{% csrf_token %}
+        <input class="form-control" type="date" name="on_date" value="{{ claims_today|date:'Y-m-d' }}" aria-label="Задолженность на дату">
+        <button class="btn btn-primary text-nowrap" type="submit">Сформировать претензию</button>
+      </form>
+      <a class="btn btn-outline-primary" href="{% url 'property-lawsuit-create' contract.pk %}">Подготовить иск</a>
+      <a class="btn btn-outline-primary" href="{% url 'property-restructurings' %}?contract={{ contract.pk }}">Реструктуризация</a>
+    </div>
+    {% endif %}
+    <h6>Претензии</h6>
+    <table class="table table-sm mb-4">
+      <thead><tr><th>Претензия</th><th>Исх.</th><th class="text-end">Требование</th><th>Исполнить до</th><th>Статус</th></tr></thead>
+      <tbody>{% for c in claims_list %}<tr><td><a href="{% url 'property-claim-detail' c.pk %}">{{ c.number }}</a> от {{ c.date|date:'d.m.Y' }}</td><td class="small">{{ c.correspondence.reg_number|default:"—" }}</td><td class="text-end">{{ c.total|floatformat:2 }}</td><td>{{ c.due_date|date:'d.m.Y' }}</td><td>{{ c.get_status_display }}</td></tr>{% empty %}<tr><td colspan="5" class="text-muted">Претензий не было.</td></tr>{% endfor %}</tbody>
+    </table>
+    <h6>Иски</h6>
+    <table class="table table-sm mb-4">
+      <thead><tr><th>Иск</th><th>Суд</th><th class="text-end">Цена иска</th><th>Юрист</th><th>Статус</th></tr></thead>
+      <tbody>{% for s in lawsuits_list %}<tr><td><a href="{% url 'property-lawsuit-detail' s.pk %}">{{ s }}</a></td><td class="small">{{ s.court_name }}</td><td class="text-end">{{ s.price|floatformat:2 }}</td><td class="small">{{ s.lawyer.get_full_name|default:s.lawyer|default:"—" }}</td><td>{{ s.get_status_display }}{% if s.result %}<div class="small text-muted">{{ s.get_result_display }}</div>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="text-muted">Исков не было.</td></tr>{% endfor %}</tbody>
+    </table>
+    <h6>Реструктуризация и мировые соглашения</h6>
+    <table class="table table-sm mb-0">
+      <tbody>{% for r in restructurings_list %}<tr><td><a href="{% url 'property-restructuring-detail' r.pk %}">{{ r }}</a></td><td class="text-end">{{ r.amount|floatformat:2 }}</td><td>{{ r.get_status_display }}</td></tr>{% empty %}<tr><td class="text-muted">Соглашений нет.</td></tr>{% endfor %}</tbody>
+    </table>
+  {% elif tab == 'documents' and can_documents %}
+    {% if can_documents_create %}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <a class="btn btn-primary" href="{% url 'property-document-create' %}?contract={{ contract.pk }}">Исходящий документ</a>
+      <a class="btn btn-outline-primary" href="{% url 'property-document-create' %}?contract={{ contract.pk }}&direction=in&category=application">Входящий документ</a>
+    </div>
+    {% endif %}
+    {% include "property/_documents_table.html" %}
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

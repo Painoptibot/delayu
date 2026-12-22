@@ -8,7 +8,7 @@
 {% endblock %}
 {% block card_body %}
 <p class="text-muted small">Реестр помещений, признанных непригодными для проживания (ТЗ п. 347).</p>
-<div class="table-responsive uzhv-table-wrap">
+<div class="table-responsive card-datatable uzhv-table-wrap">
   <table class="table table-hover align-middle">
     <thead>
       <tr>
@@ -17,26 +17,32 @@
         <th>Площадь</th>
         <th>Акт / решение</th>
         <th>Дата</th>
+        <th>Примечание</th>
         <th></th>
       </tr>
     </thead>
     <tbody>
       {% for p in premises %}
-      <tr>
-        <td>{{ p.building.address }}</td>
-        <td><strong>{{ p.number }}</strong></td>
+      <tr data-modal-url="{% url 'uzhv-unfit-premise-modal' p.pk %}" data-modal-title="{{ p.building.address|truncatechars:50 }}, {{ p.number }}">
+        <td><strong>{{ p.building.address }}</strong></td>
+        <td>{{ p.number }}</td>
         <td>{{ p.area_sqm|default:"—" }}</td>
         <td>{{ p.unfit_decision_ref|default:"—" }}</td>
         <td>{{ p.unfit_decision_at|date:"d.m.Y"|default:"—" }}</td>
-        <td class="text-end">
-          {% if can_change %}<a href="{% url 'uzhv-premise-edit' p.pk %}" class="btn btn-sm btn-icon btn-text-secondary" title="Редактировать"><i class="ri-pencil-line"></i></a>{% endif %}
+        <td class="small">{{ p.unfit_reason|truncatechars:90|default:"—" }}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-unfit-premise-modal' p.pk %}" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-premise-edit' p.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="6" class="text-muted text-center py-4">Непригодных помещений не зарегистрировано</td></tr>
+      <tr><td colspan="7" class="text-muted text-center py-4">Непригодных помещений не зарегистрировано</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 {% include "platform/uzhv/_pagination.html" %}
+{% include "platform/uzhv/_section_map.html" with map_title="Непригодные помещения на карте" map_link_url="/uzhv/fund/map/" map_height=280 %}
+{% include "platform/uzhv/_list_modal.html" with modal_title="Непригодное помещение" %}
 {% endblock %}
+{% block page_js %}{{ block.super }}{% include "platform/uzhv/_list_modal_js.html" %}{% endblock %}

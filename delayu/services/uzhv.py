@@ -169,20 +169,41 @@ def next_inspection_order_number(subsystem) -> str:
 
 @transaction.atomic
 def next_contract_number(subsystem) -> str:
+    """Порядковый номер с 1 в текущем году. Вид договора хранится отдельным полем."""
     year = timezone.now().year
-    base = f"ДН-{year}-"
-    last = (
+    suffix = f"/{year}"
+    numbers = (
         HousingContract.objects.select_for_update()
-        .filter(subsystem=subsystem, contract_number__startswith=base)
-        .order_by("-contract_number")
+        .filter(subsystem=subsystem, contract_number__endswith=suffix)
+        .values_list("contract_number", flat=True)
+    )
+    n = 0
+    year_text = str(year)
+    for number in numbers:
+        head, _, tail = (number or "").rpartition("/")
+        if tail == year_text and head.isdigit():
+            n = max(n, int(head))
+    return f"{n + 1}/{year}"
+
+
+def next_type_seq(subsystem, contract_type) -> int:
+    """Следующий порядковый номер договоров этого вида."""
+    from delayu.services.uzhv_contract_desk import ensure_contract_desk_storage
+
+    ensure_contract_desk_storage()
+    kind = (contract_type or "").strip()
+    if not kind:
+        return 1
+    qs = HousingContract.objects.filter(subsystem=subsystem, contract_type=kind)
+    current = (
+        qs.exclude(type_seq=None)
+        .order_by("-type_seq")
+        .values_list("type_seq", flat=True)
         .first()
     )
-    n = 1
-    if last:
-        m = re.search(r"-(\d+)$", last.contract_number)
-        if m:
-            n = int(m.group(1)) + 1
-    return f"{base}{n:03d}"
+    if current:
+        return int(current) + 1
+    return qs.count() + 1
 
 
 def filter_appeals(subsystem, *, params=None):

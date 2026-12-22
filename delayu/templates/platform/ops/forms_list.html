@@ -6,6 +6,34 @@
   <h4 class="mb-0">{{ page_title }}</h4>
   {% if can_create %}<a href="{% url 'platform-form-schema-create' %}" class="btn btn-primary btn-sm">Схема</a>{% endif %}
 </div>
+<h5 class="mb-2">Печатные формы</h5>
+<p class="text-body-secondary small">Бланки, отчёты, расписка МФЦ и выгрузки. В карточке формы можно скачать файл Word, поправить его и загрузить обратно, а также выбрать формат готового файла: Word, PDF, Excel или текст.</p>
+<div class="card mb-4">
+  <table class="table mb-0">
+    <thead><tr><th>Код</th><th>Название</th><th></th></tr></thead>
+    <tbody>
+      {% for t in prints %}
+      <tr>
+        <td><code>{{ t.code }}</code></td>
+        <td>{{ t.name }}{% if not t.is_active %} <span class="badge bg-label-secondary">выкл</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <div class="d-inline-flex gap-1">
+            {% if can_change_print %}<a href="{% url 'platform-print-template-edit' t.pk %}" class="btn btn-sm btn-outline-primary">Изменить</a>{% endif %}
+            {% if can_delete_print %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить форму «{{ t.name }}»?');">{% csrf_token %}
+              <input type="hidden" name="action" value="delete_print">
+              <input type="hidden" name="pk" value="{{ t.pk }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="3" class="text-muted text-center py-4">Печатных форм нет</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<h5 class="mb-2">Схемы полей карточек</h5>
 <div class="card">
   <table class="table mb-0">
     <thead><tr><th>Объект</th><th>Код</th><th>Название</th><th>Полей</th><th></th></tr></thead>
@@ -16,9 +44,20 @@
         <td><code>{{ s.code }}</code></td>
         <td>{{ s.name|default:"—" }}</td>
         <td>{{ s.schema|length }}</td>
-        <td><a href="{% url 'platform-form-schema-edit' s.pk %}" class="btn btn-sm btn-link">Изменить</a></td>
+        <td class="text-end text-nowrap">
+          <div class="d-inline-flex gap-1">
+            {% if can_change %}<a href="{% url 'platform-form-schema-edit' s.pk %}" class="btn btn-sm btn-outline-primary">Изменить</a>{% endif %}
+            {% if can_delete %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить схему «{{ s.name|default:s.code }}»?');">{% csrf_token %}
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="pk" value="{{ s.pk }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
       </tr>
-      {% empty %}<tr><td colspan="5" class="text-muted text-center py-4">Нет схем</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="5" class="text-muted text-center py-4">Схем полей нет. Кнопка «Схема» создаёт новую.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

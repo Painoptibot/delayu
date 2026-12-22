@@ -1,0 +1,63 @@
+<div class="card mt-3">
+  <div class="card-header">
+    <h6 class="mb-0">Семья адреса и состав этой услуги</h6>
+    <div class="small text-muted">Семья общая для адреса. Галочка отмечает, кто участвует именно в этой услуге.</div>
+  </div>
+  <div class="card-body">
+    {% if not contract.premise_id %}
+    <p class="text-muted mb-0">Сначала сохраните помещение: семья ведётся по адресу, а не по номеру договора.</p>
+    {% else %}
+    <form method="post" class="mb-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_participants">
+      {% if family_rows %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+          <thead>
+            <tr>
+              <th style="width:2rem">В услуге</th>
+              <th>ФИО</th>
+              <th>Дата рождения</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in family_rows %}
+            <tr>
+              <td>
+                <input class="form-check-input" type="checkbox" name="participant" value="{{ row.member.pk }}" {% if row.chosen %}checked{% endif %}>
+              </td>
+              <td>{{ row.member.full_name }}</td>
+              <td>{{ row.member.birth_date|date:"d.m.Y"|default:"—" }}</td>
+              <td class="text-end">
+                <button type="submit" class="btn btn-sm btn-outline-danger" form="remove-family-{{ row.member.pk }}">Убрать из семьи</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted">В семье этого адреса пока никого нет.</p>
+      {% endif %}
+      <button type="submit" class="btn btn-primary">Сохранить состав услуги</button>
+    </form>
+    {% for row in family_rows %}
+    <form id="remove-family-{{ row.member.pk }}" method="post" class="d-none" onsubmit="return confirm('Убрать из семьи адреса?');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="remove_family">
+      <input type="hidden" name="member_id" value="{{ row.member.pk }}">
+    </form>
+    {% endfor %}
+    <form method="post" class="row g-2 align-items-end border-top pt-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_family">
+      <div class="col-md-3"><label class="form-label small">Фамилия</label><input class="form-control" name="last_name" required></div>
+      <div class="col-md-3"><label class="form-label small">Имя</label><input class="form-control" name="first_name"></div>
+      <div class="col-md-3"><label class="form-label small">Отчество</label><input class="form-control" name="middle_name"></div>
+      <div class="col-md-2"><label class="form-label small">Дата рождения</label><input class="form-control" type="date" name="birth_date"></div>
+      <div class="col-md-1"><button type="submit" class="btn btn-outline-primary w-100">+</button></div>
+    </form>
+    {% endif %}
+  </div>
+</div>

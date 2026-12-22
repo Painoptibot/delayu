@@ -1,0 +1,66 @@
+{% extends layout_path %}
+
+{% block title %}{{ document.number }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ document.number }}</h4>
+    <p class="text-muted mb-0">{{ document.get_kind_display }} от {{ document.date|date:'d.m.Y' }} · {{ document.get_status_display }}</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-stock-documents' %}">← К документам</a>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-4"><div class="text-muted small">Склад</div>{{ document.warehouse }}</div>
+      {% if document.warehouse_to %}<div class="col-md-4"><div class="text-muted small">Получатель</div>{{ document.warehouse_to }}</div>{% endif %}
+      <div class="col-md-4"><div class="text-muted small">Основание</div>{{ document.basis|default:"—" }}</div>
+      {% if document.note %}<div class="col-12"><div class="text-muted small">Примечание</div>{{ document.note }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Номенклатура</th><th>Количество</th><th>Цена</th><th>Движение</th><th>Сумма</th><th></th></tr></thead>
+      <tbody>
+        {% for line in lines %}
+        <tr>
+          <td>{{ line.item.name }}<div class="small text-muted">{{ line.item.code }}, {{ line.item.unit }}</div></td>
+          <td>{{ line.qty }}</td>
+          <td>{{ line.price }}</td>
+          <td>{% if line.movement != None %}{{ line.movement }}{% else %}—{% endif %}</td>
+          <td>{{ line.amount }}</td>
+          <td class="text-end">
+            {% if is_draft and can_change %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove_line"><input type="hidden" name="line" value="{{ line.pk }}"><button class="btn btn-sm btn-outline-danger" type="submit">Убрать</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Строк нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if is_draft and can_change %}
+<form method="post" class="card mb-4">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="add_line">
+  <div class="card-body row g-3 align-items-end">
+    {% for field in line_form %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+    <div class="col-12"><button class="btn btn-outline-primary" type="submit">Добавить строку</button></div>
+  </div>
+</form>
+<div class="d-flex gap-2">
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="post"><button class="btn btn-primary" type="submit">Провести</button></form>
+  {% if can_delete %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn btn-outline-danger" type="submit">Удалить черновик</button></form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

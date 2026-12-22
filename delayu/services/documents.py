@@ -109,15 +109,25 @@ def _sync_document_index(document: DocumentFile):
         pass
 
 
-def sign_document(document: DocumentFile, user):
+def sign_document(document: DocumentFile, user, *, method: str = "local"):
     if document.case_id and document.case.is_archived:
         raise ValueError("Архивное дело: подпись недоступна.")
+    from delayu.models import SignaturePolicy
+
+    policy, _ = SignaturePolicy.objects.get_or_create(subsystem=document.subsystem)
+    if policy.mode == SignaturePolicy.Mode.UNCONFIGURED:
+        raise ValueError("Контур подписи не настроен. Выберите локальную подпись или КЭП.")
+    if method == "local" and policy.mode != SignaturePolicy.Mode.LOCAL:
+        raise ValueError("В этом контуре локальная подпись выключена.")
+    if method == "kep" and policy.mode != SignaturePolicy.Mode.KEP:
+        raise ValueError("КЭП в этом контуре не подключена.")
     document.is_signed = True
     document.signature_meta = {
         "signed_at": timezone.now().isoformat(),
         "signer": user.get_full_name() or user.username,
         "signer_id": user.pk,
-        "demo": True,
+        "method": method,
+        "demo": False,
     }
     document.save(update_fields=["is_signed", "signature_meta", "updated_at"])
     return document

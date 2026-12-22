@@ -1,0 +1,93 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ case.get_kind_display }}</div>
+    <h4 class="mb-1">{{ case.number }} · {{ case.name }}</h4>
+    <span class="badge bg-label-primary">{{ case.get_status_display }}</span>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-special' %}">← К делам</a>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Сведения</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0"><tbody>
+          <tr><th class="fw-normal text-muted">Объект</th><td>{{ case.get_object_kind_display }}{% if case.linear %}, линейный{% endif %}{% if case.area %}, {{ case.area }} кв. м{% endif %}</td></tr>
+          <tr><th class="fw-normal text-muted">Кадастровый номер</th><td>{{ case.cadastral_number|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Адрес</th><td>{{ case.address|default:"—" }}</td></tr>
+          <tr><th class="fw-normal text-muted">Выявлено</th><td>{{ case.identified_at|date:'d.m.Y' }}{% if case.source %} — {{ case.source }}{% endif %}</td></tr>
+          {% if case.owner %}<tr><th class="fw-normal text-muted">Наследодатель</th><td><a href="{% url 'property-subject-detail' case.owner_id %}">{{ case.owner }}</a>{% if case.death_date %}, умер(ла) {{ case.death_date|date:'d.m.Y' }}{% endif %}</td></tr>{% endif %}
+          {% if case.accounted_at %}<tr><th class="fw-normal text-muted">Учёт в Росреестре</th><td>{{ case.accounted_at|date:'d.m.Y' }}, запись {{ case.accounted_number }}</td></tr>{% endif %}
+          {% if claim_from %}<tr><th class="fw-normal text-muted">Заявление в суд — не ранее</th><td class="{% if claim_from <= today and case.status == 'accounted' %}text-warning fw-semibold{% endif %}">{{ claim_from|date:'d.m.Y' }}</td></tr>{% endif %}
+          {% if case.notary %}<tr><th class="fw-normal text-muted">Нотариус</th><td>{{ case.notary }}{% if case.inheritance_case %}, дело {{ case.inheritance_case }}{% endif %}</td></tr>{% endif %}
+          {% if certificate_from %}<tr><th class="fw-normal text-muted">Свидетельство — не ранее</th><td>{{ certificate_from|date:'d.m.Y' }}</td></tr>{% endif %}
+          {% if case.certificate_number %}<tr><th class="fw-normal text-muted">Свидетельство</th><td>№ {{ case.certificate_number }} от {{ case.certificate_date|date:'d.m.Y' }}</td></tr>{% endif %}
+          {% if case.court %}<tr><th class="fw-normal text-muted">Суд</th><td>{{ case.court }}{% if case.court_case %}, дело {{ case.court_case }}{% endif %}{% if case.court_decision_date %}; решение вступило в силу {{ case.court_decision_date|date:'d.m.Y' }}{% endif %}</td></tr>{% endif %}
+          {% if case.object %}<tr><th class="fw-normal text-muted">В реестре</th><td><a href="{% url 'property-object-detail' case.object_id %}">{{ case.object.reg_number }}</a>{% if case.right_number %}, право МО {{ case.right_number }}{% endif %}</td></tr>{% endif %}
+          {% if case.close_reason %}<tr><th class="fw-normal text-muted">Снято</th><td>{{ case.close_reason }}</td></tr>{% endif %}
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    {% if can_change and is_open %}
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Следующий шаг</h6></div>
+      <div class="card-body">
+        {% if case.status == 'identified' and case.kind == 'ownerless' %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="account">
+          <div class="col-md-5"><label class="form-label" for="a-n">Запись об учёте в ЕГРН</label><input class="form-control" id="a-n" name="number"></div>
+          <div class="col-md-4"><label class="form-label" for="a-d">Дата</label><input class="form-control" type="date" id="a-d" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Принято на учёт</button></div>
+        </form>
+        {% elif case.status == 'identified' and case.kind == 'escheat' %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="inheritance">
+          <div class="col-md-5"><label class="form-label" for="i-n">Нотариус</label><input class="form-control" id="i-n" name="notary"></div>
+          <div class="col-md-3"><label class="form-label" for="i-c">Наследств. дело</label><input class="form-control" id="i-c" name="case"></div>
+          <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Заявление нотариусу</button></div>
+        </form>
+        {% elif case.status == 'accounted' or case.status == 'identified' %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="claim">
+          <div class="col-md-5"><label class="form-label" for="c-c">Суд</label><input class="form-control" id="c-c" name="court" value="Прикубанский районный суд г. Краснодара"></div>
+          <div class="col-md-3"><label class="form-label" for="c-n">Дело</label><input class="form-control" id="c-n" name="court_case"></div>
+          <div class="col-md-4"><label class="form-label" for="c-d">Дата</label><input class="form-control" type="date" id="c-d" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Заявление в суд подано</button></div>
+        </form>
+        {% elif case.status == 'court' %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="decision">
+          <div class="col-md-6"><label class="form-label" for="d-d">Решение вступило в силу</label><input class="form-control" type="date" id="d-d" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-md-6"><button class="btn btn-primary w-100" type="submit">Право признано</button></div>
+        </form>
+        {% elif case.status == 'inheritance' %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="certificate">
+          <div class="col-md-5"><label class="form-label" for="s-n">Номер свидетельства</label><input class="form-control" id="s-n" name="number"></div>
+          <div class="col-md-4"><label class="form-label" for="s-d">Дата</label><input class="form-control" type="date" id="s-d" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Получено</button></div>
+        </form>
+        {% elif case.status == 'right' and can_manage %}
+        <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="include">
+          {% if not movable %}<div class="col-md-5"><label class="form-label" for="r-n">Регистрация права МО</label><input class="form-control" id="r-n" name="number" placeholder="23:43:...-23/050/2026-1"></div>{% endif %}
+          <div class="col-md-4"><label class="form-label" for="r-d">Дата</label><input class="form-control" type="date" id="r-d" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+          <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">В реестр (казна)</button></div>
+        </form>
+        {% else %}<div class="small text-muted">Ожидается решение руководителя.</div>{% endif %}
+        {% if can_manage %}
+        <form method="post" class="row g-2 mt-3">{% csrf_token %}<input type="hidden" name="action" value="close">
+          <div class="col-md-8"><input class="form-control form-control-sm" name="reason" placeholder="Найден владелец, отказ суда, объект не существует"></div>
+          <div class="col-md-4"><button class="btn btn-sm btn-outline-danger w-100" type="submit">Снять</button></div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% include "property/_case_log.html" %}
+  </div>
+</div>
+{% endblock %}

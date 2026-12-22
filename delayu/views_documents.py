@@ -44,7 +44,23 @@ class DocumentsListView(ModulePermissionMixin, TemplateView):
         case_id = self.request.GET.get("case")
         if case_id:
             qs = qs.filter(case_id=case_id)
-        ctx["documents"] = qs.order_by("-created_at")[:100]
+        from django.core.paginator import Paginator
+
+        from delayu.models import AvScanResult
+
+        paginator = Paginator(qs.order_by("-created_at"), 25)
+        page = paginator.get_page(self.request.GET.get("page") or 1)
+        documents = list(page.object_list)
+        scans: dict[int, AvScanResult] = {}
+        for scan in AvScanResult.objects.filter(document_id__in=[doc.pk for doc in documents]).order_by(
+            "document_id", "-created_at"
+        ):
+            scans.setdefault(scan.document_id, scan)
+        for doc in documents:
+            doc.latest_scan = scans.get(doc.pk)
+        ctx["page_obj"] = page
+        ctx["documents"] = documents
+        ctx["filters_on"] = bool(q or doc_type or signed or case_id)
         ctx["search_q"] = q
         ctx["filter_type"] = doc_type
         ctx["filter_signed"] = signed or ""
@@ -127,6 +143,10 @@ class DocumentModalView(ModulePermissionMixin, View):
         m = _ctx_membership(self)
         doc = get_object_or_404(DocumentFile, pk=pk, subsystem=m.subsystem)
         ctx = document_card_context(doc)
+        from delayu.models import SignaturePolicy
+
+        policy = SignaturePolicy.objects.filter(subsystem=m.subsystem).first()
+        ctx["signature_mode"] = policy.mode if policy else SignaturePolicy.Mode.UNCONFIGURED
         ctx["can_change"] = user_can(request.user, "M05", "change")
         ctx["can_create"] = user_can(request.user, "M05", "create")
         ctx["version_form"] = DocumentVersionForm()
@@ -172,6 +192,31 @@ class DocumentVersionUploadView(ModulePermissionMixin, View):
         return redirect(f"/documents/?open={pk}")
 
 
+class DocumentFileDownloadView(ModulePermissionMixin, View):
+    module_code = "M05"
+
+    def get(self, request, pk):
+        from django.http import FileResponse, Http404
+
+        from delayu.models import AvScanResult
+
+        m = _ctx_membership(self)
+        doc = get_object_or_404(DocumentFile, pk=pk, subsystem=m.subsystem)
+        if not doc.file:
+            raise Http404("Файл не приложен")
+        name = doc.file.name.replace("\\", "/")
+        prefix = f"contour/{m.subsystem.code}/"
+        foreign = name.startswith("contour/") and not name.startswith(prefix)
+        if foreign:
+            raise Http404("Файл другого контура")
+        scan = doc.av_scans.order_by("-created_at").first()
+        if scan and scan.status == AvScanResult.Status.INFECTED:
+            from django.core.exceptions import PermissionDenied
+
+            raise PermissionDenied("Файл не прошёл проверку")
+        return FileResponse(doc.file.open("rb"), as_attachment=True, filename=name.rsplit("/", 1)[-1])
+
+
 class DocumentSignView(ModulePermissionMixin, View):
     module_code = "M05"
     required_action = "change"
@@ -180,14 +225,14 @@ class DocumentSignView(ModulePermissionMixin, View):
         m = _ctx_membership(self)
         doc = get_object_or_404(DocumentFile, pk=pk, subsystem=m.subsystem, is_current=True)
         try:
-            sign_document(doc, request.user)
+            sign_document(doc, request.user, method="local")
         except ValueError as e:
             messages.error(request, str(e))
             return redirect(f"/documents/?open={pk}")
         audit.log_action(
             request.user, m.subsystem, "document.sign", "DocumentFile", doc.pk, request=request
         )
-        messages.success(request, "Документ отмечен как подписанный (демо КЭП).")
+        messages.success(request, "Документ подписан.")
         return redirect(f"/documents/?open={pk}")
 
 

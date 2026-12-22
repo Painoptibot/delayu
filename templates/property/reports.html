@@ -1,0 +1,65 @@
+{% extends layout_path %}
+
+{% block title %}Отчёты и формы — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Отчёты и формы</h4>
+    <p class="text-muted mb-0">Формы альбома: {{ ready }} из {{ total }} доступны; остальные подключаются по образцам ДМСиГЗ. Все таблицы выгружаются в XLSX, CSV и ODS.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'property-report-subscriptions' %}">Регламентные отчёты{% if subscriptions %} ({{ subscriptions }}){% endif %}</a>
+    {% if can_admin_templates %}<a class="btn btn-outline-primary" href="{% url 'property-print-templates' %}">Шаблоны форм</a>{% endif %}
+    <a class="btn btn-primary" href="{% url 'property-report-query' %}">Конструктор выборок</a>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    {% for title, items in groups %}
+    <div class="card mb-4">
+      <h5 class="card-header">{{ title }}</h5>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% for i in items %}
+            <tr>
+              <td>
+                {% if i.kind != 'deferred' and i.available %}<a class="report-link" href="{{ i.url }}">{{ i.title }}</a>{% else %}<span class="{% if i.kind != 'deferred' %}text-muted{% endif %}">{{ i.title }}</span>{% endif %}
+                {% if i.note %}<div class="small text-muted">{{ i.note }}</div>{% endif %}
+                {% if i.deferred %}<div class="small text-muted">Форма {{ i.deferred }}</div>{% endif %}
+              </td>
+              <td class="text-end text-nowrap small">
+                {% if i.kind == 'report' %}<span class="badge bg-label-primary">таблица</span>
+                {% elif i.kind == 'link' %}<span class="badge bg-label-info">из карточки</span>
+                {% else %}<span class="badge bg-label-secondary">ожидает образец</span>{% endif %}
+                {% if i.kind != 'deferred' and not i.available %}<div class="text-muted">нет прав</div>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="col-xl-4">
+    <div class="card mb-4">
+      <h5 class="card-header">Сохранённые выборки</h5>
+      <div class="list-group list-group-flush">
+        {% for q in queries %}
+        <a class="list-group-item list-group-item-action" href="{% url 'property-report-query' %}?q={{ q.pk }}">{{ q.name }}
+          <div class="small text-muted">{% if q.owner %}{{ q.owner.get_full_name|default:q.owner.username }}{% else %}автор удалён{% endif %}{% if q.shared %} · доступна отделу{% endif %}</div></a>
+        {% empty %}<div class="list-group-item text-muted small">Выборок пока нет. Соберите выборку в конструкторе и сохраните её.</div>{% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body small text-muted">
+        Даты в параметрах — на любую дату: реестровые формы строятся по версиям объектов, расчётные — по начислениям и платежам на дату.
+        Регламентный отчёт формирует файл по расписанию и рассылает его получателям уведомлением и почтой.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

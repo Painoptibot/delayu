@@ -132,7 +132,7 @@ NSI_CATALOG = [
         "Часовой пояс",
         "Личный кабинет",
         [
-            ("Europe/Moscow", "Москва (UTC+3)"),
+            ("Europe/Moscow", "Москва (МСК)"),
             ("Europe/Kaliningrad", "Калининград (UTC+2)"),
             ("Asia/Yekaterinburg", "Екатеринбург (UTC+5)"),
             ("Asia/Novosibirsk", "Новосибирск (UTC+7)"),

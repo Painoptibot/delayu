@@ -1,0 +1,64 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ page_title }}</h4>
+    <p class="text-muted mb-0">Подраздел реестра {{ subsection }}. {{ kind_label }}.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% if obj %}{% url 'property-object-detail' obj.pk %}{% else %}{% url 'property-registry' %}{% endif %}">← Назад</a>
+</div>
+
+{% include "property/_messages.html" %}
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="kind" value="{{ kind }}">
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+  {% if obj %}
+  <div class="alert alert-info">Форма заполнена текущими сведениями. Сохранятся только поля, которые вы измените, с указанной даты.</div>
+  <div class="card mb-4 border-primary">
+    <div class="card-header"><h5 class="mb-0">Дата и основание изменения</h5></div>
+    <div class="card-body row g-3">
+      {% include "property/_field.html" with field=form.effective_date col="col-md-4" %}
+      {% include "property/_field.html" with field=form.note col="col-md-8" %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">Основные сведения</h5></div>
+    <div class="card-body row g-3">
+      {% for field in form.common_bound_fields %}{% include "property/_field.html" %}{% endfor %}
+    </div>
+  </div>
+
+  {% if form.attr_bound_fields %}
+  <div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">Сведения по виду объекта</h5></div>
+    <div class="card-body row g-3">
+      {% for field in form.attr_bound_fields %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">Учёт в реестре</h5></div>
+    <div class="card-body row g-3">
+      {% for field in form.registry_bound_fields %}{% include "property/_field.html" %}{% endfor %}
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">Документ-основание</h5></div>
+    <div class="card-body row g-3">
+      {% for field in form.basis_bound_fields %}{% include "property/_field.html" with col="col-md-4" %}{% endfor %}
+    </div>
+  </div>
+
+  <button class="btn btn-primary" type="submit">{% if obj %}Сохранить изменения{% else %}Включить в реестр{% endif %}</button>
+</form>
+{% endblock %}

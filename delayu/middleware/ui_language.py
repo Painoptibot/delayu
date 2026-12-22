@@ -62,8 +62,10 @@ class _Rewriter(HTMLParser):
             self.skip_tags.pop()
 
     def handle_data(self, data):
-        text = data if self.skip_tags else translate_fragment(data)
-        self.parts.append(escape(text, quote=False))
+        if self.skip_tags:
+            self.parts.append(data)
+            return
+        self.parts.append(escape(translate_fragment(data), quote=False))
 
     def handle_comment(self, data):
         self.parts.append(f"<!--{data}-->")

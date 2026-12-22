@@ -1,0 +1,187 @@
+{% extends layout_path %}
+{% load property_ui %}
+
+{% block title %}АИС Имущество{% endblock %}
+
+{% block content %}
+<style>
+  .hub-bars { display: flex; align-items: flex-end; gap: .5rem; height: 160px; }
+  .hub-bars .month { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .hub-bars .pair { display: flex; align-items: flex-end; gap: 2px; height: 140px; width: 100%; justify-content: center; }
+  .hub-bars .bar { width: 40%; max-width: 14px; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .hub-bars .bar.accrued { background: #1f3a68; }
+  .hub-bars .bar.paid { background: #5b8dd6; }
+  .hub-bars .label { font-size: .7rem; color: var(--bs-secondary-color); white-space: nowrap; }
+  .hub-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+  .hub-hbar { height: 8px; background: var(--bs-gray-200, #e9ecef); border-radius: 4px; }
+  .hub-hbar > div { height: 8px; background: #1f3a68; border-radius: 4px; }
+</style>
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-6">
+  <div>
+    <h4 class="mb-1">АИС Имущество</h4>
+    <p class="text-muted mb-0">Учёт муниципального имущества, договоров, начислений и расчётов. Роль: {{ role_label }}.</p>
+  </div>
+  {% if stats %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'property-map' %}"><i class="icon-base ri ri-map-2-line icon-18px me-1"></i>Карта объектов</a>
+    <a class="btn btn-outline-primary" href="{% url 'property-ai-ask' %}"><i class="icon-base ri ri-search-eye-line icon-18px me-1"></i>Спросить реестр</a>
+    {% if can_reports %}<a class="btn btn-outline-primary" href="{% url 'property-ai-summary' %}"><i class="icon-base ri ri-file-list-2-line icon-18px me-1"></i>Сводка руководителю</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if stats %}
+<div class="row g-4 mb-4">
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Объектов в реестре</div><h4 class="mb-0">{{ stats.objects }}</h4></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Недвижимое имущество</div><h4 class="mb-0">{{ stats.real_estate }}</h4></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">В казне</div><h4 class="mb-0">{{ stats.treasury }}</h4></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card"><div class="card-body"><div class="text-muted small">Субъектов</div><h4 class="mb-0">{{ stats.subjects }}</h4></div></div></div>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  <div class="{% if analytics %}col-xl-7{% else %}col-12{% endif %}">
+    <div class="card h-100" id="deadlines">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="card-title mb-0">Сроки на 30 дней</h5>
+        <div class="d-flex align-items-center gap-2">
+          {% for c in deadline_counts %}<span class="badge bg-label-{{ c.color }}" title="{{ c.label }}">{{ c.label }}: {{ c.count }}</span>{% endfor %}
+          <div class="btn-group btn-group-sm ms-2">
+            <a class="btn {% if not mine %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?">Все</a>
+            <a class="btn {% if mine %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?mine=1">Мои</a>
+          </div>
+        </div>
+      </div>
+      {% if deadlines %}
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Срок</th><th>Модуль</th><th>Что сделать</th><th>Исполнитель</th></tr></thead>
+          <tbody>
+          {% for d in deadlines %}
+            <tr>
+              <td class="text-nowrap"><span class="badge bg-label-{{ d.color }}" data-deadline="{{ d.level }}">{{ d.due|date:"d.m.Y" }}</span></td>
+              <td class="text-muted small">{{ d.module }}</td>
+              <td><a href="{{ d.url }}">{{ d.kind }}</a><div class="small text-muted">{{ d.title }}</div></td>
+              <td class="small">{% if d.assignee %}{{ d.assignee.get_full_name|default:d.assignee.username }}{% else %}—{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if deadlines_total > deadlines|length %}<div class="card-footer small text-muted">Показаны ближайшие {{ deadlines|length }} из {{ deadlines_total }}. Остальные — в разделах модулей.</div>{% endif %}
+      {% else %}
+      <div class="card-body text-muted">Открытых сроков на ближайшие 30 дней нет.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if analytics %}
+  <div class="col-xl-5">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="card-title mb-0">Доходность и сверка с ЕГРН</h5></div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-6">
+            <div class="text-muted small">Свободные объекты казны</div>
+            <h5 class="mb-0">{{ analytics.vacant }}</h5>
+            <div class="small text-muted">недополучено в год ≈ {{ analytics.vacant_lost|money:0 }} руб.</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted small">Ставка ниже медианы на 30 %+</div>
+            <h5 class="mb-0">{{ analytics.below }}</h5>
+            <div class="small text-muted">разница в год ≈ {{ analytics.below_lost|money:0 }} руб.</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted small">Совпадает с ЕГРН</div>
+            <h5 class="mb-0">{{ analytics.egrn.match }} из {{ analytics.egrn.total }}</h5>
+          </div>
+          <div class="col-6">
+            <div class="text-muted small">Расхождения / без выписки</div>
+            <h5 class="mb-0"><span class="text-danger">{{ analytics.egrn.diff }}</span> / <span class="text-warning">{{ analytics.egrn.missing }}</span></h5>
+          </div>
+        </div>
+      </div>
+      {% if can_reports %}
+      <div class="card-footer d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'property-report' 'vacant' %}">Свободные объекты</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'property-report' 'below_market' %}">Низкие ставки</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'property-report' 'egrn_check' %}">Сверка с ЕГРН</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'property-report' 'data_quality' %}">Качество данных</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if finance %}
+<div class="row g-4 mb-4">
+  <div class="col-xl-8">
+    <div class="card h-100">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="card-title mb-0">Начисления и поступления за 12 месяцев</h5>
+        <div class="hub-legend small text-muted">
+          <span class="me-3"><i style="background:#1f3a68"></i>Начислено {{ finance.accrued_total|money:0 }} руб.</span>
+          <span><i style="background:#5b8dd6"></i>Поступило {{ finance.paid_total|money:0 }} руб.</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="hub-bars" role="img" aria-label="Начисления и поступления по месяцам">
+          {% for m in finance.months %}
+          <div class="month">
+            <div class="pair">
+              <div class="bar accrued" style="height: {{ m.accrued_pct }}%" title="{{ m.label }}: начислено {{ m.accrued|money }} руб."></div>
+              <div class="bar paid" style="height: {{ m.paid_pct }}%" title="{{ m.label }}: поступило {{ m.paid|money }} руб."></div>
+            </div>
+            <div class="label">{{ m.label }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="card-title mb-0">Задолженность по видам договоров</h5></div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-3">
+          <div><div class="text-muted small">Основной долг</div><h5 class="mb-0 text-danger">{{ finance.debt|money }}</h5></div>
+          <div class="text-end"><div class="text-muted small">Пени</div><h5 class="mb-0">{{ finance.penalty|money }}</h5></div>
+        </div>
+        {% for g in finance.debt_groups %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small"><span>{{ g.label }}</span><span class="text-nowrap">{{ g.amount|money:0 }}</span></div>
+          <div class="hub-hbar"><div style="width: {{ g.pct }}%"></div></div>
+        </div>
+        {% empty %}
+        <div class="text-muted">Задолженности нет.</div>
+        {% endfor %}
+        <div class="small text-muted">Договоров с долгом: {{ finance.debtors }}. Суммы в рублях на сегодня.</div>
+      </div>
+      <div class="card-footer"><a class="btn btn-sm btn-outline-primary" href="{% url 'property-debtors' %}?min_days=60">Должники более 60 дней</a></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<h5 class="mb-3">Модули</h5>
+<div class="row g-4">
+  {% for module in modules %}
+  <div class="col-sm-6 col-lg-4 col-xl-3">
+    <div class="card h-100 position-relative {% if not module.url %}opacity-75{% endif %}" data-module="{{ module.code }}">
+      <div class="card-body d-flex align-items-center gap-3">
+        {% if module.url %}<a class="stretched-link" href="{{ module.url }}" aria-label="{{ module.name }}"></a>{% endif %}
+        <div class="avatar flex-shrink-0">
+          <span class="avatar-initial rounded bg-label-primary"><i class="icon-base ri {{ module.icon }} icon-24px"></i></span>
+        </div>
+        <div>
+          <div class="text-muted small">{{ module.code }}</div>
+          <h6 class="mb-0">{{ module.name }}</h6>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

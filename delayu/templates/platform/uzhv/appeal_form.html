@@ -1,6 +1,13 @@
 {% extends layout_path %}
 {% load static %}
 {% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/select2/select2.css' %}">
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-wizard.css' %}?v=2">
+{% endblock %}
+{% block vendor_js %}{{ block.super }}
+<script src="{% static 'vendor/libs/select2/select2.js' %}"></script>
+{% endblock %}
 {% block content %}
 <div class="alert alert-info">
   Срок ответа на обращение — <strong>{{ sla_days }} календарных дней</strong> с даты поступления.
@@ -40,9 +47,8 @@
         </button>
         {% endif %}
         {% if appeal %}
-        <a href="{% url 'uzhv-appeal-response-docx' appeal.pk %}" class="btn btn-outline-secondary">
-          <i class="ri-file-word-line"></i> Проект ответа (docx)
-        </a>
+        {% url 'uzhv-appeal-response-docx' appeal.pk as doc_url %}
+        {% include "platform/uzhv/_doc_formats.html" with doc_url=doc_url doc_label="Проект ответа" %}
         {% endif %}
       </div>
     </form>
@@ -123,6 +129,7 @@
 {% endif %}
 {% endblock %}
 {% block page_js %}{{ block.super }}
+<script src="{% static 'js/delayu-uzhv-lookup.js' %}?v=2"></script>
 {% if ai_enabled and classify_preview_url %}
 <script src="{% static 'js/delayu-appeal-ai.js' %}"></script>
 <script>

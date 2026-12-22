@@ -1,0 +1,37 @@
+{% extends layout_path %}
+
+{% block title %}{{ report.title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">{{ report.title }}</h4>
+    <p class="text-muted mb-0">{{ report.description|default:"Задайте параметры и сформируйте форму; результат выгружается в XLSX, CSV и ODS." }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'property-reports' %}">Все формы</a>
+    {% if can_subscribe %}<a class="btn btn-outline-primary" href="{% url 'property-report-subscription-create' %}?report={{ report.code }}&{{ query }}">По расписанию</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      {% for p in params %}
+      <div class="col-md-{% if p.kind == 'choice' %}4{% else %}2{% endif %}">
+        <label class="form-label" for="p-{{ p.code }}">{{ p.label }}</label>
+        {% if p.kind == 'choice' %}
+        <select class="form-select" id="p-{{ p.code }}" name="{{ p.code }}">{% for v, l in p.choices %}<option value="{{ v }}" {% if p.value == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        {% else %}
+        <input class="form-control" type="date" id="p-{{ p.code }}" name="{{ p.code }}" value="{{ p.value }}">
+        {% endif %}
+      </div>
+      {% endfor %}
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit" name="run" value="1">Сформировать</button></div>
+      {% if report.documents %}<div class="col-md-auto"><button class="btn btn-outline-primary" type="submit" name="documents" value="1">{{ report.documents_label }}</button></div>{% endif %}
+    </form>
+    {% for e in errors %}<div class="text-danger small mt-2">{{ e }}</div>{% endfor %}
+  </div>
+</div>
+{% if table %}{% include "property/_report_table.html" %}{% endif %}
+{% endblock %}

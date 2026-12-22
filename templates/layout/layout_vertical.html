@@ -4,7 +4,7 @@
 {% block layout %}
 <a class="skip-to-content" href="#main-content">Перейти к содержимому</a>
 <!-- Layout wrapper: Start -->
-<div class="layout-wrapper layout-content-navbar {{ is_menu|yesno:',layout-without-menu' }}">
+<div class="layout-wrapper layout-content-navbar {{ is_menu|yesno:',layout-without-menu' }} delayu-contour delayu-contour--{{ active_membership.subsystem.industry_template|default:'generic' }}">
   <div class="layout-container">
 
     {% if is_menu %}
@@ -33,7 +33,11 @@
             <div class="{{container_class}} flex-grow-1 container-p-y">
             {% endif %}
             {% include "partials/breadcrumbs.html" %}
+            {% if menu_section %}
+            <p class="small text-body-secondary mb-2 delayu-now-line">Сейчас: {{ menu_section }}{% if menu_item_name %} — {{ menu_item_name }}{% endif %}{% if page_title and page_title != menu_item_name %} — {{ page_title }}{% endif %}</p>
+            {% endif %}
             {% include "partials/demo_mode_banner.html" %}
+            {% include "partials/module_hint_toast.html" %}
             <main id="main-content" tabindex="-1">
             {% block content %}
             {% endblock content %}
@@ -44,7 +48,6 @@
 
           {% include "partials/global_search_modal.html" %}
           {% include "partials/crud_offcanvas.html" %}
-          {% include "partials/module_hint_toast.html" %}
 
           {% if is_footer %}
           <!-- Footer: Start -->
@@ -67,4 +70,41 @@
     <div class="drag-target"></div>
   </div>
   <!-- Layout wrapper: End -->
+  <div class="modal fade" id="delayuConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-body">
+          <p class="mb-3" id="delayuConfirmText"></p>
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-sm btn-danger" id="delayuConfirmYes">Подтвердить</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.addEventListener("submit", function (event) {
+      var form = event.target;
+      if (!form || form.nodeName !== "FORM" || form.dataset.delayuReady === "1") return;
+      var handler = form.getAttribute("onsubmit") || "";
+      var found = handler.match(/confirm\('([^']*)'\)/);
+      if (!found || !window.bootstrap) return;
+      event.preventDefault();
+      event.stopPropagation();
+      var text = document.getElementById("delayuConfirmText");
+      var modalEl = document.getElementById("delayuConfirmModal");
+      text.textContent = found[1];
+      var modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+      var yes = document.getElementById("delayuConfirmYes");
+      function accept() {
+        yes.removeEventListener("click", accept);
+        modal.hide();
+        form.dataset.delayuReady = "1";
+        form.submit();
+      }
+      yes.addEventListener("click", accept);
+      modal.show();
+    }, true);
+  </script>
   {% endblock layout %}

@@ -1,0 +1,45 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div><h4 class="mb-1">{{ page_title }}</h4><p class="text-muted mb-0">Регистрация задатков и возврат / удержание.</p></div>
+</div>
+{% include "property/_messages.html" %}
+{% if can_change %}
+<div class="card mb-4"><div class="card-header"><h6 class="mb-0">Поступление задатка</h6></div>
+  <form method="post" class="card-body row g-3 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="create">
+    <div class="col-md-2"><label class="form-label">Торги</label>{{ deposit_form.trade_number }}</div>
+    <div class="col-md-3"><label class="form-label">Заявитель</label>{{ deposit_form.applicant_name }}</div>
+    <div class="col-md-2"><label class="form-label">Сумма</label>{{ deposit_form.amount }}</div>
+    <div class="col-md-2"><label class="form-label">Дата</label>{{ deposit_form.received_at }}</div>
+    <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Записать</button></div>
+  </form>
+</div>
+{% endif %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Торги</th><th>Заявитель</th><th class="text-end">Сумма</th><th>Дата</th><th>Статус</th>{% if can_change %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for d in deposits %}
+        <tr>
+          <td class="small">{% if d.trade %}<a href="{% url 'property-auction-detail' d.trade.pk %}">{{ d.trade.number }}</a>{% else %}—{% endif %}</td>
+          <td>{{ d.applicant_name }}</td>
+          <td class="text-end">{{ d.amount|floatformat:2 }}</td>
+          <td class="text-nowrap">{{ d.received_at|date:'d.m.Y' }}</td>
+          <td>{{ d.get_status_display }}</td>
+          {% if can_change and d.status == 'received' %}
+          <td class="text-end text-nowrap">
+            <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="deposit" value="{{ d.pk }}"><input type="hidden" name="action" value="return"><button class="btn btn-sm btn-outline-secondary" type="submit">Вернуть</button></form>
+            <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="deposit" value="{{ d.pk }}"><input type="hidden" name="action" value="keep"><button class="btn btn-sm btn-outline-danger" type="submit">Удержать</button></form>
+          </td>
+          {% elif can_change %}<td></td>{% endif %}
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Задатков нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

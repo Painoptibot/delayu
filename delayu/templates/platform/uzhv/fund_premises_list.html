@@ -1,0 +1,87 @@
+{% extends "platform/_page.html" %}
+{% load static %}
+{% block title %}Квартиры жилфонда{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=94">
+{% endblock %}
+{% block header_actions %}
+<div class="d-flex gap-2 flex-wrap align-items-center">
+  <a href="{% url 'uzhv-fund' %}" class="btn btn-outline-primary btn-sm">Дома</a>
+  <a href="{% url 'uzhv-fund-premises' %}" class="btn btn-primary btn-sm">Квартиры</a>
+  <a href="{% url 'uzhv-fund-okrug' %}" class="btn btn-outline-primary btn-sm">Реестр округов</a>
+  <a href="{% url 'uzhv-fund-premises-export' %}{% if export_query %}?{{ export_query }}{% endif %}" class="btn btn-outline-secondary btn-sm">Выгрузка CSV</a>
+</div>
+{% endblock %}
+{% block card_body %}
+<form method="get" class="uzhv-fund-filters uzhv-filter-form mb-3">
+  <input type="search" name="q" value="{{ filter_q }}" class="form-control form-control-sm" placeholder="Адрес, номер, лицевой счёт, САУМИ">
+  <select name="status" class="form-select form-select-sm">
+    <option value="">Все статусы</option>
+    {% for val, label in status_choices %}
+    <option value="{{ val }}"{% if filter_status == val %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="gap" class="form-select form-select-sm">
+    <option value="">Все квартиры</option>
+    <option value="rooms"{% if filter_gap == "rooms" %} selected{% endif %}>Без числа комнат</option>
+    <option value="account"{% if filter_gap == "account" %} selected{% endif %}>Без лицевого счёта</option>
+    <option value="saumi"{% if filter_gap == "saumi" %} selected{% endif %}>Без связи с САУМИ</option>
+  </select>
+  <label class="form-check mb-0">
+    <input class="form-check-input" type="checkbox" name="unfit" value="1" {% if filter_unfit == "1" %}checked{% endif %}>
+    <span class="form-check-label small">Непригодные</span>
+  </label>
+  <button class="btn btn-sm btn-outline-primary" type="submit">Найти</button>
+</form>
+<div class="table-responsive card-datatable uzhv-table-wrap">
+  <table class="table table-hover align-middle uzhv-premises-table">
+    <colgroup>
+      <col class="uzhv-premises-col-address">
+      <col class="uzhv-premises-col-number">
+      <col class="uzhv-premises-col-area">
+      <col class="uzhv-premises-col-rooms">
+      <col class="uzhv-premises-col-status">
+      <col class="uzhv-premises-col-account">
+      <col class="uzhv-premises-col-saumi">
+      <col class="uzhv-premises-col-actions">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Адрес</th>
+        <th>№</th>
+        <th>Площадь</th>
+        <th>Комнат</th>
+        <th>Статус</th>
+        <th>Лицевой счёт</th>
+        <th>САУМИ</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in premises %}
+      <tr data-modal-url="{% url 'uzhv-premise-modal' p.pk %}?from=fund" data-modal-title="кв. {{ p.number }}">
+        <td>{{ p.building.address }}</td>
+        <td>
+          <a href="{% url 'uzhv-premise-detail' p.pk %}?from=fund">{{ p.number }}</a>
+          {% if p.unfit_for_living %}<div><span class="badge bg-label-danger rounded-pill">Непригодно</span></div>{% endif %}
+        </td>
+        <td>{{ p.area_sqm|default:"—" }}</td>
+        <td>{{ p.rooms|default:"—" }}</td>
+        <td>{{ p.get_status_display }}</td>
+        <td>{% if hide_personal %}скрыт{% elif p.personal_account %}{{ p.personal_account.account_number }}{% else %}—{% endif %}</td>
+        <td>{{ p.saumi_key|default:"—" }}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill uzhv-open" data-modal-url="{% url 'uzhv-premise-modal' p.pk %}?from=fund" title="Просмотр"><i class="icon-base ri ri-eye-line icon-20px"></i></button>
+          {% if can_change %}<a href="{% url 'uzhv-premise-edit' p.pk %}" class="btn btn-sm btn-icon btn-outline-secondary rounded-pill" title="Редактировать"><i class="icon-base ri ri-pencil-line icon-20px"></i></a>{% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="text-muted text-center py-4">Квартиры не найдены</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "platform/uzhv/_pagination.html" %}
+{% include "platform/uzhv/_list_modal.html" with modal_title="Квартира" %}
+{% endblock %}
+{% block page_js %}{{ block.super }}{% include "platform/uzhv/_list_modal_js.html" %}{% endblock %}

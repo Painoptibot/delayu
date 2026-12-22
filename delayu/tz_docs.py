@@ -47,13 +47,7 @@ def render_tz_html() -> str:
 
 
 def tz_context() -> dict:
-    text = load_tz_markdown()
-    version = "2.2"
-    m = re.search(r"\*\*Версия документа\*\*\s*\|\s*([^|]+)", text)
-    if m:
-        version = m.group(1).strip()
     return {
-        "tz_html": mark_safe(render_tz_html()),
-        "tz_title": "Техническое описание — ДелаЮ (платформа)",
-        "tz_meta": f"Файл: docs/{TZ_FILENAME} · версия: {version}",
+        "tz_title": "Техническое описание — ДелаЮ",
+        "tz_meta": "Полный состав функций — на отдельной странице",
     }

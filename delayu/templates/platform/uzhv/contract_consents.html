@@ -64,7 +64,8 @@
             <td>{{ c.get_decision_display }}</td>
             <td class="small">{{ c.subject|truncatechars:80|default:"—" }}</td>
             <td class="text-nowrap">
-              <a href="{% url 'uzhv-contract-consent-document' contract.pk c.pk %}" class="btn btn-sm btn-outline-secondary">docx</a>
+              {% url 'uzhv-contract-consent-document' contract.pk c.pk as doc_url %}
+              {% include "platform/uzhv/_doc_formats.html" with doc_url=doc_url doc_label="Файл" %}
               <form method="post" class="d-inline" onsubmit="return confirm('Удалить запись?');">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="delete_consent">

@@ -48,14 +48,21 @@ OTCH9_HEADER = [
 FORM_REPORT_CODES = frozenset({"otch-6", "otch-9"})
 
 
-def _load_header(code: str) -> list[str]:
+def _load_header(code: str, subsystem=None) -> list[str]:
+    fallback = OTCH6_HEADER if code == "otch-6" else OTCH9_HEADER
+    if subsystem is not None:
+        from delayu.services.uzhv_file_templates import column_labels
+
+        custom = column_labels(subsystem, f"uzhv_report_{code}")
+        if custom and len(custom) == len(fallback):
+            return custom
     path = _FORMS_DIR / f"{code}-columns.json"
     if path.is_file():
         text = path.read_text(encoding="utf-8")
         lines = [ln for ln in text.splitlines() if not ln.strip().startswith("#")]
         data = json.loads("\n".join(lines))
-        return data.get("header_row", [])
-    return OTCH6_HEADER if code == "otch-6" else OTCH9_HEADER
+        return data.get("header_row", []) or fallback
+    return fallback
 
 
 def _active_contract(premise: MunicipalPremise, on_date: date) -> HousingContract | None:
@@ -98,8 +105,10 @@ def build_otch6_rows(
     ps = period_start.strftime("%d.%m.%Y")
     pe = period_end.strftime("%d.%m.%Y")
     today = timezone.now().strftime("%d.%m.%Y")
-    title = "ОТЧ-6 — Движение жилищного фонда"
-    header = _load_header("otch-6") or OTCH6_HEADER
+    from delayu.services.uzhv_file_templates import file_title
+
+    title = file_title(subsystem, "uzhv_report_otch-6", "ОТЧ-6 — Движение жилищного фонда")
+    header = _load_header("otch-6", subsystem) or OTCH6_HEADER
 
     rows: list[list] = [
         [title],
@@ -205,8 +214,10 @@ def build_otch9_rows(
 ) -> tuple[str, list[list]]:
     """ОТЧ-9 — сводка по программе расселения аварийного фонда (4779)."""
     today = timezone.now().strftime("%d.%m.%Y")
-    title = "ОТЧ-9 — Переселение аварийного жилого фонда"
-    header = _load_header("otch-9") or OTCH9_HEADER
+    from delayu.services.uzhv_file_templates import file_title
+
+    title = file_title(subsystem, "uzhv_report_otch-9", "ОТЧ-9 — Переселение аварийного жилого фонда")
+    header = _load_header("otch-9", subsystem) or OTCH9_HEADER
 
     rows: list[list] = [
         [title],

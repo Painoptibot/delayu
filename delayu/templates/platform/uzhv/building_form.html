@@ -1,6 +1,8 @@
 {% extends layout_path %}
 {% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+{% load static %}
 {% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-wizard.css' %}?v=2">
 {% if building and building.has_coordinates %}
 {% include "platform/uzhv/_map_assets.html" %}
 {% endif %}

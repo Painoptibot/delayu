@@ -134,6 +134,7 @@ TEMPLATES = [
                 "config.context_processors.delayu_nav",
                 "config.context_processors.delayu_tz",
                 "config.context_processors.yandex_maps",
+                "config.context_processors.yandex_metrika",
                 "config.context_processors.dadata_integration",
 
             ],
@@ -305,6 +306,12 @@ YANDEX_MAPS_API_KEY = os.getenv("YANDEX_MAPS_API_KEY", "")
 DADATA_API_KEY = os.getenv("DADATA_API_KEY", "")
 DADATA_SECRET_KEY = os.getenv("DADATA_SECRET_KEY", "")
 
+# АИС МПА (муниципальные правовые акты Краснодара). Пароль только в .env.
+MPA_API_URL = os.getenv("MPA_API_URL", "http://mpa-api.krd.ru")
+MPA_API_HOST = os.getenv("MPA_API_HOST", "mpa-api.krd.ru")
+MPA_API_USERNAME = os.getenv("MPA_API_USERNAME", "")
+MPA_API_PASSWORD = os.getenv("MPA_API_PASSWORD", "")
+
 # Telegram Bot API (опционально; иначе token из MessengerChannel.webhook_url)
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
@@ -331,6 +338,9 @@ FUEL_SMS_DEMO_MODE = os.getenv("FUEL_SMS_DEMO_MODE", "true").lower() in ("1", "t
 # ID счётчика Яндекс.Метрики для портала топлива (житель / АЗС / штаб). Пусто — не подключать.
 _FUEL_YM_RAW = (os.getenv("FUEL_YANDEX_METRIKA_ID", "") or "").strip()
 FUEL_YANDEX_METRIKA_ID = _FUEL_YM_RAW if _FUEL_YM_RAW.isdigit() else ""
+# Счётчик платформы: визиты, карта кликов и вебвизор. Пусто — не подключать.
+_YM_RAW = (os.getenv("YANDEX_METRIKA_ID", "115280431") or "").strip()
+YANDEX_METRIKA_ID = _YM_RAW if _YM_RAW.isdigit() else ""
 
 # Версия платформы для паспорта продукта и реестра
 DELAYU_PLATFORM_VERSION = os.getenv("DELAYU_PLATFORM_VERSION", "2.2.0")
@@ -359,8 +369,14 @@ if not DEBUG:
             if host and not host.replace(".", "").isdigit()
         ]
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    # На стенде без HTTPS браузер выбрасывает Secure-куки, и вход не сохраняется.
+    _secure_cookies = os.getenv("DELAYU_SECURE_COOKIES", "true").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    SESSION_COOKIE_SECURE = _secure_cookies
+    CSRF_COOKIE_SECURE = _secure_cookies
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_BROWSER_XSS_FILTER = True
     _hsts = os.getenv("SECURE_HSTS_SECONDS", "")

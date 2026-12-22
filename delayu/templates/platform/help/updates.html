@@ -1,0 +1,120 @@
+{% extends layout_path %}
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h4 class="mb-1">{{ page_title }}</h4>
+    <p class="text-muted small mb-0">Платформа «ДелаЮ», версия {{ platform_version }}. Роадмап общий для всех контуров: {{ roadmap_count }} доработок со сроком.</p>
+  </div>
+  <a href="{% url 'platform-help-center' %}" class="btn btn-sm btn-outline-secondary">Центр помощи</a>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><h6 class="mb-0">Уже в системе</h6></div>
+  <div class="card-body">
+    {% for block in shipped %}
+    <h6 class="mb-2">{{ block.title }}</h6>
+    <ul class="mb-4">
+      {% for point in block.points %}<li class="mb-2">{{ point }}</li>{% endfor %}
+    </ul>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h6 class="mb-0">Зарегистрированные выпуски</h6></div>
+      <div class="card-body">
+        {% if product_releases %}
+        <ul class="list-unstyled mb-0">
+          {% for release in product_releases %}
+          <li class="mb-3">
+            <div class="fw-medium">{{ release.version }} — {{ release.title }}</div>
+            <div class="small text-muted">{{ release.released_on|date:"d.m.Y" }}</div>
+            {% if release.body %}<div class="small mt-1">{{ release.body }}</div>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted mb-0">Отдельных выпусков в журнале лицензий пока нет. Состав текущего контура — в блоке «Уже в системе».</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h6 class="mb-0">Релизы платформы</h6></div>
+      <div class="card-body">
+        {% if platform_releases %}
+        <ul class="list-unstyled mb-0">
+          {% for release in platform_releases %}
+          <li class="mb-3">
+            <div class="fw-medium">{{ release.version }} — {{ release.title }}{% if release.is_current %} <span class="badge bg-label-primary">текущий</span>{% endif %}</div>
+            <div class="small text-muted">{{ release.released_at|date:"d.m.Y" }}</div>
+            {% if release.changelog %}<div class="small mt-1">{{ release.changelog }}</div>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted mb-0">Записей релизов платформы нет. Текущая версия — {{ platform_version }}.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h6 class="mb-1">Роадмап платформы</h6>
+    <p class="small text-muted mb-0">План системы в целом, не отдельного контура. Срок у каждой группы плановый. Опрос сотрудников по жилищному учёту этот список не заменяет.</p>
+  </div>
+  <div class="card-body border-bottom">
+    <input type="search" class="form-control" id="roadmapSearch" placeholder="Поиск по доработке или коду модуля">
+  </div>
+  {% for wave in waves %}
+  <div class="card-body border-bottom roadmap-wave">
+    <div class="d-flex justify-content-between align-items-baseline mb-3">
+      <h6 class="mb-0">{{ wave.title }}</h6>
+      <span class="small text-muted">до {{ wave.due|date:"d.m.Y" }} · {{ wave.count }}</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th style="width:3rem">№</th><th style="width:4rem">Код</th><th>Доработка</th><th class="text-nowrap">Срок</th></tr></thead>
+        <tbody>
+          {% for item in wave.rows %}
+          <tr class="roadmap-item">
+            <td>{{ item.number }}</td>
+            <td><code>{{ item.code }}</code></td>
+            <td>
+              <div class="fw-medium">{{ item.title }}</div>
+              <div class="small text-muted">{{ item.body }}</div>
+            </td>
+            <td class="text-nowrap">{{ wave.due|date:"d.m.Y" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block page_js %}{{ block.super }}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var input = document.getElementById('roadmapSearch');
+  if (!input) return;
+  input.addEventListener('input', function () {
+    var q = input.value.toLowerCase().trim();
+    document.querySelectorAll('.roadmap-item').forEach(function (row) {
+      row.style.display = !q || row.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
+    });
+    document.querySelectorAll('.roadmap-wave').forEach(function (block) {
+      var visible = block.querySelector('.roadmap-item:not([style*="display: none"])');
+      block.style.display = visible ? '' : 'none';
+    });
+  });
+});
+</script>
+{% endblock %}

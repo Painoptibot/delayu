@@ -1,0 +1,21 @@
+{% if saumi_history %}
+<div class="uzhv-modal-section uzhv-card-history">
+  <div class="uzhv-modal-section-title">
+    <i class="ri-history-line"></i> История САУМИ
+    <span class="text-muted fw-normal">{{ saumi_history|length }}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle uzhv-modal-table uzhv-card-history-table">
+      <thead><tr><th>Дата</th><th>Тип и документ</th></tr></thead>
+      <tbody>
+        {% for row in saumi_history %}
+        <tr>
+          <td>{{ row.date|date:"d.m.Y"|default:"—" }}</td>
+          <td>{{ row.title }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}

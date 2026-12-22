@@ -1,6 +1,6 @@
 'use strict';
 
-/** Режим скрытия персональных данных — размытие на всех страницах контента. */
+/** Размытие экрана по кнопке с глазом. Имена при этом не заменяются точками. */
 document.addEventListener('DOMContentLoaded', function () {
   var btn = document.getElementById('delayu-privacy-toggle');
   if (!btn) return;

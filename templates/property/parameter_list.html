@@ -1,0 +1,55 @@
+{% extends layout_path %}
+
+{% block title %}Справочные параметры — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Справочные параметры</h4>
+    <p class="text-muted mb-0">Ставки, коэффициенты, ключевая ставка ЦБ — с историей значений по датам.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-methods' %}">← К методикам</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th>Параметр</th><th>Текущее значение</th><th>История</th></tr></thead>
+          <tbody>
+            {% for row in params %}
+            <tr>
+              <td><code>{{ row.param.code }}</code><div class="small">{{ row.param.name }}{% if row.param.unit %}, {{ row.param.unit }}{% endif %}</div>{% if row.param.npa %}<div class="small text-muted">{{ row.param.npa }}</div>{% endif %}</td>
+              <td class="text-nowrap">{% if row.current %}{{ row.current.value.normalize }}<div class="small text-muted">с {{ row.current.valid_from|date:'d.m.Y' }}</div>{% else %}—{% endif %}</td>
+              <td class="small">{% for v in row.values %}<div>{{ v.valid_from|date:'d.m.Y' }}: {{ v.value.normalize }}{% if v.npa %} <span class="text-muted">({{ v.npa }})</span>{% endif %}</div>{% endfor %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="3" class="text-muted">Параметров нет.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% if can_change %}
+  <div class="col-lg-4">
+    <form method="post" class="card mb-4" novalidate>
+      {% csrf_token %}<input type="hidden" name="action" value="value">
+      <div class="card-header"><h6 class="mb-0">Новое значение</h6></div>
+      <div class="card-body row g-3">
+        {% for field in value_form %}{% include "property/_field.html" with col="col-12" %}{% endfor %}
+        <div class="col-12 form-text">Значение задним числом пересчитывает уже начисленные периоды корректировками.</div>
+      </div>
+      <div class="card-footer"><button class="btn btn-primary" type="submit">Добавить</button></div>
+    </form>
+    <form method="post" class="card" novalidate>
+      {% csrf_token %}<input type="hidden" name="action" value="parameter">
+      <div class="card-header"><h6 class="mb-0">Новый параметр</h6></div>
+      <div class="card-body row g-3">
+        {% for field in param_form %}{% include "property/_field.html" with col="col-12" %}{% endfor %}
+      </div>
+      <div class="card-footer"><button class="btn btn-outline-primary" type="submit">Создать</button></div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

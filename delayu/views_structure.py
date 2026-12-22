@@ -46,6 +46,27 @@ class StructureAdminView(ModulePermissionMixin, TemplateView):
         ctx["can_delete"] = user_can(self.request.user, "M04", "delete")
         return ctx
 
+    def post(self, request, *args, **kwargs):
+        if not user_can(request.user, "M04", "create"):
+            messages.error(request, "Недостаточно прав, чтобы создать организацию.")
+            return redirect("platform-structure")
+        m = _ctx_membership(self)
+        name = (request.POST.get("name") or "").strip()
+        code = (request.POST.get("code") or "").strip()
+        if not name or not code:
+            messages.error(request, "Укажите код и название организации.")
+            return redirect("platform-structure")
+        org, created = Organization.objects.get_or_create(
+            subsystem=m.subsystem,
+            code=code,
+            defaults={"name": name, "is_active": True},
+        )
+        if created:
+            messages.success(request, f"Организация «{org.name}» создана.")
+        else:
+            messages.info(request, "Организация с таким кодом уже есть.")
+        return redirect(f"/administration/structure/?org={org.pk}")
+
 
 class DepartmentWizardView(ModulePermissionMixin, TemplateView):
     module_code = "M04"

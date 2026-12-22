@@ -21,18 +21,59 @@ class NSIClassifierForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = NSIClassifier
         fields = ["code", "name", "description", "is_active"]
+        labels = {
+            "code": "Код",
+            "name": "Наименование",
+            "description": "Описание",
+            "is_active": "Действует",
+        }
+
+    def __init__(self, *args, subsystem=None, **kwargs):
+        self.subsystem = subsystem
+        super().__init__(*args, **kwargs)
+
+    def clean_code(self):
+        code = (self.cleaned_data.get("code") or "").strip()
+        if self.subsystem:
+            taken = NSIClassifier.objects.filter(subsystem=self.subsystem, code=code)
+            if self.instance.pk:
+                taken = taken.exclude(pk=self.instance.pk)
+            if taken.exists():
+                raise forms.ValidationError("Справочник с таким кодом уже есть.")
+        return code
 
 
 class NSIValueForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = NSIValue
         fields = ["code", "name", "parent", "sort_order", "is_active"]
+        labels = {
+            "code": "Код",
+            "name": "Наименование",
+            "parent": "Родитель",
+            "sort_order": "Порядок",
+            "is_active": "Действует",
+        }
 
     def __init__(self, *args, classifier=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if classifier:
-            self.fields["parent"].queryset = NSIValue.objects.filter(classifier=classifier)
+        self.classifier = classifier or getattr(self.instance, "classifier", None)
+        if self.classifier:
+            parents = NSIValue.objects.filter(classifier=self.classifier)
+            if self.instance.pk:
+                parents = parents.exclude(pk=self.instance.pk)
+            self.fields["parent"].queryset = parents
             self.fields["parent"].required = False
+
+    def clean_code(self):
+        code = (self.cleaned_data.get("code") or "").strip()
+        if self.classifier:
+            taken = NSIValue.objects.filter(classifier=self.classifier, code=code)
+            if self.instance.pk:
+                taken = taken.exclude(pk=self.instance.pk)
+            if taken.exists():
+                raise forms.ValidationError("Такой код уже есть в этом справочнике.")
+        return code
 
 
 class FormSchemaForm(BootstrapFormMixin, forms.ModelForm):

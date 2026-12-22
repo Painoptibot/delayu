@@ -1,0 +1,107 @@
+{% extends layout_path %}
+
+{% block title %}ГИС ГМП — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">ГИС ГМП</h4>
+    <p class="text-muted mb-0">Передача начислений с УИН, уточнение и аннулирование, получение платежей и квитирование. УРН участника: <strong>{{ cfg.urn|default:"не указан" }}</strong>.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-integrations' %}?service=gisgmp_charges">Журнал обмена</a>
+</div>
+{% include "property/_messages.html" %}
+{% if not cfg.urn %}<div class="alert alert-warning">УРН участника ГИС ГМП не указан в настройках интеграций — без него УИН не формируется.</div>{% endif %}
+
+<div class="row g-3 mb-4 row-cols-2 row-cols-md-4">
+  <div class="col col-xl"><div class="card h-100"><div class="card-body p-3"><div class="small text-muted">Не передано</div><div class="h4 mb-0">{{ not_sent }}</div></div></div></div>
+  {% for code, label, n in counts %}
+  <div class="col col-xl"><div class="card h-100"><div class="card-body p-3"><div class="small text-muted">{{ label }}</div><div class="h4 mb-0">{{ n }}</div></div></div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <h5 class="card-header">Передать начисления</h5>
+      <form method="post" class="card-body row g-3 align-items-end">
+        {% csrf_token %}
+        <div class="col-sm-4"><label class="form-label" for="df">Срок оплаты с</label><input class="form-control" type="date" id="df" name="due_from" value="{{ due_from|date:'Y-m-d' }}"></div>
+        <div class="col-sm-4"><label class="form-label" for="dt">по</label><input class="form-control" type="date" id="dt" name="due_to" value="{{ due_to|date:'Y-m-d' }}"></div>
+        <div class="col-sm-4"><button class="btn btn-primary w-100" name="action" value="send" {% if not can_send or not candidates %}disabled{% endif %}>Передать ({{ candidates }})</button></div>
+        <div class="col-12 small text-muted">Основные платежи, пени, проценты и судебные расходы, ещё не переданные или отклонённые. УИН присваивается при передаче; пакеты по 100 начислений.</div>
+      </form>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <h5 class="card-header">Получить платежи</h5>
+      <form method="post" class="card-body row g-3 align-items-end">
+        {% csrf_token %}
+        <div class="col-sm-4"><label class="form-label" for="ps">Оплачены с</label><input class="form-control" type="date" id="ps" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+        <div class="col-sm-4"><label class="form-label" for="pe">по</label><input class="form-control" type="date" id="pe" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+        <div class="col-sm-4"><button class="btn btn-primary w-100" name="action" value="payments" {% if not can_payments %}disabled{% endif %}>Запросить</button></div>
+        <div class="col-12 small text-muted">Новые платежи загружаются и разносятся по УИН; уже загруженные из выписки казначейства не дублируются. Начисление квитируется, когда оплачено полностью.</div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if clarify %}
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Требуют уточнения: {{ clarify|length }}</h5>
+    {% if can_change %}<form method="post">{% csrf_token %}<button class="btn btn-sm btn-primary" name="action" value="clarify">Направить уточнения</button></form>{% endif %}
+  </div>
+  <div class="card-body small text-muted pb-0">Сумма начисления изменилась после передачи (корректировка, решение суда).</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>УИН</th><th>Договор</th><th class="text-end">Передано, руб.</th></tr></thead>
+      <tbody>{% for a in clarify %}<tr><td class="small">{{ a.uin }}</td><td class="small">{{ a.contract.number }}</td><td class="small text-end">{{ a.gis_gmp_amount|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h5 class="mb-0">Переданные начисления</h5>
+    <form method="get" class="d-flex gap-2"><input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="УИН или номер договора"><button class="btn btn-sm btn-outline-primary">Найти</button></form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>УИН</th><th>Договор</th><th>Вид</th><th>Срок оплаты</th><th class="text-end">Сумма, руб.</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+        {% for a in accruals %}
+        <tr>
+          <td class="small text-nowrap">{{ a.uin }}</td>
+          <td class="small"><a href="{% url 'property-contract-detail' a.contract_id %}">{{ a.contract.number }}</a><div class="text-muted">{{ a.contract.tenant }}</div></td>
+          <td class="small">{{ a.get_kind_display }}</td>
+          <td class="small text-nowrap">{{ a.due_date|date:'d.m.Y' }}</td>
+          <td class="small text-end">{{ a.gis_gmp_amount|default:a.amount|floatformat:"2g" }}</td>
+          <td class="small">{% for code, label in status_labels.items %}{% if code == a.gis_gmp_status %}<span class="badge {% if code == 'paid' %}bg-label-success{% elif code == 'rejected' %}bg-label-danger{% elif code == 'cancelled' %}bg-label-secondary{% else %}bg-label-info{% endif %}">{{ label }}</span>{% endif %}{% endfor %}</td>
+          <td class="text-end">
+            {% if can_change and a.gis_gmp_status == 'accepted' %}
+            <form method="post" class="d-flex gap-1 justify-content-end" onsubmit="return confirm('Аннулировать начисление в ГИС ГМП?')">{% csrf_token %}<input type="hidden" name="pk" value="{{ a.pk }}"><input class="form-control form-control-sm" name="reason" placeholder="Причина" required style="max-width:160px"><button class="btn btn-sm btn-outline-danger" name="action" value="cancel">Аннулировать</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">Начисления в ГИС ГМП не передавались.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h5 class="card-header">Последние обмены</h5>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <tbody>
+        {% for e in exchanges %}
+        <tr><td class="small text-nowrap"><a href="{% url 'property-integration' e.pk %}">{{ e.created_at|date:'d.m.Y H:i' }}</a></td><td class="small">{{ e.get_service_display }}</td><td class="small">{{ e.key }}</td><td>{% include "property/_exchange_status.html" with e=e %}</td></tr>
+        {% empty %}<tr><td class="text-muted">Обменов не было.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

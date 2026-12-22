@@ -47,7 +47,8 @@
     <div class="d-flex col-12 col-lg-5 col-xl-4 align-items-center authentication-bg position-relative py-sm-12 px-12 py-6">
       <div class="w-px-400 mx-auto pt-12 pt-lg-0">
         <h4 class="mb-1">Вход в {% get_theme_variables 'template_name' %}</h4>
-        <p class="mb-5">Дела под контролем — ДелаЮ</p>
+        <p class="mb-1">Кабинет сотрудника</p>
+        <p class="mb-5 text-body-secondary">Портал жителя открывается по своей ссылке, не через эту форму.</p>
         {% if csrf_failed %}
         <div class="alert alert-danger" role="alert">
           Сессия формы устарела или cookies заблокированы. Обновите страницу (F5) и войдите снова.
@@ -102,7 +103,7 @@
           <a href="{% url 'public-registry-docs' %}" class="text-muted small me-3">Документация реестра</a>
           <a href="{% url 'platform-landing' %}" class="text-muted small me-3">О платформе</a>
           <a href="{% url 'platform-welcome' %}" class="text-muted small me-3">Презентация</a>
-          <a href="#" class="text-muted small" data-bs-toggle="modal" data-bs-target="#tzModal">Техническое описание</a>
+          <a href="{% url 'platform-tech-description' %}" class="text-muted small">Техническое описание</a>
         </p>
 
       </div>

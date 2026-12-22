@@ -65,7 +65,9 @@
     if (p.layer) html += '<br><span class="text-muted small">' + escapeHtml(p.layer) + '</span>';
     if (p.modal_url) {
       html +=
-        '<br><a href="#" class="uzhv-modal-link" data-modal-url="' +
+        '<br><a href="' +
+        escapeHtml(p.detail_url || p.modal_url) +
+        '" class="uzhv-modal-link" data-modal-url="' +
         escapeHtml(p.modal_url) +
         '" data-modal-title="' +
         escapeHtml(p.title || '') +
@@ -74,6 +76,9 @@
     if (p.detail_url) {
       html += ' · <a href="' + escapeHtml(p.detail_url) + '">Подробнее</a>';
     }
+    if (p.contracts_url) {
+      html += ' · <a href="' + escapeHtml(p.contracts_url) + '">Договоры</a>';
+    }
     if (p.case_id) {
       html += '<br><a href="/cases/' + p.case_id + '/">Дело #' + p.case_id + '</a>';
     }
@@ -81,7 +86,8 @@
   }
 
   function initMap(container, points, options) {
-    if (!container) return null;
+    if (!container || container.getAttribute('data-uzhv-map-bound') === '1') return null;
+    container.setAttribute('data-uzhv-map-bound', '1');
     options = options || {};
     var height = parseInt(options.height || container.getAttribute('data-height') || '280', 10);
     container.style.height = height + 'px';
@@ -118,35 +124,28 @@
           { suppressMapOpenBlock: true }
         );
 
-        var placemarks = [];
+        var coords = [];
         (points || []).forEach(function (p) {
-          if (p.lat == null || p.lng == null) return;
+          var lat = Number(p.lat);
+          var lng = Number(p.lng);
+          if (!isFinite(lat) || !isFinite(lng)) return;
+          if (lat < 44.9 || lat > 45.25 || lng < 38.75 || lng > 39.25) return;
           var pm = new ymaps.Placemark(
-            [p.lat, p.lng],
-            { balloonContent: balloonHtml(p) },
+            [lat, lng],
+            { balloonContent: balloonHtml(p), hintContent: p.title || '' },
             {
-              preset: 'islands#circleIcon',
+              preset: 'islands#circleDotIcon',
               iconColor: p.color || '#7367f0',
             }
           );
-          placemarks.push(pm);
+          map.geoObjects.add(pm);
+          coords.push([lat, lng]);
         });
 
-        if (placemarks.length > 1) {
-          var clusterer = new ymaps.Clusterer({
-            preset: 'islands#invertedVioletClusterIcons',
-            groupByCoordinates: false,
-            clusterDisableClickZoom: false,
-          });
-          clusterer.add(placemarks);
-          map.geoObjects.add(clusterer);
-          var bounds = clusterer.getBounds();
-          if (bounds) {
-            map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 40 });
-          }
-        } else if (placemarks.length === 1) {
-          map.geoObjects.add(placemarks[0]);
-          map.setCenter(placemarks[0].geometry.getCoordinates(), options.singleZoom || 16);
+        if (coords.length > 1) {
+          map.setBounds(ymaps.util.bounds.fromPoints(coords), { checkZoomRange: true, zoomMargin: 36 });
+        } else if (coords.length === 1) {
+          map.setCenter(coords[0], options.singleZoom || 16);
         }
 
         container._uzhvMap = map;
@@ -201,4 +200,13 @@
         });
       });
   };
+
+  function bootMaps() {
+    window.uzhvInitMapsIn(document);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootMaps);
+  } else {
+    bootMaps();
+  }
 })();

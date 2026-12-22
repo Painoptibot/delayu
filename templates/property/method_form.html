@@ -1,0 +1,55 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <h4 class="mb-0">{{ page_title }}</h4>
+  <a class="btn btn-outline-secondary" href="{% url 'property-methods' %}">← К методикам</a>
+</div>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <form method="post" class="card" novalidate>
+      {% csrf_token %}
+      <div class="card-body row g-3">
+        {% if form.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ form.non_field_errors }}</div></div>{% endif %}
+        {% include "property/_field.html" with field=form.code col="col-md-4" %}
+        {% include "property/_field.html" with field=form.name col="col-md-8" %}
+        {% include "property/_field.html" with field=form.npa col="col-12" %}
+        {% include "property/_field.html" with field=form.formula col="col-12" %}
+        {% include "property/_field.html" with field=form.params_text col="col-md-6" %}
+        <div class="col-md-6">
+          <label class="form-label">{{ form.kinds.label }}</label>
+          {% for cb in form.kinds %}<div class="form-check">{{ cb.tag }}<label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label></div>{% endfor %}
+        </div>
+        {% include "property/_field.html" with field=form.date_from col="col-md-4" %}
+        {% include "property/_field.html" with field=form.date_to col="col-md-4" %}
+        {% include "property/_field.html" with field=form.is_active col="col-md-4" %}
+        <div class="col-12"><hr class="my-1"><h6 class="mb-0">Проверка формулы</h6><div class="text-muted small">Значения для пробного расчёта; пустые справочные параметры берутся из справочника на сегодня.</div></div>
+        {% if test %}
+          {% for r in test.rows %}
+          <div class="col-md-3"><label class="form-label" for="t-{{ r.name }}">{{ r.name }}</label><input class="form-control" id="t-{{ r.name }}" name="t_{{ r.name }}" value="{{ r.raw }}" placeholder="{{ r.value|default_if_none:'' }}"><div class="form-text">{{ r.source }}</div></div>
+          {% endfor %}
+          <div class="col-12">
+            {% if test.error %}<div class="alert alert-danger mb-0">{{ test.error }}</div>
+            {% else %}<div class="alert alert-success mb-0">Годовой размер: <strong>{{ test.annual }}</strong> руб.; в месяц: <strong>{{ test.month }}</strong> руб.</div>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+      <div class="card-footer d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+        <button class="btn btn-outline-primary" type="submit" name="action" value="test">Проверить расчёт</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header"><h6 class="mb-0">Справочные параметры</h6></div>
+      <ul class="list-group list-group-flush">
+        {% for p in references %}<li class="list-group-item small"><code>{{ p.code }}</code> — {{ p.name }}{% if p.unit %}, {{ p.unit }}{% endif %}</li>
+        {% empty %}<li class="list-group-item small text-muted">Справочник пуст.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

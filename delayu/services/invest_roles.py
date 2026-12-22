@@ -5,6 +5,8 @@ INVEST_MODULE_CODES = (
     "M03",
     "M15",
     "M22",
+    "I01",
+    "I02",
 )
 
 ROLE_SPECS: dict[str, dict] = {

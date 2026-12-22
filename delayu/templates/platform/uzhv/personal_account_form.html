@@ -8,7 +8,8 @@
       <div class="small text-muted">{{ building.address }}, кв. {{ premise.number }}</div>
     </div>
     <div class="d-flex gap-2">
-      <a href="{% url 'uzhv-personal-account-extract' account.pk %}" class="btn btn-sm btn-outline-primary">Выписка (docx)</a>
+      {% url 'uzhv-personal-account-extract' account.pk as doc_url %}
+      {% include "platform/uzhv/_doc_formats.html" with doc_url=doc_url doc_label="Выписка" %}
       <a href="{% url 'uzhv-building-detail' building.pk %}" class="btn btn-sm btn-outline-secondary">← МКД</a>
     </div>
   </div>

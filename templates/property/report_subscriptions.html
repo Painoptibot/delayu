@@ -1,0 +1,58 @@
+{% extends layout_path %}
+
+{% block title %}Регламентные отчёты — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Регламентные отчёты</h4>
+    <p class="text-muted mb-0">Формы и выборки по расписанию: файл сохраняется в журнале, получатели получают уведомление со ссылкой и письмо.</p>
+  </div>
+  <a class="btn btn-outline-primary" href="{% url 'property-reports' %}">Все формы</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Отчёт</th><th>Расписание</th><th>Получатели</th><th>Следующее</th><th>Последнее</th><th></th></tr></thead>
+      <tbody>
+        {% for s in subscriptions %}
+        <tr class="{% if not s.is_active %}text-muted{% endif %}">
+          <td><a href="{% url 'property-report-subscription' s.pk %}">{{ s.name }}</a><div class="small text-muted">{{ s.source_title }} · {{ s.get_fmt_display }}</div></td>
+          <td class="small">{{ s.get_frequency_display }}{% if s.frequency == 'weekly' %}, день {{ s.weekday }}{% elif s.frequency == 'monthly' %}, {{ s.month_day }}-го{% endif %}, {{ s.run_hour }}:00</td>
+          <td class="small">{% for u in s.recipients.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if s.emails %}<div class="text-muted">{{ s.emails }}</div>{% endif %}</td>
+          <td class="small text-nowrap">{% if s.is_active %}{{ s.next_run_at|date:'d.m.Y H:i' }}{% else %}не действует{% endif %}</td>
+          <td class="small text-nowrap">{{ s.last_run_at|date:'d.m.Y H:i'|default:'—' }}</td>
+          <td class="text-end text-nowrap">
+            {% if can_change %}
+            <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ s.pk }}"><button class="btn btn-sm btn-outline-primary" name="action" value="run">Сформировать сейчас</button></form>
+            <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="pk" value="{{ s.pk }}"><button class="btn btn-sm btn-outline-secondary" name="action" value="toggle">{% if s.is_active %}Приостановить{% else %}Возобновить{% endif %}</button></form>
+            <form method="post" class="d-inline" onsubmit="return confirm('Удалить регламентный отчёт?')">{% csrf_token %}<input type="hidden" name="pk" value="{{ s.pk }}"><button class="btn btn-sm btn-outline-danger" name="action" value="delete">Удалить</button></form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Регламентных отчётов нет. Откройте форму в каталоге и нажмите «По расписанию».</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="card">
+  <h5 class="card-header">Журнал формирования</h5>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Когда</th><th>Отчёт</th><th>Результат</th><th>Доставка</th><th>Файл</th></tr></thead>
+      <tbody>
+        {% for r in runs %}
+        <tr>
+          <td class="small text-nowrap">{{ r.created_at|date:'d.m.Y H:i' }}</td>
+          <td class="small">{{ r.subscription.name }}</td>
+          <td class="small">{% if r.status == 'ok' %}<span class="badge bg-label-success">{{ r.get_status_display }}</span> строк: {{ r.rows }}{% else %}<span class="badge bg-label-danger">{{ r.get_status_display }}</span> {{ r.message }}{% endif %}</td>
+          <td class="small">{% if r.delivery %}уведомлений: {{ r.delivery.notified|default:0 }}{% if r.delivery.mail %}; почта: {{ r.delivery.mail }}{% endif %}{% endif %}</td>
+          <td class="small">{% if r.document %}<a href="{% url 'property-report-run' r.pk %}">скачать</a>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Отчёты ещё не формировались.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

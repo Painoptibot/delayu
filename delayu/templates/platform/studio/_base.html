@@ -12,6 +12,13 @@
 {% block studio_js %}{% endblock %}
 {% endblock %}
 {% block content %}
+{% block studio_draft_banner %}
+{% if active_membership and active_membership.subsystem.studio_has_draft %}
+<div class="alert alert-warning py-2">
+  Черновик Студии не опубликован. Сотрудники видят прежнюю версию, пока изменения не опубликованы в обзоре Студии.
+</div>
+{% endif %}
+{% endblock %}
 {% csrf_token %}
 <div class="row g-4">
   <div class="col-12 col-lg-3">
@@ -19,10 +26,13 @@
       <div class="card-header"><h6 class="mb-0"><i class="ri-palette-2-line me-2"></i>Студия ДелаЮ</h6></div>
       <div class="list-group list-group-flush">
         <a href="{% url 'platform-studio' %}" class="list-group-item list-group-item-action{% if studio_active == 'hub' %} active{% endif %}">Обзор</a>
-        {% for ed in studio_editors %}
+        {% for group in studio_editor_groups %}
+        <div class="list-group-item small text-muted py-2">{{ group.title }}</div>
+        {% for ed in group.editors %}
         <a href="{{ ed.url }}" class="list-group-item list-group-item-action d-flex align-items-center{% if studio_active == ed.slug %} active{% endif %}">
           <i class="icon-base ri {{ ed.icon }} me-2"></i>{{ ed.title }}
         </a>
+        {% endfor %}
         {% endfor %}
       </div>
     </div>

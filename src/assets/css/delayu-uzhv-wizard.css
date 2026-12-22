@@ -1,0 +1,66 @@
+/* Между соседними полями — заметный зазор. В теме g-3 сжат до 0.75rem. */
+.uzhv-fields {
+  --bs-gutter-x: 1.5rem;
+  --bs-gutter-y: 1.25rem;
+}
+
+/* Кружки этапов мастера УЖВ: цифра читается, соединительная линия не закрывает её. */
+.uzhv-wizard .bs-stepper .bs-stepper-header .step .bs-stepper-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  min-inline-size: 2.5rem;
+  min-block-size: 2.5rem;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--bs-primary-rgb), 0.45);
+  background-color: var(--bs-paper-bg, #fff);
+  color: var(--bs-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.uzhv-wizard .bs-stepper .bs-stepper-header .step.active .bs-stepper-circle,
+.uzhv-wizard .bs-stepper .bs-stepper-header .step.crossed .step-trigger .bs-stepper-circle {
+  background-color: var(--bs-primary);
+  color: #fff;
+  border-color: var(--bs-primary);
+  border-width: 2px;
+}
+
+.uzhv-wizard .bs-stepper .bs-stepper-header .step {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 991.98px) {
+  .uzhv-wizard .bs-stepper:not(.wizard-icons):not(.vertical) .bs-stepper-header .line::before {
+    block-size: 1.25rem;
+    inset-block-start: 0.2rem;
+    inset-inline-start: calc(1.25rem - 1.5px);
+  }
+
+  .uzhv-wizard .bs-stepper:not(.vertical) .bs-stepper-header .step:not(:first-child) .step-trigger {
+    margin-block-start: 0.5rem;
+  }
+
+  .uzhv-wizard .bs-stepper .bs-stepper-header .step .step-trigger {
+    padding-block: 0.3rem;
+  }
+}
+
+.uzhv-wizard .select2-container {
+  width: 100% !important;
+}
+
+.select2-container--default .select2-results__option {
+  white-space: normal;
+}

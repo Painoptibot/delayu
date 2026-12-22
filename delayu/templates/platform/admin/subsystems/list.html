@@ -21,8 +21,13 @@
           <h5 class="mb-2">Контуры платформы</h5>
           <p class="mb-0"><span class="badge bg-label-success rounded-pill">{{ subsystems|length }} подсистем</span></p>
         </div>
-        <div class="col-sm-7 d-flex align-items-center justify-content-end">
-          <div id="subsystemsChart" class="small text-muted">M01</div>
+        <div class="col-sm-7">
+          <div class="d-flex flex-column gap-2">
+            <div class="d-flex justify-content-between"><span>Действует</span><strong>{{ status_active }}</strong></div>
+            <div class="d-flex justify-content-between"><span>Черновик</span><strong>{{ status_draft }}</strong></div>
+            <div class="d-flex justify-content-between"><span>Архив</span><strong>{{ status_archived }}</strong></div>
+            <div class="d-flex justify-content-between"><span>Черновик Студии</span><strong>{{ status_studio_draft }}</strong></div>
+          </div>
         </div>
       </div>
     </div>
@@ -32,13 +37,65 @@
       <div class="card-body">
         <h6 class="mb-3">Статусы</h6>
         <div class="d-flex flex-wrap gap-2">
-          <span class="badge bg-label-success">Активные</span>
-          <span class="badge bg-label-warning">Черновики</span>
-          <span class="badge bg-label-secondary">Архив</span>
+          <span class="badge bg-label-success">Действует {{ status_active }}</span>
+          <span class="badge bg-label-warning">Черновик {{ status_draft }}</span>
+          <span class="badge bg-label-secondary">Архив {{ status_archived }}</span>
+          <span class="badge bg-label-warning">Студия {{ status_studio_draft }}</span>
         </div>
       </div>
     </div>
   </div>
+</div>
+
+<div class="row g-4 mb-4">
+  {% for s in subsystems %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <div class="text-muted small">{{ s.get_industry_template_display }}</div>
+            <h5 class="mb-1">{{ s.name }}</h5>
+            <code class="small">{{ s.code }}</code>
+          </div>
+          {% if s.status == 'active' %}<span class="badge bg-label-success">{{ s.get_status_display }}</span>
+          {% elif s.status == 'draft' %}<span class="badge bg-label-warning">{{ s.get_status_display }}</span>
+          {% else %}<span class="badge bg-label-secondary">{{ s.get_status_display }}</span>{% endif %}
+        </div>
+        <div class="d-flex flex-wrap gap-3 small text-muted mb-2">
+          <span>{{ s.enabled_module_count }} модулей</span>
+          <span>{{ s.users_count }} пользователей</span>
+          {% if s.config_version %}<span>v{{ s.config_version }}</span>{% endif %}
+        </div>
+        <div class="d-flex flex-wrap gap-1 mb-3">
+          {% if s.board_is_active %}<span class="badge bg-label-primary">Текущий контур</span>{% endif %}
+          {% if s.menu_layout %}<span class="badge bg-label-success">Меню своё</span>{% else %}<span class="badge bg-label-secondary">Меню по умолчанию</span>{% endif %}
+          {% if s.studio_has_draft %}<span class="badge bg-label-warning">Черновик Студии</span>{% endif %}
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-auto">
+          <button type="button" class="btn btn-sm btn-primary sub-open" data-modal-url="{% url 'platform-subsystem-modal' s.pk %}">Карточка</button>
+          <a href="{% url 'platform-subsystem-package' s.pk %}" class="btn btn-sm btn-outline-secondary" title="Конфигурация: меню, права, справочники. Дел и файлов нет">Пакет</a>
+          <a href="{% url 'platform-subsystem-data' s.pk %}" class="btn btn-sm btn-outline-secondary" title="Учётные записи контура и контрольная сумма. Файлы не восстанавливаются">Данные</a>
+          {% if can_change %}
+          <button type="button" class="btn btn-sm btn-outline-secondary sub-open-edit" data-modal-url="{% url 'platform-subsystem-modal' s.pk %}?mode=edit">Изменить</button>
+          {% endif %}
+          {% if s.board_is_active %}
+          <a href="{% url 'platform-studio' %}" class="btn btn-sm btn-outline-primary">Студия</a>
+          <a href="{% url 'platform-studio-menu' %}" class="btn btn-sm btn-outline-primary">Меню</a>
+          {% elif s.board_membership %}
+          <form method="post" action="{% url 'platform-switch-subsystem' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="membership_id" value="{{ s.board_membership.pk }}">
+            <button type="submit" class="btn btn-sm btn-outline-primary">Открыть контур</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12"><div class="alert alert-secondary mb-0">Подсистем пока нет.</div></div>
+  {% endfor %}
 </div>
 
 <div class="card">
@@ -91,10 +148,10 @@
   </div>
 </div>
 
-<div class="modal fade" id="subModal" tabindex="-1">
+<div class="modal fade" id="subCardModal" tabindex="-1">
   <div class="modal-dialog modal-lg"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title">Подсистема</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-    <div class="modal-body" id="subModalBody"></div>
+    <div class="modal-body" id="subCardModalBody"></div>
   </div></div>
 </div>
 {% endblock %}

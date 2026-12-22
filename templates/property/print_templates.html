@@ -1,0 +1,31 @@
+{% extends layout_path %}
+
+{% block title %}Шаблоны печатных форм — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Шаблоны печатных форм</h4>
+    <p class="text-muted mb-0">Шаблон — документ Word с метками <code>{% templatetag openvariable %} метка {% templatetag closevariable %}</code>. Загруженный шаблон проверяется на данных подсистемы и сразу используется при формировании документов; прежние редакции сохраняются.</p>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Форма</th><th>Код</th><th>Редакция</th><th>Последняя замена</th><th class="text-end">Прежних редакций</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><a href="{% url 'property-print-template' r.code %}">{{ r.name }}</a></td>
+          <td class="small text-muted">{{ r.code }}</td>
+          <td>{% if r.customized %}<span class="badge bg-label-primary">заказчика</span>{% else %}<span class="badge bg-label-secondary">встроенная</span>{% endif %}</td>
+          <td class="small text-nowrap">{{ r.changed_at|date:'d.m.Y H:i'|default:'—' }}</td>
+          <td class="text-end">{{ r.revisions }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

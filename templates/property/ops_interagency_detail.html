@@ -1,0 +1,29 @@
+{% extends layout_path %}
+
+{% block title %}{{ packet.title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+  <div><h4 class="mb-1">{{ packet.title }}</h4><p class="text-muted mb-0">{{ packet.get_kind_display }} · {{ packet.get_status_display }}</p></div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-ops-interagency' %}">← К списку</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card h-100"><div class="card-body"><div class="text-muted small">Объект</div>{% if packet.object %}<a href="{% url 'property-object-detail' packet.object_id %}">{{ packet.object.reg_number }}</a>{% else %}—{% endif %}</div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100"><div class="card-body"><div class="text-muted small">Субъект</div>{% if packet.subject %}{{ packet.subject.name }}{% else %}—{% endif %}</div></div>
+  </div>
+</div>
+{% if can_change and packet.status == 'open' %}
+<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="action" value="poll"><button class="btn btn-primary" type="submit">Обновить запросы (ЕГРН/ЕГРЮЛ)</button></form>
+{% endif %}
+<div class="card"><div class="card-header"><h6 class="mb-0">Журнал запросов</h6></div>
+  <ul class="list-group list-group-flush">
+    {% for r in requests %}
+    <li class="list-group-item small"><code>{{ r }}</code></li>
+    {% empty %}<li class="list-group-item text-muted">Запросов пока нет.</li>{% endfor %}
+  </ul>
+</div>
+{% endblock %}

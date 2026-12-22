@@ -1,0 +1,39 @@
+{% extends layout_path %}
+
+{% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{{ contract.tenant.name }} · {{ contract.tenant.get_kind_display }}</div>
+    <h4 class="mb-1">Исковое заявление по договору {{ contract.number }}</h4>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'property-contract-detail' contract.pk %}?tab=claims">← К договору</a>
+</div>
+{% include "property/_messages.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Основной долг сегодня</div><h5 class="mb-0 text-danger">{{ info.debt|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Пени сегодня</div><h5 class="mb-0">{{ info.penalty|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Цена иска</div><h5 class="mb-0">{{ price|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Госпошлина (справочно)</div><h5 class="mb-0">{{ duty.amount|floatformat:2 }}</h5><div class="small text-muted">{{ duty.article }}</div></div></div></div>
+</div>
+<div class="card">
+  <div class="card-body">
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+    <p class="small text-muted">Подсудность по ответчику: {{ court }}. Цена иска, расчёт долга и пени фиксируются на дату расчёта; госпошлина — по ст. 333.19 / 333.21 НК РФ в редакции 259-ФЗ.</p>
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      {% include "property/_field.html" with field=form.on_date col="col-md-3" %}
+      {% include "property/_field.html" with field=form.claim col="col-md-5" %}
+      {% include "property/_field.html" with field=form.lawyer col="col-md-4" %}
+      {% include "property/_field.html" with field=form.court_kind col="col-md-3" %}
+      {% include "property/_field.html" with field=form.court_name col="col-md-5" %}
+      {% include "property/_field.html" with field=form.procedure col="col-md-4" %}
+      {% include "property/_field.html" with field=form.other col="col-md-3" %}
+      {% include "property/_field.html" with field=form.duty_exempt col="col-md-5" %}
+      {% include "property/_field.html" with field=form.penalty_until_paid col="col-md-4" %}
+      <div class="col-12"><button class="btn btn-primary" type="submit">Подготовить иск</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -7,7 +7,7 @@
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <div id="uzhvBulkIds"></div>
     <select name="action" class="form-select form-select-sm uzhv-bulk-action" style="width:auto">
-      <option value="export_csv">Экспорт CSV</option>
+      <option value="export_csv">Экспорт</option>
       {% if can_change %}
       {% if bulk_status_choices %}
       <option value="status">Сменить статус</option>
@@ -25,6 +25,13 @@
       <option value="program">Сменить программу</option>
       {% endif %}
       {% endif %}
+    </select>
+    <select name="fmt" class="form-select form-select-sm" style="width:auto" title="Формат файла">
+      <option value="csv">CSV</option>
+      <option value="xlsx">Excel</option>
+      <option value="docx">Word</option>
+      <option value="pdf">PDF</option>
+      <option value="txt">Текст</option>
     </select>
     {% if can_change and bulk_status_choices %}
     <select name="status" class="form-select form-select-sm uzhv-bulk-status d-none" style="width:auto">

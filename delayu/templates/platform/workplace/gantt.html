@@ -4,10 +4,14 @@
 <a href="?mine={% if filter_mine %}0{% else %}1{% endif %}" class="btn btn-sm btn-outline-primary">
   {% if filter_mine %}Показать все{% else %}Только мои{% endif %}
 </a>
+<a href="{% url 'platform-mind-maps' %}" class="btn btn-sm btn-outline-primary">Карта задач</a>
+{% if can_create %}
+<a href="{% url 'platform-task-create' %}?next=gantt" class="btn btn-sm btn-primary">Новая задача</a>
+{% endif %}
 {% endblock %}
 {% block card_body %}
 {% if not rows %}
-<p class="text-muted">Нет задач с датами начала или срока. Укажите <code>start_date</code> или <code>due_date</code> при редактировании задачи.</p>
+<p class="text-muted">Задач со сроком пока нет. Новая задача создаётся кнопкой выше, срок ставится в строке «Без срока».</p>
 {% else %}
 <div class="table-responsive">
   <table class="table table-sm align-middle">
@@ -18,10 +22,29 @@
         <td>
           <a href="{% url 'platform-task-edit' row.task.pk %}">{{ row.task.title }}</a>
           {% if row.task.case %}<div class="small text-muted">{{ row.task.case.number }}</div>{% endif %}
+          {% if row.task.effort_hours %}<div class="small text-muted">{{ row.task.effort_hours }} ч</div>{% endif %}
+          {% for ref in row.task.references.all %}<a class="small d-block text-truncate" href="{{ ref.url }}" target="_blank" rel="noopener noreferrer">{{ ref.label|default:ref.url }}</a>{% endfor %}
+          {% for item in row.task.attachments.all %}<a class="small d-block text-truncate" href="{{ item.file.url }}" target="_blank" rel="noopener">{{ item.name }}</a>{% endfor %}
         </td>
-        <td>{{ row.start|date:"d.m.Y" }}</td>
-        <td>{{ row.end|date:"d.m.Y" }}</td>
-        <td>{{ row.days }}</td>
+        <td>
+          {% if can_change %}
+          <input form="gantt-{{ row.task.pk }}" type="date" name="start_date" class="form-control form-control-sm" value="{{ row.start|date:'Y-m-d' }}" required>
+          {% else %}{{ row.start|date:"d.m.Y" }}{% endif %}
+        </td>
+        <td>
+          {% if can_change %}
+          <input form="gantt-{{ row.task.pk }}" type="date" name="due_date" class="form-control form-control-sm" value="{{ row.end|date:'Y-m-d' }}" required>
+          {% else %}{{ row.end|date:"d.m.Y" }}{% endif %}
+        </td>
+        <td>
+          {% if can_change %}
+          <form id="gantt-{{ row.task.pk }}" method="post" action="{% url 'platform-gantt-update' row.task.pk %}" class="d-flex gap-1">
+            {% csrf_token %}
+            <input type="number" name="duration_days" class="form-control form-control-sm" min="1" value="{{ row.days }}" style="width:5rem" required>
+            <button class="btn btn-sm btn-outline-primary" type="submit">Сохранить</button>
+          </form>
+          {% else %}{{ row.days }}{% endif %}
+        </td>
         <td>
           <div class="progress" style="height:1.25rem">
             <div class="progress-bar" role="progressbar" style="width:{% widthratio row.days 1 12 %}%; min-width:3rem" title="{{ row.days }} дн.">
@@ -34,6 +57,34 @@
     </tbody>
   </table>
 </div>
-<p class="small text-muted">Этап 2: зависимости задач, критический путь, интерактивное перетаскивание сроков.</p>
+{% endif %}
+{% if undated %}
+<h6 class="mt-4">Без срока</h6>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <tbody>
+      {% for task in undated %}
+      <tr>
+        <td>
+          <a href="{% url 'platform-task-edit' task.pk %}">{{ task.title }}</a>
+          {% if task.effort_hours %}<div class="small text-muted">{{ task.effort_hours }} ч</div>{% endif %}
+          {% for ref in task.references.all %}<a class="small d-block text-truncate" href="{{ ref.url }}" target="_blank" rel="noopener noreferrer">{{ ref.label|default:ref.url }}</a>{% endfor %}
+        </td>
+        <td>
+          {% if can_change %}
+          <form method="post" action="{% url 'platform-gantt-update' task.pk %}" class="d-flex gap-1">
+            {% csrf_token %}
+            <input type="date" name="start_date" class="form-control form-control-sm" required>
+            <input type="date" name="due_date" class="form-control form-control-sm">
+            <input type="number" name="duration_days" class="form-control form-control-sm" min="1" value="1" style="width:5rem" required>
+            <button class="btn btn-sm btn-outline-primary" type="submit">Поставить срок</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endif %}
 {% endblock %}

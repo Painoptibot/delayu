@@ -19,7 +19,7 @@ from delayu.models_uzhv import HousingAppeal, HousingCitizen, HousingQueueCase
 from delayu.services.access import user_can
 from delayu.services.uzhv import next_case_number, register_housing_appeal
 from delayu.services.uzhv_queue import recalculate_housing_queue
-from delayu.views_uzhv import UzhvSubsystemMixin, _can
+from delayu.uzhv.base import UzhvSubsystemMixin, _can
 
 
 def _wizard_ctx(extra=None):
@@ -61,12 +61,6 @@ class UzhvCreateHubView(UzhvSubsystemMixin, ModulePermissionMixin, TemplateView)
                         "icon": "ri-folder-add-line",
                         "url": reverse("uzhv-case-create"),
                     },
-                    {
-                        "title": "МКД",
-                        "desc": "Адрес, кадастр, карта",
-                        "icon": "ri-building-2-line",
-                        "url": reverse("uzhv-building-create"),
-                    },
                 ]
             )
         if ctx["can_m24"]:
@@ -93,7 +87,7 @@ class UzhvCitizenWizardCreateView(UzhvSubsystemMixin, ModulePermissionMixin, Tem
             _wizard_ctx(
                 {
                     "wizard_subtitle": "Шаги: персональные данные → документы → контакты",
-                    "form": kwargs.get("form") or HousingCitizenForm(),
+                    "form": kwargs.get("form") or HousingCitizenForm(subsystem=self.get_subsystem()),
                     "wizard_cancel_url": reverse("uzhv-citizens"),
                 }
             )
@@ -102,7 +96,7 @@ class UzhvCitizenWizardCreateView(UzhvSubsystemMixin, ModulePermissionMixin, Tem
 
     def post(self, request, *args, **kwargs):
         sub = self.get_subsystem()
-        form = HousingCitizenForm(request.POST)
+        form = HousingCitizenForm(request.POST, subsystem=sub)
         if form.is_valid():
             obj = form.save(commit=False)
             obj.subsystem = sub
@@ -166,7 +160,7 @@ class UzhvCaseWizardCreateView(UzhvSubsystemMixin, ModulePermissionMixin, Templa
 
 
 class UzhvAppealWizardCreateView(UzhvSubsystemMixin, ModulePermissionMixin, TemplateView):
-    module_code = "M24"
+    module_code = "U02"
     template_name = "platform/uzhv/wizard_appeal.html"
     page_title = "Регистрация обращения"
     required_action = "create"
@@ -238,6 +232,7 @@ class UzhvBuildingWizardCreateView(UzhvSubsystemMixin, ModulePermissionMixin, Te
     def post(self, request, *args, **kwargs):
         sub = self.get_subsystem()
         form = MunicipalBuildingForm(request.POST)
+        form.instance.subsystem = sub
         if form.is_valid():
             building = form.save(commit=False)
             building.subsystem = sub

@@ -1,0 +1,1803 @@
+{% extends "platform/_page.html" %}
+{% block title %}{{ mind_map.title }}{% endblock %}
+{% block header_actions %}
+<a class="btn btn-sm btn-outline-secondary" href="{% url 'platform-mind-maps' %}">Все карты</a>
+<a class="btn btn-sm btn-outline-primary" href="{% url 'platform-gantt' %}">Гант</a>
+{% endblock %}
+{% block card_body %}
+{{ payload|json_script:"mind-data" }}
+<style>
+  .mind-wrap { display: grid; grid-template-columns: 1fr 236px; gap: 8px; min-height: 70vh; }
+  .mind-stage { position: relative; min-width: 0; display: flex; align-items: stretch; gap: 8px; }
+  .mind-scroll { overflow: auto; flex: 1; min-width: 0; border: 1px solid #d9e0ea; border-radius: 12px; background: #f7f8fb; height: calc(100vh - 188px); min-height: 560px; }
+  .mind-board { position: relative; background-image: radial-gradient(#d5dbe6 1px, transparent 1px); background-size: 22px 22px; transform-origin: 0 0; }
+  .mind-tools { position: relative; z-index: 5; display: flex; flex: none; flex-direction: column; gap: 2px; width: 148px; height: calc(100vh - 188px); max-height: calc(100vh - 188px); overflow: auto; padding: 6px; background: #fff; border: 1px solid #d9e0ea; border-radius: 12px; }
+  .mind-tools button { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; padding: 5px 8px; border: 0; border-radius: 8px; background: transparent; color: #243044; font-size: 13px; line-height: 1.2; text-align: left; }
+  .mind-tools button i { width: 16px; height: 16px; flex: none; }
+  .mind-tools button:hover, .mind-tools button.is-on { background: #e7eef6; color: #1d4e89; }
+  .mind-tools hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid #e4e9f0; }
+  .mind-sheet { position: absolute; z-index: 6; left: 164px; top: 0; width: 280px; max-height: calc(100% - 12px); overflow: auto; padding: 12px; background: #fff; border: 1px solid #d9e0ea; border-radius: 12px; box-shadow: 0 12px 32px rgba(16,24,40,.14); }
+  .mind-board.has-sheet { background-color: #fff; }
+  .mind-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .mind-wires [data-link-hit] { pointer-events: stroke; cursor: grab; }
+  .mind-port { position: absolute; z-index: 5; width: 12px; height: 12px; margin: -6px 0 0 -6px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #c05621; box-shadow: 0 0 0 1px #c05621; cursor: grab; touch-action: none; }
+  .mind-port.is-target { background: #fff; }
+  .mind-port[data-kind="blocks"] { background: #b42318; box-shadow: 0 0 0 1px #b42318; }
+  .mind-port.is-target[data-kind="blocks"] { background: #fff; }
+  .mind-node { --mind: #3b6ea5; --mind-soft: #f4f8fc; position: absolute; width: max-content; min-width: 112px; max-width: 248px; padding: 10px 12px 10px 16px; border: 1px solid #e1e7ef; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 18px rgba(16, 24, 40, .05); color: #172033; font: inherit; line-height: 1.35; cursor: grab; text-align: left; user-select: none; touch-action: none; }
+  .mind-node::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--mind); }
+  .mind-node.is-dragging { cursor: grabbing; z-index: 4; box-shadow: 0 14px 28px rgba(16, 24, 40, .16); }
+  .mind-scroll.is-hand { cursor: grab; touch-action: none; }
+  .mind-scroll.is-hand .mind-node { cursor: grab; }
+  .mind-scroll.is-panning, .mind-scroll.is-panning .mind-node { cursor: grabbing; }
+  .mind-node .mind-kind { display: block; margin: -6px 0 8px -6px; font-size: 8px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mind); line-height: 1; }
+  .mind-node strong { display: block; font-size: 14px; font-weight: 650; line-height: 1.3; }
+  .mind-node .mind-body { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin-top: 5px; font-size: 12px; line-height: 1.4; color: #4b5b70; white-space: pre-wrap; }
+  .mind-node .mind-foot { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .mind-node .mind-chip { max-width: 100%; padding: 1px 6px; border-radius: 99px; background: #eef3f8; color: #3d4d63; font-size: 10px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mind-node .mind-chip.is-hot { background: #fde8e6; color: #9b2c20; }
+  .mind-node.is-selected { outline: 2px solid #1d4e89; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(29, 78, 137, .12); }
+  .mind-marquee { position: absolute; z-index: 7; border: 1px solid #1d4e89; background: rgba(29, 78, 137, .12); pointer-events: none; }
+  .mind-node[data-shape="hub"] { border-radius: 999px; border-width: 2px; border-color: var(--mind); background: var(--mind-soft); padding: 12px 18px; }
+  .mind-node[data-shape="hub"]::before { display: none; }
+  .mind-node[data-shape="note"] { border-radius: 4px; background: #fffdf8; border-color: #eadfc8; }
+  .mind-node[data-color="green"] { --mind: #2f7d4a; --mind-soft: #f3faf5; }
+  .mind-node[data-color="amber"] { --mind: #b7791f; --mind-soft: #fff8eb; }
+  .mind-node[data-color="violet"] { --mind: #6b46c1; --mind-soft: #f7f3fc; }
+  .mind-node[data-color="slate"] { --mind: #52606d; --mind-soft: #f4f6f8; }
+  .mind-node[data-kind="milestone"] { border-style: dashed; border-color: var(--mind); }
+  .mind-node[data-kind="callout"] { border-radius: 14px 14px 14px 4px; }
+  .mind-node[data-kind="summary"] { border-width: 2px; border-color: var(--mind); }
+  .mind-node[data-floating="1"] { box-shadow: 0 8px 20px rgba(16, 24, 40, .1); }
+  .mind-node[data-kind="project"] strong { font-weight: 700; }
+  .mind-fold { position: absolute; right: -12px; top: 50%; z-index: 6; width: 22px; height: 22px; margin-top: -11px; border: 1px solid var(--mind); border-radius: 50%; background: #fff; color: var(--mind); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; cursor: pointer; }
+  .mind-node.is-folded { border-style: dashed; }
+  .mind-menu { position: fixed; z-index: 40; min-width: 220px; padding: 4px; background: #fff; border: 1px solid #d9e0ea; border-radius: 10px; box-shadow: 0 10px 28px rgba(16, 24, 40, .14); }
+  .mind-menu button { display: block; width: 100%; border: 0; background: transparent; text-align: left; padding: 6px 10px; border-radius: 7px; font-size: 13px; }
+  .mind-menu button:hover, .mind-menu button.is-on { background: #e7eef6; color: #1d4e89; }
+  .mind-link-menu .mind-menu-sub.is-open > .mind-menu-pop { display: block; }
+  @keyframes mind-flow { to { stroke-dashoffset: -28; } }
+  @keyframes mind-pulse { 50% { stroke-opacity: .25; } }
+  .mind-wires path.is-flow { animation: mind-flow .8s linear infinite; }
+  .mind-wires path.is-pulse { animation: mind-pulse 1.2s ease-in-out infinite; }
+  .mind-menu-sub { position: relative; }
+  .mind-menu-sub > button::after { content: "›"; float: right; color: #5c6b80; }
+  .mind-menu-pop { display: none; position: absolute; left: calc(100% - 4px); top: 0; min-width: 210px; padding: 4px; background: #fff; border: 1px solid #d9e0ea; border-radius: 10px; box-shadow: 0 10px 28px rgba(16, 24, 40, .14); }
+  .mind-menu-sub:hover .mind-menu-pop, .mind-menu-sub:focus-within .mind-menu-pop { display: block; }
+  .mind-menu-label { padding: 8px 10px 2px; font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #7b8794; }
+  .mind-edit { position: fixed; z-index: 35; width: 260px; padding: 10px; background: #fff; border: 1px solid #d9e0ea; border-radius: 12px; box-shadow: 0 12px 28px rgba(16, 24, 40, .16); }
+  .mind-edit label { display: block; margin-bottom: 2px; font-size: 12px; color: #5c6b80; }
+  .mind-node .mind-bar { height: 4px; margin-top: 8px; background: #e6ebf2; border-radius: 99px; overflow: hidden; }
+  .mind-node .mind-bar span { display: block; height: 100%; background: var(--mind); border-radius: 99px; }
+  .mind-side { height: calc(100vh - 188px); overflow: auto; min-height: 0; padding: 8px 10px; }
+  .mind-side label { display: block; margin-bottom: 1px; font-size: 11px; color: #5c6b80; }
+  .mind-side .form-control, .mind-side .form-select { margin-bottom: 6px; }
+  .mind-side .btn { width: 100%; white-space: normal; line-height: 1.25; }
+  .mind-side .mind-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .mind-side .mind-actions .btn { margin: 0; }
+  .mind-add { display: grid; gap: 4px; margin-bottom: 8px; }
+  .mind-side .mind-section { margin: 8px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #7b8794; }
+  .mind-color-select { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+  .mind-swatches { display: flex; gap: 6px; margin: -4px 0 8px; }
+  .mind-swatches button { width: 28px; height: 28px; border: 2px solid transparent; border-radius: 8px; padding: 0; }
+  .mind-swatches button.is-on { border-color: #1d4e89; box-shadow: inset 0 0 0 2px #fff; }
+  .mind-swatches button[data-color="blue"] { background: #3b6ea5; }
+  .mind-swatches button[data-color="green"] { background: #2f7d4a; }
+  .mind-swatches button[data-color="amber"] { background: #b7791f; }
+  .mind-swatches button[data-color="violet"] { background: #6b46c1; }
+  .mind-swatches button[data-color="slate"] { background: #52606d; }
+  @media (max-width: 900px) { .mind-wrap { grid-template-columns: 1fr; } .mind-stage { flex-direction: column; } .mind-tools { width: 100%; height: auto; max-height: 168px; flex-direction: row; flex-wrap: wrap; } .mind-scroll { height: 60vh; } .mind-side { height: auto; max-height: 70vh; } }
+</style>
+{% csrf_token %}
+{% if mind_map.note %}<p class="text-muted small mb-2">{{ mind_map.note }}</p>{% endif %}
+<nav id="mind-menu" class="mind-menu" hidden>
+  <div class="mind-menu-label" data-need="node">Этот блок</div>
+  <button type="button" data-act="rename" data-need="node">Переименовать</button>
+  <button type="button" data-act="edit" data-need="node">Редактировать текст</button>
+  <button type="button" data-act="delete" data-need="node">Удалить этот блок</button>
+  <div class="mind-menu-label">Добавить</div>
+  <button type="button" data-act="subtopic" data-need="node">Добавить подзадачу внутрь</button>
+  <button type="button" data-act="topic" data-need="node">Добавить задачу рядом</button>
+  <button type="button" data-act="before" data-need="placed">Добавить задачу выше</button>
+  <button type="button" data-act="parent" data-need="node">Вставить задачу-родителя</button>
+  <button type="button" data-act="float">Добавить свободную тему</button>
+  <button type="button" data-act="note">Добавить заметку</button>
+  <button type="button" data-act="callout" data-need="node">Добавить выноску</button>
+  <button type="button" data-act="summary" data-need="node">Добавить сводку</button>
+  <button type="button" data-act="milestone">Добавить контрольный срок</button>
+  <button type="button" data-act="checkpoint" data-need="node">Добавить контрольную точку</button>
+  <button type="button" data-act="label" data-need="node">Поставить метку</button>
+  <button type="button" data-act="boundary" data-need="node">Обвести ветку рамкой</button>
+  <button type="button" data-act="fold" data-need="node">Скрыть связанные блоки</button>
+  <div class="mind-menu-sub" data-need="node">
+    <button type="button">Связать с другой задачей</button>
+    <div class="mind-menu-pop">
+      <button type="button" data-act="link" data-kind="depends">Эта зависит от следующей</button>
+      <button type="button" data-act="link" data-kind="blocks">Эта блокирует следующую</button>
+      <button type="button" data-act="link" data-kind="relates">Просто связать</button>
+    </div>
+  </div>
+  <button type="button" data-act="gantt" data-need="node">Создать запись в Ганте и Канбане</button>
+</nav>
+<nav id="mind-link-menu" class="mind-menu mind-link-menu" hidden>
+  <div class="mind-menu-label">Связь</div>
+  <div class="mind-menu-sub">
+    <button type="button">Размер</button>
+    <div class="mind-menu-pop">
+      <button type="button" data-style="width" data-value="1">Тонкая</button>
+      <button type="button" data-style="width" data-value="2">Обычная</button>
+      <button type="button" data-style="width" data-value="4">Жирная</button>
+    </div>
+  </div>
+  <div class="mind-menu-sub">
+    <button type="button">Положение</button>
+    <div class="mind-menu-pop">
+      <button type="button" data-style="bend" data-value="24">Ближе к блокам</button>
+      <button type="button" data-style="bend" data-value="48">Обычное</button>
+      <button type="button" data-style="bend" data-value="90">Дальше от блоков</button>
+    </div>
+  </div>
+  <div class="mind-menu-sub">
+    <button type="button">Цвет</button>
+    <div class="mind-menu-pop">
+      <button type="button" data-style="color" data-value="">Как у типа связи</button>
+      <button type="button" data-style="color" data-value="orange">Оранжевый</button>
+      <button type="button" data-style="color" data-value="red">Красный</button>
+      <button type="button" data-style="color" data-value="blue">Синий</button>
+      <button type="button" data-style="color" data-value="green">Зелёный</button>
+      <button type="button" data-style="color" data-value="amber">Янтарный</button>
+      <button type="button" data-style="color" data-value="violet">Фиолетовый</button>
+      <button type="button" data-style="color" data-value="slate">Серый</button>
+    </div>
+  </div>
+  <div class="mind-menu-sub">
+    <button type="button">Вид</button>
+    <div class="mind-menu-pop">
+      <button type="button" data-style="pattern" data-value="solid">Сплошная</button>
+      <button type="button" data-style="pattern" data-value="dashed">Пунктир</button>
+      <button type="button" data-style="pattern" data-value="dotted">Точки</button>
+    </div>
+  </div>
+  <div class="mind-menu-sub">
+    <button type="button">Анимация</button>
+    <div class="mind-menu-pop">
+      <button type="button" data-style="motion" data-value="">Без анимации</button>
+      <button type="button" data-style="motion" data-value="flow">Бегущий пунктир</button>
+      <button type="button" data-style="motion" data-value="pulse">Пульс</button>
+    </div>
+  </div>
+  <div class="mind-menu-sub">
+    <button type="button">Исполнение</button>
+    <div class="mind-menu-pop">
+      <button type="button" data-style="route" data-value="curve">Дуга</button>
+      <button type="button" data-style="route" data-value="straight">Прямая</button>
+      <button type="button" data-style="route" data-value="elbow">Угол</button>
+    </div>
+  </div>
+  <button type="button" data-style="remove">Снять связь</button>
+</nav>
+<div id="mind-edit" class="mind-edit" hidden>
+  <label for="mind-edit-title">Название</label>
+  <input class="form-control form-control-sm mb-2" id="mind-edit-title" maxlength="255">
+  <label for="mind-edit-body">Текст</label>
+  <textarea class="form-control form-control-sm mb-2" id="mind-edit-body" rows="4"></textarea>
+  <button class="btn btn-sm btn-primary" type="button" id="mind-edit-save">Сохранить</button>
+</div>
+<div class="mind-wrap">
+  <div class="mind-stage">
+    {% if can_edit %}
+    <div class="mind-tools" id="mind-tools">
+      <button type="button" id="mind-tool-select" class="is-on" title="Выбор блока"><i class="ri ri-cursor-line"></i><span>Выбор</span></button>
+      <button type="button" id="mind-tool-hand" title="Двигать лист"><i class="ri ri-hand"></i><span>Лист</span></button>
+      <hr>
+      <button type="button" id="mind-add-task" title="Добавить задачу"><i class="ri ri-add-line"></i><span>Задача</span></button>
+      <button type="button" id="mind-add-sub" title="Добавить подзадачу"><i class="ri ri-node-tree"></i><span>Подзадача</span></button>
+      <button type="button" id="mind-add-mile" title="Контрольный срок"><i class="ri ri-flag-line"></i><span>Срок</span></button>
+      <button type="button" id="mind-add-note" title="Добавить заметку"><i class="ri ri-sticky-note-line"></i><span>Заметка</span></button>
+      <button type="button" id="mind-add-callout" title="Добавить выноску"><i class="ri ri-chat-1-line"></i><span>Выноска</span></button>
+      <button type="button" id="mind-add-summary" title="Добавить сводку"><i class="ri ri-braces-line"></i><span>Сводка</span></button>
+      <button type="button" id="mind-add-float" title="Свободная тема вне дерева"><i class="ri ri-drag-move-2-line"></i><span>Свободная</span></button>
+      <button type="button" id="mind-link-mode" title="Связать с другой задачей"><i class="ri ri-link"></i><span>Связь</span></button>
+      <hr>
+      <button type="button" id="mind-duplicate" title="Дублировать ветку"><i class="ri ri-file-copy-line"></i><span>Копия</span></button>
+      <button type="button" id="mind-boundary" title="Рамка вокруг ветки"><i class="ri ri-shape-line"></i><span>Рамка</span></button>
+      <button type="button" id="mind-align" title="Выровнять ветку"><i class="ri ri-align-left"></i><span>Выровнять</span></button>
+      <button type="button" id="mind-snap" title="Ставить на сетку"><i class="ri ri-grid-line"></i><span>Сетка</span></button>
+      <hr>
+      <button type="button" id="mind-zoom-out" title="Мельче"><i class="ri ri-subtract-line"></i><span>Мельче</span></button>
+      <button type="button" id="mind-zoom-label" title="Обычный масштаб">100%</button>
+      <button type="button" id="mind-zoom-in" title="Крупнее"><i class="ri ri-add-line"></i><span>Крупнее</span></button>
+      <button type="button" id="mind-fit" title="Показать весь лист"><i class="ri ri-fullscreen-line"></i><span>Весь лист</span></button>
+      <hr>
+      <button type="button" id="mind-project-open" title="Название, сроки и фон проекта"><i class="ri ri-settings-3-line"></i><span>Проект</span></button>
+    </div>
+    <div class="mind-sheet" id="mind-project" hidden>
+      <form method="post" class="mb-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="rename">
+        <label class="form-label small mb-0" for="project-title">Проект</label>
+        <input class="form-control form-control-sm mb-2" id="project-title" name="title" value="{{ mind_map.title }}">
+        <label class="form-label small mb-0" for="project-status">Статус</label>
+        <select class="form-select form-select-sm mb-2" id="project-status" name="status">
+          {% for code, label in mind_map.Status.choices %}
+          <option value="{{ code }}" {% if mind_map.status == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <label class="form-label small mb-0" for="project-start">Начало</label>
+        <input class="form-control form-control-sm mb-2" id="project-start" type="date" name="start_on" value="{{ mind_map.start_on|date:'Y-m-d' }}">
+        <label class="form-label small mb-0" for="project-due">Срок</label>
+        <input class="form-control form-control-sm mb-2" id="project-due" type="date" name="due_on" value="{{ mind_map.due_on|date:'Y-m-d' }}">
+        <button class="btn btn-sm btn-outline-primary" type="submit">Сохранить проект</button>
+      </form>
+      <form method="post" enctype="multipart/form-data" class="mb-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="background">
+        <label class="form-label small mb-0" for="project-sheet">Фон листа</label>
+        <input class="form-control form-control-sm mb-2" id="project-sheet" type="file" name="background" accept="image/*,.pdf">
+        <button class="btn btn-sm btn-outline-secondary" type="submit">Положить фон</button>
+      </form>
+      <form method="post" onsubmit="return confirm('Удалить проект и все задачи на карте?')">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete_project">
+        <button class="btn btn-sm btn-outline-danger" type="submit">Удалить проект</button>
+      </form>
+    </div>
+    {% endif %}
+    <div class="mind-scroll" id="mind-scroll">
+      <div id="mind-scaler">
+        <div class="mind-board {% if mind_map.background %}has-sheet{% endif %}" id="mind-board" {% if mind_map.background %}style="background-image:url('{{ mind_map.background.url }}'); background-size:contain; background-repeat:no-repeat;"{% endif %}>
+          <svg class="mind-wires" id="mind-wires"></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="mind-side border rounded" id="mind-side">
+    <p class="text-muted mb-0" id="mind-empty">Выберите узел на карте.</p>
+    <form id="mind-form" hidden>
+      <label for="mind-kind">Вид</label>
+      <select class="form-select form-select-sm mb-2" id="mind-kind">
+        <option value="project">Проект</option>
+        <option value="task">Задача</option>
+        <option value="subtask">Подзадача</option>
+        <option value="milestone">Контрольный срок</option>
+        <option value="note">Заметка</option>
+        <option value="callout">Выноска</option>
+        <option value="summary">Сводка</option>
+      </select>
+      <label for="mind-tag">Метка</label>
+      <input class="form-control form-control-sm mb-2" id="mind-tag" maxlength="64">
+      <label for="mind-title">Название</label>
+      <input class="form-control form-control-sm mb-2" id="mind-title">
+      <label for="mind-body">Текст</label>
+      <textarea class="form-control form-control-sm" id="mind-body" rows="2"></textarea>
+      <div class="d-flex gap-2">
+        <div class="flex-grow-1">
+          <label for="mind-start">Начало</label>
+          <input class="form-control form-control-sm mb-2" id="mind-start" type="date">
+        </div>
+        <div class="flex-grow-1">
+          <label for="mind-due">Срок</label>
+          <input class="form-control form-control-sm mb-2" id="mind-due" type="date">
+        </div>
+      </div>
+      <label for="mind-effort">Время решения, ч</label>
+      <input class="form-control form-control-sm mb-2" id="mind-effort" type="number" min="1" max="999" placeholder="Часы">
+      <div class="mind-section">Ссылки</div>
+      <div id="mind-urls"></div>
+      <div class="mind-add">
+        <input class="form-control form-control-sm" id="mind-url" placeholder="https://">
+        <input class="form-control form-control-sm" id="mind-url-label" placeholder="Репозиторий" maxlength="120">
+        <button class="btn btn-sm btn-outline-primary" type="button" id="mind-add-url">Добавить ссылку</button>
+      </div>
+      <div class="mind-section">Файлы</div>
+      <div id="mind-files"></div>
+      <div class="mind-add">
+        <input class="form-control form-control-sm" id="mind-file" type="file">
+        <button class="btn btn-sm btn-outline-primary" type="button" id="mind-add-file">Добавить файл</button>
+      </div>
+      <div class="d-flex gap-2">
+        <div class="flex-grow-1">
+          <label for="mind-priority">Приоритет</label>
+          <select class="form-select form-select-sm mb-2" id="mind-priority">
+            <option value="1">Высокий</option>
+            <option value="2">Обычный</option>
+            <option value="3">Низкий</option>
+          </select>
+        </div>
+        <div class="flex-grow-1">
+          <label for="mind-progress">Готовность, %</label>
+          <input class="form-control form-control-sm mb-2" id="mind-progress" type="number" min="0" max="100">
+        </div>
+      </div>
+      <label for="mind-shape">Форма</label>
+      <select class="form-select form-select-sm mb-2" id="mind-shape">
+        <option value="branch">Ветка</option>
+        <option value="note">Заметка</option>
+        <option value="hub">Узел</option>
+      </select>
+      <label for="mind-color">Цвет</label>
+      <div class="mind-swatches" id="mind-colors">
+        <button type="button" data-color="blue" title="Синий"></button>
+        <button type="button" data-color="green" title="Зелёный"></button>
+        <button type="button" data-color="amber" title="Янтарный"></button>
+        <button type="button" data-color="violet" title="Фиолетовый"></button>
+        <button type="button" data-color="slate" title="Серый"></button>
+      </div>
+      <select class="form-select form-select-sm mind-color-select" id="mind-color">
+        <option value="blue">Синий</option>
+        <option value="green">Зелёный</option>
+        <option value="amber">Янтарный</option>
+        <option value="violet">Фиолетовый</option>
+        <option value="slate">Серый</option>
+      </select>
+      <div class="mind-actions">
+        <button class="btn btn-sm btn-primary" type="submit">Сохранить</button>
+        <button class="btn btn-sm btn-outline-danger" type="button" id="mind-delete">Удалить</button>
+      </div>
+      <p class="small text-danger mb-2" id="mind-error"></p>
+      <div class="mind-section">Контрольные точки</div>
+      <div id="mind-points"></div>
+      <div class="mind-add">
+        <input class="form-control form-control-sm" id="mind-point-title" placeholder="Точка">
+        <input class="form-control form-control-sm" id="mind-point-date" type="date">
+        <button class="btn btn-sm btn-outline-primary" type="button" id="mind-add-point">Добавить точку</button>
+      </div>
+      <div class="mind-section">Связи</div>
+      <select class="form-select form-select-sm" id="mind-link-kind">
+        <option value="depends">Эта зависит от следующей</option>
+        <option value="blocks">Эта блокирует следующую</option>
+        <option value="relates">Просто связать</option>
+      </select>
+      <div id="mind-rels" class="mb-2"></div>
+      <div class="mind-section">Привязки</div>
+      <div id="mind-links"></div>
+      <label for="mind-task">Задача Ганта</label>
+      <select class="form-select form-select-sm" id="mind-task"></select>
+      <button class="btn btn-sm btn-outline-primary" type="button" id="mind-bind-task">Привязать задачу</button>
+      <button class="btn btn-sm btn-outline-primary" type="button" id="mind-create-task">Запись в Ганте и Канбане</button>
+      <label for="mind-module">Модуль</label>
+      <select class="form-select form-select-sm" id="mind-module"></select>
+      <button class="btn btn-sm btn-outline-primary" type="button" id="mind-bind-module">Привязать модуль</button>
+      <label for="mind-nsi">Справочник</label>
+      <select class="form-select form-select-sm" id="mind-nsi"></select>
+      <button class="btn btn-sm btn-outline-primary" type="button" id="mind-bind-nsi">Привязать справочник</button>
+    </form>
+  </aside>
+</div>
+<script>
+(function () {
+  const data = JSON.parse(document.getElementById("mind-data").textContent);
+  const board = document.getElementById("mind-board");
+  const wires = document.getElementById("mind-wires");
+  const form = document.getElementById("mind-form");
+  const empty = document.getElementById("mind-empty");
+  const errorBox = document.getElementById("mind-error");
+  const scaler = document.getElementById("mind-scaler");
+  const scroll = document.getElementById("mind-scroll");
+  let state = data;
+  let selected = null;
+  let selection = [];
+  let linkMode = false;
+  let scale = 1;
+  let sheetPadX = 0;
+  let sheetPadY = 0;
+  let sheetPlaced = false;
+  let snap = false;
+  let tool = "select";
+  let boxes = {};
+  const kinds = {project: "Проект", task: "Задача", subtask: "Подзадача", milestone: "Срок", note: "Заметка", callout: "Выноска", summary: "Сводка"};
+  const menu = document.getElementById("mind-menu");
+  let menuPoint = {x: 80, y: 80};
+  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+
+  function fillSelect(id, rows, valueKey, labelKey, placeholder) {
+    const select = document.getElementById(id);
+    select.innerHTML = "";
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = placeholder;
+    select.appendChild(blank);
+    rows.forEach(function (row) {
+      const option = document.createElement("option");
+      option.value = row[valueKey];
+      option.textContent = row[labelKey];
+      select.appendChild(option);
+    });
+  }
+
+  function resize() {
+    let width = 1200;
+    let height = 800;
+    state.nodes.forEach(function (node) {
+      if (foldedAway[node.id]) return;
+      width = Math.max(width, node.x + 320);
+      height = Math.max(height, node.y + 220);
+    });
+    sheetPadX = Math.max(320, scroll.clientWidth || 320);
+    sheetPadY = Math.max(320, scroll.clientHeight || 320);
+    board.style.width = width + "px";
+    board.style.height = height + "px";
+    board.style.marginLeft = sheetPadX + "px";
+    board.style.marginTop = sheetPadY + "px";
+    wires.setAttribute("width", width);
+    wires.setAttribute("height", height);
+    board.style.transform = "scale(" + scale + ")";
+    scaler.style.width = Math.ceil(width * scale + sheetPadX * 2) + "px";
+    scaler.style.height = Math.ceil(height * scale + sheetPadY * 2) + "px";
+    if (!sheetPlaced) {
+      scroll.scrollLeft = sheetPadX;
+      scroll.scrollTop = sheetPadY;
+      sheetPlaced = true;
+    }
+  }
+
+  let foldedAway = {};
+  function linkedAway(id) {
+    const away = {};
+    const skip = {};
+    skip[id] = true;
+    let current = state.nodes.find(function (item) { return item.id === id; });
+    let guard = 0;
+    while (current && current.parent && guard < 40) {
+      skip[current.parent] = true;
+      current = state.nodes.find(function (item) { return item.id === current.parent; });
+      guard += 1;
+    }
+    function walk(from, seen) {
+      if (seen[from]) return;
+      seen[from] = true;
+      state.nodes.forEach(function (node) {
+        if (node.parent === from && !away[node.id] && !skip[node.id]) {
+          away[node.id] = true;
+          walk(node.id, seen);
+        }
+      });
+      (state.links || []).forEach(function (link) {
+        if (link.source === from && !away[link.target] && !skip[link.target]) {
+          away[link.target] = true;
+          walk(link.target, seen);
+        }
+      });
+    }
+    walk(id, {});
+    return away;
+  }
+  function refreshFold() {
+    foldedAway = {};
+    state.nodes.forEach(function (node) {
+      if (!node.folded) return;
+      const away = linkedAway(node.id);
+      Object.keys(away).forEach(function (key) { foldedAway[key] = true; });
+    });
+  }
+  function toggleFold(node) {
+    const next = !node.folded;
+    node.folded = next;
+    refreshFold();
+    draw();
+    if (!state.can_edit) return;
+    send({action: "update", id: node.id, folded: next}).then(function () {
+      if (!errorBox.textContent) return;
+      node.folded = !next;
+      refreshFold();
+      draw();
+    });
+  }
+  function draw() {
+    refreshFold();
+    board.querySelectorAll(".mind-node").forEach(function (item) { item.remove(); });
+    wires.innerHTML = "";
+    resize();
+    boxes = {};
+    state.nodes.forEach(function (node) {
+      if (foldedAway[node.id]) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mind-node" + (selection.indexOf(node.id) !== -1 ? " is-selected" : "");
+      button.dataset.id = node.id;
+      button.dataset.shape = node.shape;
+      button.dataset.color = node.color;
+      button.dataset.kind = node.kind || "task";
+      button.dataset.floating = node.floating ? "1" : "0";
+      if (node.folded) button.classList.add("is-folded");
+      button.style.left = node.x + "px";
+      button.style.top = node.y + "px";
+      const kind = document.createElement("span");
+      kind.className = "mind-kind";
+      kind.textContent = kinds[node.kind] || "";
+      button.appendChild(kind);
+      const title = document.createElement("strong");
+      title.textContent = node.title;
+      button.appendChild(title);
+      if (node.body) {
+        const body = document.createElement("span");
+        body.className = "mind-body";
+        body.textContent = node.body;
+        button.appendChild(body);
+      }
+      const chips = [];
+      if (node.tag) chips.push(node.tag);
+      const dates = [node.start_on, node.due_on].filter(Boolean).map(function (value) {
+        return value.split("-").reverse().join(".");
+      });
+      if (dates.length) chips.push(dates.join(" – "));
+      if (node.effort_hours) chips.push(node.effort_hours + " ч");
+      (node.urls || []).forEach(function (item) { chips.push(item.label || item.url); });
+      (node.files || []).forEach(function (item) { chips.push(item.name); });
+      if (node.priority === 1) chips.push("Высокий");
+      if (node.priority === 3) chips.push("Низкий");
+      (node.checkpoints || []).forEach(function (point) {
+        chips.push((point.done ? "✓ " : "○ ") + point.title + " " + point.due_on.split("-").reverse().join("."));
+      });
+      if (node.bindings.length) chips.push(node.bindings.map(function (item) { return item.label; }).join(" · "));
+      if (chips.length) {
+        const foot = document.createElement("span");
+        foot.className = "mind-foot";
+        chips.forEach(function (text) {
+          const chip = document.createElement("span");
+          chip.className = "mind-chip" + (text === "Высокий" ? " is-hot" : "");
+          chip.textContent = text;
+          foot.appendChild(chip);
+        });
+        button.appendChild(foot);
+      }
+      if (node.progress) {
+        const bar = document.createElement("div");
+        bar.className = "mind-bar";
+        const fill = document.createElement("span");
+        fill.style.width = Math.min(100, node.progress) + "%";
+        bar.appendChild(fill);
+        button.appendChild(bar);
+      }
+      const away = linkedAway(node.id);
+      const awayCount = Object.keys(away).length;
+      if (awayCount) {
+        const fold = document.createElement("span");
+        fold.className = "mind-fold";
+        fold.textContent = node.folded ? String(awayCount) : "–";
+        fold.title = node.folded ? "Показать связанные блоки" : "Скрыть связанные блоки";
+        fold.addEventListener("pointerdown", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+        });
+        fold.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleFold(node);
+        });
+        button.appendChild(fold);
+      }
+      button.addEventListener("pointerdown", startDrag);
+      button.addEventListener("click", function (event) {
+        if (button.dataset.dragged === "1") {
+          button.dataset.dragged = "";
+          event.preventDefault();
+          return;
+        }
+        if (event.detail > 1) return;
+        editorWants = false;
+        choose(node.id, null, true);
+      });
+      button.addEventListener("dblclick", function (event) {
+        event.preventDefault();
+        if (button.dataset.dragged === "1") {
+          button.dataset.dragged = "";
+          return;
+        }
+        choose(node.id, "title");
+      });
+      button.addEventListener("contextmenu", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        openMenu(event, node.id);
+      });
+      board.appendChild(button);
+      boxes[node.id] = button;
+    });
+    paintWires();
+  }
+
+  function treeLink(node) {
+    return {
+      tree: node.id,
+      id: "tree-" + node.id,
+      source: node.parent,
+      target: node.id,
+      kind: "tree",
+      source_side: node.edge_source_side || "",
+      source_at: node.edge_source_at == null ? 0.5 : node.edge_source_at,
+      target_side: node.edge_target_side || "",
+      target_at: node.edge_target_at == null ? 0.5 : node.edge_target_at,
+      width: node.edge_width || 2,
+      bend: node.edge_bend || 48,
+      color: node.edge_color || "",
+      pattern: node.edge_pattern || "solid",
+      motion: node.edge_motion || "",
+      route: node.edge_route || "tree"
+    };
+  }
+  function paintWires() {
+    wires.innerHTML = "";
+    board.querySelectorAll(".mind-port").forEach(function (port) { port.remove(); });
+    state.nodes.forEach(function (node) {
+      if (node.parent && boxes[node.parent] && boxes[node.id]) paintEditableLink(treeLink(node));
+    });
+    (state.links || []).forEach(paintEditableLink);
+    state.nodes.filter(function (node) { return node.framed; }).forEach(function (node) {
+      const group = [node].concat(subtree(node.id));
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = 0;
+      let maxY = 0;
+      group.forEach(function (item) {
+        const box = boxes[item.id];
+        if (!box) return;
+        minX = Math.min(minX, box.offsetLeft);
+        minY = Math.min(minY, box.offsetTop);
+        maxX = Math.max(maxX, box.offsetLeft + box.offsetWidth);
+        maxY = Math.max(maxY, box.offsetTop + box.offsetHeight);
+      });
+      if (!isFinite(minX)) return;
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", minX - 16);
+      rect.setAttribute("y", minY - 14);
+      rect.setAttribute("width", maxX - minX + 32);
+      rect.setAttribute("height", maxY - minY + 28);
+      rect.setAttribute("rx", "18");
+      rect.setAttribute("fill", "rgba(59, 110, 165, .06)");
+      rect.setAttribute("stroke", "#3b6ea5");
+      rect.setAttribute("stroke-width", "1.5");
+      wires.insertBefore(rect, wires.firstChild);
+    });
+  }
+
+  function paintEditableLink(link) {
+    if (!boxes[link.source] || !boxes[link.target]) return;
+    const ends = linkEnds(link);
+    const d = linkCurve(ends, link);
+    const color = linkColor(link);
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("data-link", link.id);
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "none");
+    paintLinkPath(path, link);
+    wires.appendChild(path);
+    if (!state.can_edit) return;
+    const hit = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    hit.setAttribute("data-link-hit", link.id);
+    hit.setAttribute("d", d);
+    hit.setAttribute("fill", "none");
+    hit.setAttribute("stroke", "transparent");
+    hit.setAttribute("stroke-width", "16");
+    hit.addEventListener("pointerdown", function (event) {
+      const point = boardPoint(event);
+      const end = distance(point, ends.source) <= distance(point, ends.target) ? "source" : "target";
+      beginLinkDrag(event, link, end);
+    });
+    hit.addEventListener("contextmenu", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      openLinkMenu(event, link);
+    });
+    wires.appendChild(hit);
+    ["source", "target"].forEach(function (end) {
+      const port = document.createElement("button");
+      port.type = "button";
+      port.className = "mind-port" + (end === "target" ? " is-target" : "");
+      port.dataset.link = link.id;
+      port.dataset.end = end;
+      port.dataset.kind = link.kind;
+      port.title = "Потяните по границе или нажмите для вида связи";
+      port.style.left = ends[end].x + "px";
+      port.style.top = ends[end].y + "px";
+      port.style.background = end === "target" ? "#fff" : color;
+      port.style.boxShadow = "0 0 0 1px " + color;
+      port.addEventListener("pointerdown", function (event) { beginLinkDrag(event, link, end); });
+      port.addEventListener("contextmenu", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        openLinkMenu(event, link);
+      });
+      board.appendChild(port);
+    });
+  }
+  function boxCenter(box) {
+    return {x: box.offsetLeft + box.offsetWidth / 2, y: box.offsetTop + box.offsetHeight / 2};
+  }
+  function nearestBorder(box, point) {
+    const left = box.offsetLeft;
+    const top = box.offsetTop;
+    const width = Math.max(1, box.offsetWidth);
+    const height = Math.max(1, box.offsetHeight);
+    const right = left + width;
+    const bottom = top + height;
+    const clampX = Math.min(right, Math.max(left, point.x));
+    const clampY = Math.min(bottom, Math.max(top, point.y));
+    const candidates = [
+      {side: "top", at: (clampX - left) / width, x: clampX, y: top},
+      {side: "right", at: (clampY - top) / height, x: right, y: clampY},
+      {side: "bottom", at: (clampX - left) / width, x: clampX, y: bottom},
+      {side: "left", at: (clampY - top) / height, x: left, y: clampY}
+    ];
+    return candidates.reduce(function (best, item) {
+      return Math.hypot(item.x - point.x, item.y - point.y) < Math.hypot(best.x - point.x, best.y - point.y) ? item : best;
+    });
+  }
+  function anchorPoint(box, side, at) {
+    const spot = Math.min(1, Math.max(0, Number(at) || 0));
+    const left = box.offsetLeft;
+    const top = box.offsetTop;
+    const width = box.offsetWidth;
+    const height = box.offsetHeight;
+    if (side === "top") return {side: side, at: spot, x: left + width * spot, y: top};
+    if (side === "right") return {side: side, at: spot, x: left + width, y: top + height * spot};
+    if (side === "bottom") return {side: side, at: spot, x: left + width * spot, y: top + height};
+    return {side: side, at: spot, x: left, y: top + height * spot};
+  }
+  function linkEnds(link) {
+    const from = boxes[link.source];
+    const to = boxes[link.target];
+    if (!from || !to) return null;
+    const source = link.source_side
+      ? anchorPoint(from, link.source_side, link.source_at)
+      : link.route === "tree" ? anchorPoint(from, "right", 0.5) : nearestBorder(from, boxCenter(to));
+    const target = link.target_side
+      ? anchorPoint(to, link.target_side, link.target_at)
+      : link.route === "tree" ? anchorPoint(to, "left", 0.5) : nearestBorder(to, boxCenter(from));
+    return {source: source, target: target};
+  }
+  function outward(side, length) {
+    if (side === "top") return {x: 0, y: -length};
+    if (side === "right") return {x: length, y: 0};
+    if (side === "bottom") return {x: 0, y: length};
+    return {x: -length, y: 0};
+  }
+  const linkPalette = {orange: "#c05621", red: "#b42318", blue: "#3b6ea5", green: "#2f7d4a", amber: "#b7791f", violet: "#6b46c1", slate: "#52606d"};
+  function linkColor(link) {
+    if (link.color && linkPalette[link.color]) return linkPalette[link.color];
+    if (link.kind === "tree") return "#8aa0b8";
+    return link.kind === "blocks" ? "#b42318" : "#c05621";
+  }
+  function linkDash(link) {
+    if (link.motion === "flow") return link.pattern === "dotted" ? "2 6" : "8 6";
+    if (link.pattern === "solid") return "";
+    if (link.pattern === "dotted") return "1.5 5";
+    return "6 4";
+  }
+  function paintLinkPath(path, link) {
+    path.setAttribute("stroke", linkColor(link));
+    path.setAttribute("stroke-width", String(link.width || 2));
+    path.setAttribute("stroke-dasharray", linkDash(link));
+    path.setAttribute("class", link.motion === "flow" ? "is-flow" : link.motion === "pulse" ? "is-pulse" : "");
+  }
+  function linkCurve(ends, link) {
+    const pull = Number(link && link.bend) || 48;
+    const route = (link && link.route) || "curve";
+    const ax = ends.source.x;
+    const ay = ends.source.y;
+    const bx = ends.target.x;
+    const by = ends.target.y;
+    if (route === "tree") {
+      const mid = (ax + bx) / 2;
+      return "M " + ax + " " + ay + " C " + mid + " " + ay + ", " + mid + " " + by + ", " + bx + " " + by;
+    }
+    if (route === "straight") return "M " + ax + " " + ay + " L " + bx + " " + by;
+    if (route === "elbow") {
+      const share = pull >= 90 ? 0.75 : pull <= 24 ? 0.25 : 0.5;
+      if (Math.abs(bx - ax) >= Math.abs(by - ay)) {
+        const mid = ax + (bx - ax) * share;
+        return "M " + ax + " " + ay + " L " + mid + " " + ay + " L " + mid + " " + by + " L " + bx + " " + by;
+      }
+      const mid = ay + (by - ay) * share;
+      return "M " + ax + " " + ay + " L " + ax + " " + mid + " L " + bx + " " + mid + " L " + bx + " " + by;
+    }
+    const out = outward(ends.source.side, pull);
+    const into = outward(ends.target.side, pull);
+    return "M " + ax + " " + ay
+      + " C " + (ax + out.x) + " " + (ay + out.y)
+      + ", " + (bx + into.x) + " " + (by + into.y)
+      + ", " + bx + " " + by;
+  }
+  function distance(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  function layoutLink(link) {
+    const ends = linkEnds(link);
+    if (!ends) return;
+    const d = linkCurve(ends, link);
+    wires.querySelectorAll('[data-link="' + link.id + '"], [data-link-hit="' + link.id + '"]').forEach(function (path) {
+      path.setAttribute("d", d);
+    });
+    board.querySelectorAll('.mind-port[data-link="' + link.id + '"]').forEach(function (port) {
+      const end = ends[port.dataset.end];
+      if (!end) return;
+      port.style.left = end.x + "px";
+      port.style.top = end.y + "px";
+    });
+  }
+  let linkDrag = null;
+  function beginLinkDrag(event, link, end) {
+    if (!state.can_edit || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const pointer = event.pointerId;
+    const box = boxes[end === "source" ? link.source : link.target];
+    if (!box) return;
+    if (board.setPointerCapture) board.setPointerCapture(pointer);
+    const origin = boardPoint(event);
+    let moved = false;
+    linkDrag = {link: link, end: end, pointer: pointer};
+    function move(pointerEvent) {
+      if (!linkDrag || pointerEvent.pointerId !== pointer) return;
+      const point = boardPoint(pointerEvent);
+      if (Math.hypot(point.x - origin.x, point.y - origin.y) <= 4) return;
+      moved = true;
+      const hit = nearestBorder(box, point);
+      if (end === "source") {
+        link.source_side = hit.side;
+        link.source_at = hit.at;
+      } else {
+        link.target_side = hit.side;
+        link.target_at = hit.at;
+      }
+      layoutLink(link);
+    }
+    function finish(pointerEvent) {
+      if (!linkDrag || pointerEvent.pointerId !== pointer) return;
+      board.removeEventListener("pointermove", move);
+      board.removeEventListener("pointerup", finish);
+      board.removeEventListener("pointercancel", finish);
+      const current = linkDrag;
+      linkDrag = null;
+      if (!moved) {
+        if (pointerEvent.type !== "pointercancel") openLinkMenu(pointerEvent, current.link);
+        return;
+      }
+      const side = current.end === "source" ? current.link.source_side : current.link.target_side;
+      const at = current.end === "source" ? current.link.source_at : current.link.target_at;
+      if (!side) return;
+      send({
+        action: current.link.tree ? "move_edge" : "move_link",
+        id: current.link.tree || current.link.id,
+        end: current.end,
+        side: side,
+        at: Math.round(at * 1000) / 1000
+      });
+    }
+    board.addEventListener("pointermove", move);
+    board.addEventListener("pointerup", finish);
+    board.addEventListener("pointercancel", finish);
+  }
+  const linkMenu = document.getElementById("mind-link-menu");
+  function markLinkMenu(link) {
+    linkMenu.querySelectorAll("button[data-style]").forEach(function (button) {
+      const key = button.dataset.style;
+      if (key === "remove") return;
+      const current = key === "width" ? (link.width || 2) : key === "bend" ? (link.bend || 48) : (link[key] || "");
+      button.classList.toggle("is-on", button.dataset.value === String(current));
+    });
+  }
+  function openLinkMenu(pointerEvent, link) {
+    menu.hidden = true;
+    linkMenu.hidden = false;
+    linkMenu.dataset.id = link.id;
+    linkMenu.querySelectorAll(".mind-menu-sub").forEach(function (item) { item.classList.remove("is-open"); });
+    markLinkMenu(link);
+    const left = Math.max(8, Math.min(pointerEvent.clientX, window.innerWidth - 260));
+    const top = Math.max(8, Math.min(pointerEvent.clientY, window.innerHeight - 320));
+    linkMenu.style.left = left + "px";
+    linkMenu.style.top = top + "px";
+  }
+  function findLink(id) {
+    const raw = String(id || "");
+    if (raw.indexOf("tree-") === 0) {
+      const node = state.nodes.find(function (item) { return item.id === Number(raw.slice(5)); });
+      return node && node.parent ? treeLink(node) : null;
+    }
+    return (state.links || []).find(function (item) { return item.id === Number(raw); }) || null;
+  }
+  function styleLink(link, key, value) {
+    const tree = !!link.tree;
+    const body = {
+      action: tree ? "style_edge" : "style_link",
+      id: tree ? link.tree : link.id,
+      width: link.width || 2,
+      bend: link.bend || 48,
+      color: link.color || "",
+      pattern: link.pattern || (tree ? "solid" : "dashed"),
+      motion: link.motion || "",
+      route: link.route || (tree ? "tree" : "curve")
+    };
+    body[key] = key === "width" || key === "bend" ? Number(value) : value;
+    send(body).then(function () {
+      const fresh = findLink(link.id);
+      if (fresh && !linkMenu.hidden) markLinkMenu(fresh);
+    });
+  }
+  linkMenu.addEventListener("click", function (event) {
+    const choice = event.target.closest("button[data-style]");
+    const group = event.target.closest(".mind-menu-sub");
+    if (!choice) {
+      if (!group) return;
+      linkMenu.querySelectorAll(".mind-menu-sub").forEach(function (item) {
+        item.classList.toggle("is-open", item === group && !item.classList.contains("is-open"));
+      });
+      return;
+    }
+    const link = findLink(linkMenu.dataset.id);
+    if (!link) return;
+    if (choice.dataset.style === "remove") {
+      linkMenu.hidden = true;
+      if (link.tree) send({action: "reparent", id: link.tree});
+      else send({action: "delete_link", id: link.id});
+      return;
+    }
+    styleLink(link, choice.dataset.style, choice.dataset.value);
+  });
+  function subtree(id, seen) {
+    seen = seen || {};
+    if (seen[id]) return [];
+    seen[id] = true;
+    let rows = [];
+    state.nodes.forEach(function (node) {
+      if (node.parent === id) rows = rows.concat([node], subtree(node.id, seen));
+    });
+    return rows;
+  }
+
+  let editorWants = false;
+  const editor = document.getElementById("mind-edit");
+  function showEditor(node, focus) {
+    if (!state.can_edit || !editor) return;
+    const box = boxes[node.id];
+    if (!box) return;
+    editor.hidden = false;
+    document.getElementById("mind-edit-title").value = node.title;
+    document.getElementById("mind-edit-body").value = node.body || "";
+    const rect = box.getBoundingClientRect();
+    const width = 260;
+    const left = rect.right + 8 + width > window.innerWidth ? Math.max(8, rect.left - width - 8) : rect.right + 8;
+    editor.style.left = left + "px";
+    editor.style.top = Math.max(8, Math.min(rect.top, window.innerHeight - 220)) + "px";
+    const field = document.getElementById(focus === "body" ? "mind-edit-body" : "mind-edit-title");
+    if (focus) {
+      field.focus();
+      if (focus === "title") field.select();
+    }
+  }
+  function markSelected() {
+    board.querySelectorAll(".mind-node").forEach(function (item) {
+      item.classList.toggle("is-selected", selection.indexOf(Number(item.dataset.id)) !== -1);
+    });
+  }
+  function resourceRow(text, href, onRemove) {
+    const row = document.createElement("div");
+    row.className = "small mb-1";
+    if (href) {
+      const link = document.createElement("a");
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = text;
+      row.appendChild(link);
+    } else {
+      row.appendChild(document.createTextNode(text));
+    }
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "btn btn-link btn-sm p-0 ms-1";
+    clear.textContent = "снять";
+    clear.addEventListener("click", onRemove);
+    row.appendChild(clear);
+    return row;
+  }
+  function fillResources(node) {
+    const urls = document.getElementById("mind-urls");
+    const files = document.getElementById("mind-files");
+    urls.innerHTML = "";
+    files.innerHTML = "";
+    (node.urls || []).forEach(function (item) {
+      urls.appendChild(resourceRow(item.label || item.url, item.url, function () {
+        send({action: "delete_url", id: node.id, url_id: item.id});
+      }));
+    });
+    (node.files || []).forEach(function (item) {
+      files.appendChild(resourceRow(item.name, item.url, function () {
+        send({action: "delete_file", id: node.id, file_id: item.id});
+      }));
+    });
+  }
+  function choose(id, edit, keepNodes) {
+    if (linkMode && selected && selected !== id) {
+      send({
+        action: "add_link",
+        source: selected,
+        target: id,
+        kind: document.getElementById("mind-link-kind").value
+      }).then(function () {
+        linkMode = false;
+        const toggle = document.getElementById("mind-link-mode");
+        if (toggle) toggle.classList.remove("is-on");
+      });
+      return;
+    }
+    selected = id;
+    if (selection.indexOf(id) === -1) selection = id ? [id] : [];
+    const node = state.nodes.find(function (item) { return item.id === id; });
+    if (keepNodes) markSelected();
+    else draw();
+    if (!node) return;
+    empty.hidden = true;
+    form.hidden = false;
+    document.getElementById("mind-kind").value = node.kind || "task";
+    document.getElementById("mind-tag").value = node.tag || "";
+    document.getElementById("mind-title").value = node.title;
+    document.getElementById("mind-body").value = node.body;
+    document.getElementById("mind-start").value = node.start_on || "";
+    document.getElementById("mind-due").value = node.due_on || "";
+    document.getElementById("mind-effort").value = node.effort_hours || "";
+    fillResources(node);
+    document.getElementById("mind-priority").value = String(node.priority || 2);
+    document.getElementById("mind-progress").value = node.progress || 0;
+    document.getElementById("mind-shape").value = node.shape;
+    document.getElementById("mind-color").value = node.color;
+    markColor(node.color);
+    const points = document.getElementById("mind-points");
+    points.innerHTML = "";
+    (node.checkpoints || []).forEach(function (point) {
+      const row = document.createElement("div");
+      row.className = "small mb-1";
+      const mark = document.createElement("button");
+      mark.type = "button";
+      mark.className = "btn btn-link btn-sm p-0";
+      mark.textContent = (point.done ? "✓ " : "○ ") + point.title + " " + point.due_on.split("-").reverse().join(".");
+      mark.addEventListener("click", function () { send({action: "toggle_checkpoint", id: point.id}); });
+      row.appendChild(mark);
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "btn btn-link btn-sm p-0 ms-1";
+      clear.textContent = "удалить";
+      clear.addEventListener("click", function () { send({action: "delete_checkpoint", id: point.id}); });
+      row.appendChild(clear);
+      points.appendChild(row);
+    });
+    const rels = document.getElementById("mind-rels");
+    rels.innerHTML = "";
+    (state.links || []).filter(function (link) {
+      return link.source === node.id || link.target === node.id;
+    }).forEach(function (link) {
+      const otherId = link.source === node.id ? link.target : link.source;
+      const other = state.nodes.find(function (item) { return item.id === otherId; });
+      const row = document.createElement("div");
+      const outgoing = link.source === node.id;
+      const phrase = link.kind === "blocks"
+        ? (outgoing ? "блокирует" : "блокируется задачей")
+        : link.kind === "depends"
+          ? (outgoing ? "зависит от" : "нужна для")
+          : "связана с";
+      row.className = "small mb-1";
+      row.textContent = phrase + " · " + (other ? other.title : "");
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "btn btn-link btn-sm p-0 ms-1";
+      clear.textContent = "снять";
+      clear.addEventListener("click", function () { send({action: "delete_link", id: link.id}); });
+      row.appendChild(clear);
+      rels.appendChild(row);
+    });
+    const links = document.getElementById("mind-links");
+    links.innerHTML = "";
+    node.bindings.forEach(function (item) {
+      const row = document.createElement("div");
+      row.className = "small mb-1";
+      if (item.href) {
+        const link = document.createElement("a");
+        link.href = item.href;
+        link.textContent = item.label;
+        row.appendChild(link);
+      } else {
+        row.textContent = item.label;
+      }
+      if (state.can_edit) {
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "btn btn-link btn-sm p-0 ms-1";
+        clear.textContent = "снять";
+        clear.addEventListener("click", function () {
+          send({action: "clear_binding", id: node.id, binding_id: item.id});
+        });
+        row.appendChild(clear);
+      }
+      links.appendChild(row);
+    });
+    form.querySelectorAll("input, textarea, select, button").forEach(function (field) {
+      if (field.id === "mind-form") return;
+      field.disabled = !state.can_edit;
+    });
+    if (edit) editorWants = true;
+    const focus = edit === "title" || edit === "body" ? edit : null;
+    if (editorWants && state.can_edit) showEditor(node, focus);
+    else if (editor) editor.hidden = true;
+  }
+
+  function send(body) {
+    errorBox.textContent = "";
+    return fetch(window.location.pathname, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+      body: JSON.stringify(body)
+    }).then(function (response) { return response.json().then(function (payload) { return {ok: response.ok, payload: payload}; }); })
+      .then(function (result) {
+        if (!result.ok || !result.payload.ok) {
+          errorBox.textContent = (result.payload && result.payload.error) || "Не сохранилось.";
+          return;
+        }
+        const keep = selected;
+        state = result.payload;
+        fillSelect("mind-task", state.tasks, "id", "title", "Выберите задачу");
+        choose(keep);
+      });
+  }
+
+  let drag = null;
+  function boardPoint(event) {
+    const rect = board.getBoundingClientRect();
+    return {x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale};
+  }
+  function applyShift(current) {
+    current.origins.forEach(function (item) {
+      let x = Math.max(8, item.x + current.shift.dx);
+      let y = Math.max(8, item.y + current.shift.dy);
+      if (snap) {
+        x = Math.max(8, Math.round(x / 22) * 22);
+        y = Math.max(8, Math.round(y / 22) * 22);
+      } else {
+        x = Math.round(x);
+        y = Math.round(y);
+      }
+      place(item.node, x, y);
+    });
+    paintWires();
+  }
+  function place(node, x, y) {
+    node.x = x;
+    node.y = y;
+    const box = boxes[node.id];
+    if (!box) return;
+    box.style.left = x + "px";
+    box.style.top = y + "px";
+  }
+  function beginPan(event) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const originLeft = scroll.scrollLeft;
+    const originTop = scroll.scrollTop;
+    let moved = false;
+    scroll.classList.add("is-panning");
+    if (handle.setPointerCapture) handle.setPointerCapture(event.pointerId);
+    function move(pointer) {
+      const dx = pointer.clientX - startX;
+      const dy = pointer.clientY - startY;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      scroll.scrollLeft = originLeft - dx;
+      scroll.scrollTop = originTop - dy;
+    }
+    function end() {
+      scroll.classList.remove("is-panning");
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      if (moved && handle.dataset) handle.dataset.dragged = "1";
+    }
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+  function startDrag(event) {
+    if (event.button !== 0) return;
+    if (tool === "hand") {
+      beginPan(event);
+      return;
+    }
+    if (!state.can_edit || linkMode) return;
+    const box = event.currentTarget;
+    const id = Number(box.dataset.id);
+    if (selection.indexOf(id) === -1) selection = [id];
+    const origin = boardPoint(event);
+    const seen = {};
+    const group = [];
+    selection.forEach(function (itemId) {
+      const item = state.nodes.find(function (row) { return row.id === itemId; });
+      if (!item) return;
+      [item].concat(subtree(item.id)).forEach(function (member) {
+        if (seen[member.id]) return;
+        seen[member.id] = true;
+        group.push(member);
+      });
+    });
+    drag = {
+      pointer: origin,
+      moved: false,
+      frame: 0,
+      box: box,
+      origins: group.map(function (item) { return {node: item, x: item.x, y: item.y}; })
+    };
+    box.setPointerCapture(event.pointerId);
+    box.classList.add("is-dragging");
+    event.stopPropagation();
+    function endDrag() {
+      const current = drag;
+      if (!current || current.box !== box) return;
+      if (current.frame) cancelAnimationFrame(current.frame);
+      if (current.shift) applyShift(current);
+      drag = null;
+      box.classList.remove("is-dragging");
+      box.onpointermove = null;
+      box.onpointerup = null;
+      box.onpointercancel = null;
+      if (!current.moved) return;
+      box.dataset.dragged = "1";
+      send({
+        action: "move_many",
+        nodes: current.origins.map(function (item) {
+          return {id: item.node.id, x: item.node.x, y: item.node.y};
+        })
+      });
+    }
+    box.onpointermove = function (move) {
+      if (!drag || drag.box !== box) return;
+      const point = boardPoint(move);
+      const dx = point.x - drag.pointer.x;
+      const dy = point.y - drag.pointer.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+      drag.moved = true;
+      drag.shift = {dx: dx, dy: dy};
+      if (drag.frame) return;
+      drag.frame = requestAnimationFrame(function () {
+        const current = drag;
+        if (!current || current.box !== box || !current.shift) return;
+        current.frame = 0;
+        applyShift(current);
+      });
+    };
+    box.onpointerup = endDrag;
+    box.onpointercancel = endDrag;
+  }
+
+  fillSelect("mind-task", state.tasks, "id", "title", state.tasks.length ? "Выберите задачу" : "Задач пока нет");
+  fillSelect("mind-module", state.modules, "code", "label", state.modules.length ? "Выберите модуль" : "Модулей нет");
+  fillSelect("mind-nsi", state.directories, "id", "name", state.directories.length ? "Выберите справочник" : "Справочников нет");
+  draw();
+
+  function newest() {
+    return state.nodes.reduce(function (best, node) {
+      return !best || node.id > best.id ? node : best;
+    }, null);
+  }
+  function addNode(kind, title) {
+    if (!selected && kind === "subtask") {
+      errorBox.textContent = "Сначала выберите задачу.";
+      return;
+    }
+    const parent = selected || (state.nodes[0] && state.nodes[0].id);
+    send({action: "create", parent: parent, kind: kind, title: title}).then(function () {
+      const created = newest();
+      if (created) choose(created.id);
+    });
+  }
+  const addTask = document.getElementById("mind-add-task");
+  const addSub = document.getElementById("mind-add-sub");
+  const addMile = document.getElementById("mind-add-mile");
+  const linkToggle = document.getElementById("mind-link-mode");
+  if (addTask) addTask.addEventListener("click", function () { addNode("task", "Задача"); });
+  if (addSub) addSub.addEventListener("click", function () { addNode("subtask", "Подзадача"); });
+  if (addMile) addMile.addEventListener("click", function () { addNode("milestone", "Контрольный срок"); });
+  if (linkToggle) linkToggle.addEventListener("click", function () {
+    linkMode = !linkMode;
+    tool = "select";
+    scroll.classList.remove("is-hand");
+    linkToggle.classList.toggle("is-on", linkMode);
+    const selectTool = document.getElementById("mind-tool-select");
+    if (selectTool) selectTool.classList.toggle("is-on", !linkMode);
+    errorBox.textContent = linkMode ? "Выберите вторую задачу. Связь пойдёт от текущей." : "";
+  });
+  function toolButton(id, handler) {
+    const button = document.getElementById(id);
+    if (button) button.addEventListener("click", handler);
+  }
+  function setScale(next) {
+    scale = Math.min(2.2, Math.max(0.35, next));
+    resize();
+    const label = document.getElementById("mind-zoom-label");
+    if (label) label.textContent = Math.round(scale * 100) + "%";
+  }
+  toolButton("mind-tool-select", function () {
+    tool = "select";
+    linkMode = false;
+    scroll.classList.remove("is-hand");
+    this.classList.add("is-on");
+    document.getElementById("mind-tool-hand").classList.remove("is-on");
+    if (linkToggle) linkToggle.classList.remove("is-on");
+  });
+  toolButton("mind-tool-hand", function () {
+    tool = tool === "hand" ? "select" : "hand";
+    linkMode = false;
+    if (linkToggle) linkToggle.classList.remove("is-on");
+    scroll.classList.toggle("is-hand", tool === "hand");
+    this.classList.toggle("is-on", tool === "hand");
+    document.getElementById("mind-tool-select").classList.toggle("is-on", tool !== "hand");
+  });
+  toolButton("mind-add-note", function () { addNode("note", "Заметка"); });
+  toolButton("mind-add-callout", function () { addNode("callout", "Выноска"); });
+  toolButton("mind-add-summary", function () { addNode("summary", "Сводка"); });
+  toolButton("mind-add-float", function () {
+    send({
+      action: "create",
+      kind: "task",
+      title: "Свободная тема",
+      floating: true,
+      x: Math.round((scroll.scrollLeft - sheetPadX) / scale + 120),
+      y: Math.round((scroll.scrollTop - sheetPadY) / scale + 80)
+    }).then(pickNewest);
+  });
+  toolButton("mind-duplicate", function () {
+    if (selected) send({action: "duplicate", id: selected}).then(pickNewest);
+  });
+  toolButton("mind-boundary", function () {
+    const node = state.nodes.find(function (item) { return item.id === selected; });
+    if (node) send({action: "update", id: node.id, framed: !node.framed});
+  });
+  toolButton("mind-align", function () {
+    const node = state.nodes.find(function (item) { return item.id === selected; });
+    if (!node) return;
+    const kids = state.nodes.filter(function (item) { return item.parent === node.id; }).sort(function (a, b) { return a.y - b.y; });
+    if (!kids.length) return;
+    send({
+      action: "move_many",
+      nodes: kids.map(function (kid, index) {
+        return {id: kid.id, x: node.x + 240, y: node.y + index * 84};
+      })
+    });
+  });
+  toolButton("mind-snap", function () {
+    snap = !snap;
+    this.classList.toggle("is-on", snap);
+  });
+  toolButton("mind-zoom-out", function () { setScale(scale / 1.12); });
+  toolButton("mind-zoom-in", function () { setScale(scale * 1.12); });
+  toolButton("mind-zoom-label", function () { setScale(1); });
+  toolButton("mind-fit", function () {
+    let maxX = 480;
+    let maxY = 320;
+    state.nodes.forEach(function (node) {
+      maxX = Math.max(maxX, node.x + 260);
+      maxY = Math.max(maxY, node.y + 140);
+    });
+    setScale(Math.min(1.2, Math.max(0.35, Math.min(scroll.clientWidth / maxX, scroll.clientHeight / maxY) * 0.92)));
+    scroll.scrollLeft = sheetPadX;
+    scroll.scrollTop = sheetPadY;
+  });
+  toolButton("mind-project-open", function () {
+    const sheet = document.getElementById("mind-project");
+    sheet.hidden = !sheet.hidden;
+    this.classList.toggle("is-on", !sheet.hidden);
+  });
+  function beginMarquee(event) {
+    if (event.button !== 0 || tool === "hand" || linkMode) return;
+    event.preventDefault();
+    const origin = boardPoint(event);
+    const handle = event.currentTarget;
+    let moved = false;
+    let bounds = null;
+    const frame = document.createElement("div");
+    frame.className = "mind-marquee";
+    board.appendChild(frame);
+    if (handle.setPointerCapture) handle.setPointerCapture(event.pointerId);
+    function move(pointer) {
+      const point = boardPoint(pointer);
+      const width = Math.abs(point.x - origin.x);
+      const height = Math.abs(point.y - origin.y);
+      if (width + height < 4) return;
+      moved = true;
+      bounds = {
+        left: Math.min(origin.x, point.x),
+        top: Math.min(origin.y, point.y),
+        width: width,
+        height: height
+      };
+      frame.style.left = bounds.left + "px";
+      frame.style.top = bounds.top + "px";
+      frame.style.width = bounds.width + "px";
+      frame.style.height = bounds.height + "px";
+    }
+    function finish() {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", finish);
+      handle.removeEventListener("pointercancel", finish);
+      frame.remove();
+      if (!moved || !bounds) {
+        selection = [];
+        selected = null;
+        markSelected();
+        empty.hidden = false;
+        form.hidden = true;
+        return;
+      }
+      const hits = [];
+      state.nodes.forEach(function (node) {
+        const box = boxes[node.id];
+        if (!box) return;
+        const right = box.offsetLeft + box.offsetWidth;
+        const bottom = box.offsetTop + box.offsetHeight;
+        const crosses = right >= bounds.left && box.offsetLeft <= bounds.left + bounds.width && bottom >= bounds.top && box.offsetTop <= bounds.top + bounds.height;
+        if (crosses) hits.push(node.id);
+      });
+      selection = hits;
+      selected = hits.length ? hits[0] : null;
+      markSelected();
+      if (selected) choose(selected, null, true);
+      else {
+        empty.hidden = false;
+        form.hidden = true;
+      }
+    }
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", finish);
+    handle.addEventListener("pointercancel", finish);
+  }
+  scroll.addEventListener("pointerdown", function (event) {
+    if (event.button !== 0) return;
+    if (event.target.closest(".mind-node, .mind-port, [data-link-hit]")) return;
+    if (tool === "hand") {
+      beginPan(event);
+      return;
+    }
+    beginMarquee(event);
+  });
+  scroll.addEventListener("wheel", function (event) {
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      setScale(scale * (event.deltaY < 0 ? 1.08 : 0.92));
+      return;
+    }
+    if (tool !== "hand") return;
+    event.preventDefault();
+    scroll.scrollLeft += event.deltaX;
+    scroll.scrollTop += event.deltaY;
+  }, {passive: false});
+  document.getElementById("mind-add-point").addEventListener("click", function () {
+    if (!selected) return;
+    send({
+      action: "add_checkpoint",
+      id: selected,
+      title: document.getElementById("mind-point-title").value,
+      due_on: document.getElementById("mind-point-date").value
+    });
+  });
+  document.getElementById("mind-add-url").addEventListener("click", function () {
+    if (!selected) return;
+    const field = document.getElementById("mind-url");
+    send({
+      action: "add_url",
+      id: selected,
+      url: field.value,
+      label: document.getElementById("mind-url-label").value
+    }).then(function () {
+      if (errorBox.textContent) return;
+      field.value = "";
+      document.getElementById("mind-url-label").value = "";
+    });
+  });
+  document.getElementById("mind-add-file").addEventListener("click", function () {
+    if (!selected) return;
+    const input = document.getElementById("mind-file");
+    if (!input.files.length) return;
+    const body = new FormData();
+    body.append("action", "add_file");
+    body.append("id", String(selected));
+    body.append("file", input.files[0]);
+    errorBox.textContent = "";
+    fetch(window.location.pathname, {
+      method: "POST",
+      headers: {"X-CSRFToken": csrf},
+      body: body
+    }).then(function (response) {
+      return response.json().then(function (payload) { return {ok: response.ok, payload: payload}; });
+    }).then(function (result) {
+      if (!result.ok || !result.payload.ok) {
+        errorBox.textContent = (result.payload && result.payload.error) || "Файл не сохранился.";
+        return;
+      }
+      input.value = "";
+      const keep = selected;
+      state = result.payload;
+      choose(keep);
+    });
+  });
+  function markColor(color) {
+    document.querySelectorAll("#mind-colors button").forEach(function (button) {
+      button.classList.toggle("is-on", button.dataset.color === color);
+    });
+  }
+  function saveForm() {
+    if (!selected) return;
+    const color = document.getElementById("mind-color").value;
+    markColor(color);
+    const node = state.nodes.find(function (item) { return item.id === selected; });
+    const box = boxes[selected];
+    if (node && box) {
+      node.color = color;
+      node.shape = document.getElementById("mind-shape").value;
+      node.kind = document.getElementById("mind-kind").value;
+      box.dataset.color = node.color;
+      box.dataset.shape = node.shape;
+      box.dataset.kind = node.kind;
+      const kindLabel = box.querySelector(".mind-kind");
+      if (kindLabel) kindLabel.textContent = kinds[node.kind] || "";
+    }
+    send({
+      action: "update",
+      id: selected,
+      kind: document.getElementById("mind-kind").value,
+      tag: document.getElementById("mind-tag").value,
+      title: document.getElementById("mind-title").value,
+      body: document.getElementById("mind-body").value,
+      start_on: document.getElementById("mind-start").value,
+      due_on: document.getElementById("mind-due").value,
+      effort_hours: document.getElementById("mind-effort").value,
+      priority: Number(document.getElementById("mind-priority").value),
+      progress: Number(document.getElementById("mind-progress").value),
+      shape: document.getElementById("mind-shape").value,
+      color: color
+    });
+  }
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    saveForm();
+  });
+  ["mind-kind", "mind-priority", "mind-shape", "mind-color", "mind-effort"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", saveForm);
+  });
+  document.getElementById("mind-colors").addEventListener("click", function (event) {
+    const button = event.target.closest("button[data-color]");
+    if (!button || !selected) return;
+    document.getElementById("mind-color").value = button.dataset.color;
+    saveForm();
+  });
+  document.getElementById("mind-delete").addEventListener("click", function () {
+    if (selected) send({action: "delete", id: selected}).then(function () { selected = null; empty.hidden = false; form.hidden = true; draw(); });
+  });
+  document.getElementById("mind-bind-task").addEventListener("click", function () {
+    const taskId = document.getElementById("mind-task").value;
+    if (selected && taskId) send({action: "bind_task", id: selected, task_id: Number(taskId)});
+  });
+  document.getElementById("mind-create-task").addEventListener("click", function () {
+    if (selected) send({action: "create_task", id: selected});
+  });
+  document.getElementById("mind-bind-module").addEventListener("click", function () {
+    const code = document.getElementById("mind-module").value;
+    if (selected && code) send({action: "bind_module", id: selected, code: code});
+  });
+  document.getElementById("mind-bind-nsi").addEventListener("click", function () {
+    const classifierId = document.getElementById("mind-nsi").value;
+    if (selected && classifierId) send({action: "bind_nsi", id: selected, classifier_id: Number(classifierId)});
+  });
+
+  let menuNodeId = null;
+  function todayIso() {
+    const now = new Date();
+    return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+  }
+  function pickNewest() {
+    const created = newest();
+    if (created) choose(created.id);
+  }
+  function addPlaced(node, kind, title, place) {
+    let parent = null;
+    let x = Math.round(menuPoint.x);
+    let y = Math.round(menuPoint.y);
+    let floating = place === "float";
+    if (node && place === "child") {
+      parent = node.id;
+      x = node.x + 240;
+      y = node.y + 28;
+      floating = false;
+    } else if (node && place === "before") {
+      parent = node.parent;
+      x = node.x;
+      y = Math.max(8, node.y - 76);
+      floating = false;
+    } else if (node && place === "after") {
+      parent = node.parent;
+      x = node.x;
+      y = node.y + 76;
+      floating = false;
+    } else if (node && place === "callout") {
+      parent = node.id;
+      x = node.x + 30;
+      y = Math.max(8, node.y - 78);
+      floating = false;
+    }
+    return send({action: "create", parent: parent, kind: kind, title: title, x: x, y: y, floating: floating}).then(pickNewest);
+  }
+  function openMenu(event, id) {
+    if (!state.can_edit) return;
+    menuPoint = boardPoint(event);
+    menuNodeId = id;
+    linkMode = false;
+    const toggle = document.getElementById("mind-link-mode");
+    if (toggle) toggle.classList.remove("is-on");
+    editorWants = false;
+    if (id) choose(id);
+    const node = id ? state.nodes.find(function (item) { return item.id === id; }) : null;
+    menu.querySelectorAll("[data-need]").forEach(function (item) {
+      item.hidden = item.dataset.need === "placed" ? !(node && node.parent) : !node;
+    });
+    const boundary = menu.querySelector("[data-act=boundary]");
+    if (boundary) boundary.textContent = node && node.framed ? "Снять рамку с ветки" : "Обвести ветку рамкой";
+    const fold = menu.querySelector("[data-act=fold]");
+    if (fold) {
+      const canFold = node && Object.keys(linkedAway(node.id)).length;
+      fold.hidden = !canFold;
+      fold.textContent = node && node.folded ? "Показать связанные блоки" : "Скрыть связанные блоки";
+    }
+    menu.hidden = false;
+    menu.style.left = "8px";
+    menu.style.top = "8px";
+    const box = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(event.clientX, window.innerWidth - box.width - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(event.clientY, window.innerHeight - box.height - 8)) + "px";
+  }
+  function runAct(act, kind) {
+    const node = menuNodeId ? state.nodes.find(function (item) { return item.id === menuNodeId; }) : null;
+    if (act === "rename" && node) return choose(node.id, "title");
+    if (act === "edit" && node) return choose(node.id, "body");
+    if (act === "topic") return addPlaced(node, "task", "Задача", node ? (node.parent ? "after" : "child") : "float");
+    if (act === "subtopic" && node) return addPlaced(node, "subtask", "Подзадача", "child");
+    if (act === "before" && node) return addPlaced(node, "task", "Задача", "before");
+    if (act === "float") return addPlaced(null, "task", "Свободная тема", "float");
+    if (act === "summary" && node) return addPlaced(node, "summary", "Сводка", node.parent ? "after" : "child");
+    if (act === "callout" && node) return addPlaced(node, "callout", "Выноска", "callout");
+    if (act === "note") return addPlaced(node, "note", "Заметка", node ? "child" : "float");
+    if (act === "milestone") return addPlaced(node, "milestone", "Контрольный срок", node ? "child" : "float");
+    if (act === "parent" && node) return send({action: "insert_parent", id: node.id}).then(pickNewest);
+    if (act === "boundary" && node) return send({action: "update", id: node.id, framed: !node.framed});
+    if (act === "fold" && node) return toggleFold(node);
+    if (act === "label" && node) {
+      return send({action: "update", id: node.id, tag: node.tag || "Метка"}).then(function () {
+        const input = document.getElementById("mind-tag");
+        input.focus();
+        input.select();
+      });
+    }
+    if (act === "link" && node) {
+      linkMode = true;
+      document.getElementById("mind-link-kind").value = kind || "depends";
+      const toggle = document.getElementById("mind-link-mode");
+      if (toggle) toggle.classList.add("is-on");
+      errorBox.textContent = "Выберите вторую задачу. Связь пойдёт от текущей.";
+      return;
+    }
+    if (act === "checkpoint" && node) {
+      return send({action: "add_checkpoint", id: node.id, title: "Контрольная точка", due_on: todayIso()});
+    }
+    if (act === "gantt" && node) return send({action: "create_task", id: node.id});
+    if (act === "delete" && node) {
+      editorWants = false;
+      if (editor) editor.hidden = true;
+      return send({action: "delete", id: node.id}).then(function () {
+        selected = null;
+        empty.hidden = false;
+        form.hidden = true;
+        draw();
+      });
+    }
+  }
+  menu.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-act]");
+    if (!button) return;
+    menu.hidden = true;
+    runAct(button.dataset.act, button.dataset.kind || "");
+  });
+  board.addEventListener("contextmenu", function (event) {
+    if (event.target.closest(".mind-node")) return;
+    event.preventDefault();
+    openMenu(event, null);
+  });
+  function saveEditor() {
+    if (!selected || !editor || editor.hidden) return;
+    const title = document.getElementById("mind-edit-title").value;
+    const body = document.getElementById("mind-edit-body").value;
+    document.getElementById("mind-title").value = title;
+    document.getElementById("mind-body").value = body;
+    send({action: "update", id: selected, title: title, body: body});
+  }
+  document.getElementById("mind-edit-save").addEventListener("click", saveEditor);
+  document.getElementById("mind-edit-title").addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveEditor();
+    }
+  });
+  document.getElementById("mind-edit-body").addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      saveEditor();
+    }
+  });
+  document.addEventListener("mousedown", function (event) {
+    if (!menu.hidden && !menu.contains(event.target)) menu.hidden = true;
+    if (linkMenu && !linkMenu.hidden && !linkMenu.contains(event.target)) linkMenu.hidden = true;
+    if (editor && !editor.hidden && !editor.contains(event.target) && !event.target.closest(".mind-node") && !event.target.closest("#mind-menu")) {
+      editorWants = false;
+      editor.hidden = true;
+    }
+  });
+  let clipboardId = null;
+  function fieldFocused(event) {
+    const target = event.target;
+    return Boolean(target && target.closest && target.closest("input, textarea, select, [contenteditable='true']"));
+  }
+  function removeSelected() {
+    if (!selected || !state.can_edit) return;
+    const id = selected;
+    menu.hidden = true;
+    editorWants = false;
+    if (editor) editor.hidden = true;
+    send({action: "delete", id: id}).then(function () {
+      if (state.nodes.some(function (node) { return node.id === id; })) return;
+      if (clipboardId === id) clipboardId = null;
+      selected = null;
+      empty.hidden = false;
+      form.hidden = true;
+      draw();
+    });
+  }
+  function copySelection() {
+    if (!selected) return;
+    clipboardId = selected;
+  }
+  function pasteSelection() {
+    if (!clipboardId || !state.can_edit) return;
+    send({action: "duplicate", id: clipboardId}).then(pickNewest);
+  }
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      menu.hidden = true;
+      if (linkMenu) linkMenu.hidden = true;
+      editorWants = false;
+      if (editor) editor.hidden = true;
+      return;
+    }
+    if (fieldFocused(event) || !state.can_edit) return;
+    const copyKey = event.code === "KeyC" || event.key === "c" || event.key === "C" || event.key === "с" || event.key === "С";
+    const pasteKey = event.code === "KeyV" || event.key === "v" || event.key === "V" || event.key === "м" || event.key === "М";
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && copyKey) {
+      if (!selected) return;
+      event.preventDefault();
+      copySelection();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && pasteKey) {
+      if (!clipboardId) return;
+      event.preventDefault();
+      pasteSelection();
+      return;
+    }
+    if (event.key === "Delete" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      removeSelected();
+    }
+  });
+  document.getElementById("mind-scroll").addEventListener("scroll", function () {
+    menu.hidden = true;
+    editorWants = false;
+    if (editor) editor.hidden = true;
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends layout_path %}
+{% load property_ui %}
+
+{% block title %}Контроль использования — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Контроль использования</h4>
+    <p class="text-muted mb-0">Проверки использования и сохранности имущества, муниципальный земельный контроль (248-ФЗ).</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="?filter=planned&year={{ year }}&export=xlsx">План на {{ year }} год (XLSX)</a>
+    <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}export=xlsx">Выгрузить XLSX</a>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'property-control-create' %}">Новое мероприятие</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  {% for s in summary.statuses %}
+  <div class="col-6 col-md-4 col-xl">
+    <a class="card h-100 text-reset {% if filters.status == s.code %}border-primary{% endif %}" href="?status={{ s.code }}">
+      <div class="card-body py-3"><div class="text-muted small">{{ s.label }}</div><h5 class="mb-0">{{ s.count }}</h5></div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Мероприятий в этом году</div><h5 class="mb-0">{{ summary.year_total }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">С нарушениями</div><h5 class="mb-0">{{ summary.year_violations }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Неустранённых нарушений</div><h5 class="mb-0">{{ summary.open_violations }}</h5></div></div></div>
+  <div class="col-6 col-md-3"><a class="card h-100 text-reset {% if summary.overdue %}border-danger{% endif %}" href="?filter=overdue"><div class="card-body py-3"><div class="text-muted small">Просрочены предписания</div><h5 class="mb-0 {% if summary.overdue %}text-danger{% endif %}">{{ summary.overdue }}</h5></div></a></div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-4"><label class="form-label" for="c-q">Поиск</label><input class="form-control" id="c-q" name="q" value="{{ filters.q }}" placeholder="Номер, ЕРКНМ, кадастровый номер, адрес, лицо"></div>
+      <div class="col-md-2"><label class="form-label" for="c-scope">Вид контроля</label>
+        <select class="form-select" id="c-scope" name="scope"><option value="">Все</option>{% for v, l in scopes %}<option value="{{ v }}" {% if filters.scope == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="c-kind">Мероприятие</label>
+        <select class="form-select" id="c-kind" name="kind"><option value="">Все</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filters.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="c-filter">Отбор</label>
+        <select class="form-select" id="c-filter" name="filter"><option value="">—</option><option value="planned" {% if filters.filter == 'planned' %}selected{% endif %}>Плановые</option><option value="overdue" {% if filters.filter == 'overdue' %}selected{% endif %}>Просрочены предписания</option><option value="mine" {% if filters.filter == 'mine' %}selected{% endif %}>Мои</option></select></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Номер</th><th>Мероприятие</th><th>Объект</th><th>Контролируемое лицо</th><th>Срок</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for e in events %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-control-detail' e.pk %}">{{ e.number }}</a>{% if e.erknm_number %}<div class="small text-muted">ЕРКНМ {{ e.erknm_number }}</div>{% endif %}</td>
+          <td class="small">{{ e.get_kind_display }}<div class="text-muted">{{ e.get_scope_display }}{% if e.planned %}, плановое{% endif %}</div></td>
+          <td class="small">{% if e.object %}{{ e.object.reg_number }} {% endif %}{{ e.cadastral_number }}<div class="text-muted">{{ e.address }}</div></td>
+          <td class="small">{{ e.subject|default:"—" }}</td>
+          <td class="small text-nowrap">{{ e.date_from|date:'d.m.Y' }} — {% deadline_badge e.date_to e.status "planned in_progress" %}</td>
+          <td><span class="badge bg-label-primary">{{ e.get_status_display }}</span>{% if e.result %}<div class="small text-muted">{{ e.get_result_display }}</div>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Мероприятий нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

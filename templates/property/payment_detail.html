@@ -1,0 +1,195 @@
+{% extends layout_path %}
+
+{% block title %}Платёж — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-4">
+  <div>
+    <div class="text-muted small">{% if payment.source %}{{ payment.source.get_file_format_display }}{% else %}Ручной ввод{% endif %}</div>
+    <h4 class="mb-1">{{ payment }}</h4>
+    <span class="badge {% if payment.status == 'allocated' %}bg-label-success{% elif payment.status == 'refunded' %}bg-label-secondary{% else %}bg-label-warning{% endif %}">{{ payment.get_status_display }}</span>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if payment.status == 'unallocated' or payment.status == 'partial' %}<a class="btn btn-outline-primary" href="{% url 'property-payment-form' payment.pk 'query' %}">Запрос плательщику (DOCX)</a>{% endif %}
+    <a class="btn btn-outline-secondary" href="{% url 'property-payments' %}">← К поступлениям</a>
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Сумма</div><h5 class="mb-0">{{ payment.amount|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Разнесено</div><h5 class="mb-0">{{ allocated|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">К возврату</div><h5 class="mb-0">{{ refunded|floatformat:2 }}</h5></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body py-3"><div class="text-muted small">Свободный остаток</div><h5 class="mb-0 {% if free > 0 %}text-danger{% endif %}">{{ free|floatformat:2 }}</h5></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Реквизиты платежа</h6></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th class="fw-normal text-muted">Дата поступления</th><td>{{ payment.date|date:'d.m.Y' }}</td></tr>
+            <tr><th class="fw-normal text-muted">Документ</th><td>{% if payment.doc_number %}№ {{ payment.doc_number }}{% else %}—{% endif %}{% if payment.doc_date %} от {{ payment.doc_date|date:'d.m.Y' }}{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Плательщик</th><td>{{ payment.payer_name|default:"—" }}<div class="small text-muted">ИНН {{ payment.payer_inn|default:"—" }}{% if payment.payer_kpp %}, КПП {{ payment.payer_kpp }}{% endif %}</div></td></tr>
+            <tr><th class="fw-normal text-muted">КБК / ОКТМО</th><td>{{ payment.kbk|default:"—" }} / {{ payment.oktmo|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">УИН</th><td>{{ payment.uin|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Назначение</th><td class="small">{{ payment.purpose|default:"—" }}</td></tr>
+            <tr><th class="fw-normal text-muted">Договор</th><td>{% if payment.contract %}<a href="{% url 'property-contract-detail' payment.contract_id %}?tab=payments">{{ payment.contract }}</a><div class="small text-muted">{{ payment.contract.tenant.name }}</div>{% else %}—{% endif %}</td></tr>
+            <tr><th class="fw-normal text-muted">Сопоставление</th><td class="small">{{ payment.match_rule|default:"—" }}</td></tr>
+            {% if payment.source %}<tr><th class="fw-normal text-muted">Загрузка</th><td class="small"><a href="{% url 'property-payment-import-detail' payment.source_id %}">{{ payment.source }}</a></td></tr>{% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if can_change and free > 0 %}
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Разноска</h6>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="auto"><button class="btn btn-sm btn-outline-primary" type="submit">Сопоставить автоматически</button></form>
+      </div>
+      <div class="card-body">
+        {% if suggested %}<p class="small text-muted">Предлагается: {{ suggested }}{% if suggested_rule %} — {{ suggested_rule }}{% endif %}.</p>{% elif suggested_rule %}<p class="small text-muted">{{ suggested_rule }}.</p>{% endif %}
+        {% if candidates %}
+        <div class="border rounded p-3 mb-3" id="payment-candidates">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="fw-medium">Возможные договоры</div>
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="ai_pick">
+              <button class="btn btn-sm btn-outline-primary" type="submit" title="{{ ai_status.label }}"><i class="icon-base ri ri-sparkling-line icon-16px me-1"></i>Подобрать с ИИ</button></form>
+          </div>
+          {% if ai_pick %}
+          <div class="alert {% if ai_pick.contract %}alert-primary{% else %}alert-secondary{% endif %} small py-2 mb-2">
+            {% if ai_pick.contract %}Рекомендация{% else %}Однозначного выбора нет{% endif %}: {{ ai_pick.reason }}
+            <span class="text-muted">({% if ai_pick.model %}модель {{ ai_pick.model }}{% else %}без модели{% endif %})</span>
+          </div>
+          {% endif %}
+          <table class="table table-sm mb-0">
+            <tbody>
+            {% for c in candidates %}
+              <tr {% if ai_pick.contract == c.contract.pk %}class="table-primary"{% endif %}>
+                <td class="text-nowrap"><span class="badge bg-label-{% if c.score >= 70 %}success{% elif c.score >= 40 %}warning{% else %}secondary{% endif %}">{{ c.score }}</span></td>
+                <td class="small"><a href="{% url 'property-contract-detail' c.contract.pk %}">{{ c.contract.number }}</a> — {{ c.contract.tenant.name }}<div class="text-muted">{{ c.reasons|join:"; "|default:"слабое совпадение" }}</div></td>
+                <td class="text-end">
+                  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="allocate"><input type="hidden" name="contract" value="{{ c.contract.pk }}"><input type="hidden" name="amount" value="{{ free|stringformat:'s' }}">
+                    <button class="btn btn-sm btn-outline-primary" type="submit">Разнести</button></form>
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          <div class="small text-muted mt-2">Баллы: ИНН — 50, номер договора в назначении — 40, сумма начисления — 25, наименование — 20. Решение о разноске принимает специалист.</div>
+        </div>
+        {% endif %}
+        <form method="post" class="row g-3 align-items-end">
+          {% csrf_token %}<input type="hidden" name="action" value="allocate">
+          {% include "property/_field.html" with field=allocate_form.contract col="col-md-7" %}
+          {% include "property/_field.html" with field=allocate_form.amount col="col-md-3" %}
+          <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Разнести</button></div>
+        </form>
+        <p class="small text-muted mt-2 mb-0">Погашение по срокам оплаты, от ранних к поздним; остаток сверх долга — аванс. Порядок «долг / пени» задаётся в настройках расчётов.{% if closed_to %} Операции в закрытом периоде (по {{ closed_to|date:'d.m.Y' }}) учитываются днём после закрытия.{% endif %}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Разноски</h6>
+        {% if can_change and allocated > 0 %}
+        <form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="action" value="cancel_all">
+          <input class="form-control form-control-sm" name="reason" placeholder="Причина отмены" required>
+          <button class="btn btn-sm btn-outline-danger text-nowrap" type="submit">Отменить все</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Учтено</th><th>Договор</th><th>Вид</th><th class="text-end">Сумма</th><th>Правило</th><th></th></tr></thead>
+          <tbody>
+            {% for a in allocations %}
+            <tr {% if a.cancelled_at %}class="text-muted"{% endif %}>
+              <td class="text-nowrap">{{ a.posted_on|date:'d.m.Y' }}</td>
+              <td class="small"><a href="{% url 'property-contract-detail' a.contract_id %}?tab=payments">{{ a.contract.number }}</a></td>
+              <td class="small">{{ a.get_kind_display }}</td>
+              <td class="text-end text-nowrap">{% if a.cancelled_at %}<s>{{ a.amount }}</s>{% else %}{{ a.amount }}{% endif %}</td>
+              <td class="small">{% if a.auto %}авто{% else %}вручную{% endif %}{% if a.rule %}: {{ a.rule }}{% endif %}{% if a.cancelled_at %}<div class="text-danger">отменена {{ a.cancelled_at|date:'d.m.Y' }} {{ a.cancelled_by|default:"" }}: {{ a.cancel_reason }}</div>{% endif %}</td>
+              <td class="text-end">
+                {% if can_change and not a.cancelled_at %}
+                <form method="post" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="allocation" value="{{ a.pk }}">
+                  <input class="form-control form-control-sm" name="reason" placeholder="Причина" required style="min-width: 8rem">
+                  <button class="btn btn-sm btn-outline-danger" type="submit" title="Отменить разноску">×</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}<tr><td colspan="6" class="text-muted">Платёж не разнесён.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Уточнения платежа</h6></div>
+      <div class="card-body">
+        {% for c in clarifications %}
+        <div class="border-bottom pb-2 mb-2 small">
+          <strong>№ {{ c.number }} от {{ c.date|date:'d.m.Y' }}</strong> — {{ c.reason }}
+          <div class="text-muted">Было: договор {{ c.old_values.contract|default:"—" }}, КБК {{ c.old_values.kbk|default:"—" }}, ОКТМО {{ c.old_values.oktmo|default:"—" }}, УИН {{ c.old_values.uin|default:"—" }}</div>
+          <div class="text-muted">Стало: договор {{ c.new_values.contract|default:"—" }}, КБК {{ c.new_values.kbk|default:"—" }}, ОКТМО {{ c.new_values.oktmo|default:"—" }}, УИН {{ c.new_values.uin|default:"—" }}</div>
+        </div>
+        {% empty %}<p class="text-muted small">Уточнений не было.</p>{% endfor %}
+        {% if can_change and payment.status != 'refunded' %}
+        <form method="post" class="row g-3 align-items-end mt-1">
+          {% csrf_token %}<input type="hidden" name="action" value="clarify">
+          {% include "property/_field.html" with field=clarify_form.contract col="col-12" %}
+          {% include "property/_field.html" with field=clarify_form.kbk col="col-md-4" %}
+          {% include "property/_field.html" with field=clarify_form.oktmo col="col-md-4" %}
+          {% include "property/_field.html" with field=clarify_form.uin col="col-md-4" %}
+          {% include "property/_field.html" with field=clarify_form.reason col="col-md-8" %}
+          <div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit" onclick="return confirm('Текущие разноски будут отменены и выполнены заново по новым реквизитам. Продолжить?')">Уточнить</button></div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header"><h6 class="mb-0">Возвраты</h6></div>
+      <div class="card-body">
+        {% for r, next_statuses in refunds %}
+        <div class="border-bottom pb-2 mb-2 small d-flex justify-content-between gap-2">
+          <div>
+            <strong>№ {{ r.number }} от {{ r.date|date:'d.m.Y' }}</strong> — {{ r.amount }} руб., {{ r.reason }}
+            <div class="text-muted">{{ r.get_status_display }}{% if r.paid_at %} {{ r.paid_at|date:'d.m.Y' }}{% endif %}{% if r.recipient %} · {{ r.recipient }}{% endif %}</div>
+            <div class="mt-1"><a href="{% url 'property-refund-form' r.pk 'refund' %}">Заявка на возврат (DOCX)</a> · <a href="{% url 'property-refund-form' r.pk 'order' %}">Платёжное поручение (DOCX)</a></div>
+          </div>
+          {% if can_approve and next_statuses %}
+          <form method="post" class="d-flex gap-1 align-items-start">{% csrf_token %}<input type="hidden" name="action" value="refund_status"><input type="hidden" name="refund" value="{{ r.pk }}">
+            {% for s in next_statuses %}<button class="btn btn-sm {% if s == 'rejected' %}btn-outline-danger{% else %}btn-outline-primary{% endif %}" name="status" value="{{ s }}" type="submit">{% for code, label in refund_labels.items %}{% if code == s %}{{ label }}{% endif %}{% endfor %}</button>{% endfor %}
+          </form>
+          {% endif %}
+        </div>
+        {% empty %}<p class="text-muted small">Возвратов нет.</p>{% endfor %}
+        {% if can_change and free > 0 %}
+        <form method="post" class="row g-3 align-items-end mt-1">
+          {% csrf_token %}<input type="hidden" name="action" value="refund">
+          {% include "property/_field.html" with field=refund_form.amount col="col-md-4" %}
+          {% include "property/_field.html" with field=refund_form.reason col="col-md-8" %}
+          {% include "property/_field.html" with field=refund_form.recipient col="col-md-8" %}
+          <div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit">Заявка на возврат</button></div>
+        </form>
+        {% elif can_change and payment.status != 'refunded' %}
+        <p class="text-muted small mb-0">Вернуть можно только свободный остаток: сначала отмените разноску.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

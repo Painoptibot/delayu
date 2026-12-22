@@ -1,21 +1,380 @@
 {% extends layout_path %}
+{% load static %}
+{% load uzhv_mpa %}
 {% block title %}{{ page_title }} — ДелаЮ{% endblock %}
+{% block vendor_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'vendor/libs/select2/select2.css' %}">
+<link rel="stylesheet" href="{% static 'css/delayu-uzhv-list.css' %}?v=93">
+<style>
+ul.uzhv-refusal-list { list-style: none; margin: 0; padding: 0.55rem 0.75rem; max-height: 16rem; overflow: auto; border: 1px solid #d9dee3; border-radius: 0.375rem; }
+ul.uzhv-refusal-list label { display: flex; gap: 0.5rem; align-items: flex-start; white-space: normal; font-weight: 400; }
+ul.uzhv-refusal-list input { margin-top: 0.2rem; }
+</style>
+{% endblock %}
+{% block vendor_js %}{{ block.super }}
+<script src="{% static 'vendor/libs/select2/select2.js' %}"></script>
+{% endblock %}
 {% block content %}
-<div class="card">
+<div class="card" id="contractFormCard">
   <div class="card-header"><h5 class="mb-0">{{ page_title }}</h5></div>
   <div class="card-body">
-    <form method="post" action="{% if contract %}{% url 'uzhv-contract-edit' contract.pk %}{% else %}{% url 'uzhv-contract-create' %}{% endif %}">
+    <form method="post" enctype="multipart/form-data" action="{% if contract %}{% url 'uzhv-contract-edit' contract.pk %}{% else %}{% url 'uzhv-contract-create' %}{% endif %}">
       {% csrf_token %}
       {% include "platform/uzhv/_form_fields.html" %}
+      <div id="citizen-history" class="uzhv-contract-history" hidden data-history-url="{% url 'uzhv-contract-history' %}"{% if contract %} data-exclude="{{ contract.pk }}"{% endif %}></div>
+      <div id="premise-history" class="uzhv-contract-history" hidden data-history-url="{% url 'uzhv-contract-history' %}"{% if contract %} data-exclude="{{ contract.pk }}"{% endif %}></div>
+      {% if not contract %}
+      <div class="mb-3" id="contract-files-row">
+        <label class="form-label" for="contract-files">Файлы</label>
+        <input id="contract-files" type="file" name="files" class="form-control" multiple>
+        <div class="form-text">Сканы заявления и основания. Сохранятся вместе с договором и откроются в карточке.</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-secondary mt-3 mb-2" id="citizen-add-open">Новый гражданин</button>
+      <p class="small text-muted" id="citizen-add-note"></p>
+      {% endif %}
       <div class="d-flex gap-2 flex-wrap">
         <button type="submit" class="btn btn-primary">{% if contract %}Сохранить{% else %}Создать{% endif %}</button>
         <a href="{% url 'uzhv-contracts' %}" class="btn btn-outline-secondary">К списку</a>
         {% if contract %}
         <a href="{% url 'uzhv-contract-consents' contract.pk %}" class="btn btn-outline-primary">Согласия и сканы</a>
+        <a href="{% url 'uzhv-contract-sheet' contract.pk %}" class="btn btn-outline-secondary">Печать заявления</a>
+        {% if can_continue %}
+        <button class="btn btn-outline-primary" type="submit" name="action" value="continue" form="continueContract">Продолжить договор</button>
+        {% endif %}
         {% endif %}
       </div>
     </form>
   </div>
 </div>
-<p class="text-muted small mt-2">При расторжении снимите «Действует» и укажите основание — помещение освободится автоматически.</p>
+<p class="text-muted small mt-2">При расторжении снимите «Действует» и укажите основание — помещение освободится автоматически. Черновик новой карточки сохраняется в этом браузере, если закрыть страницу.</p>
+{% if not contract %}
+<div id="citizen-add" hidden style="position:fixed;inset:0;z-index:1080;background:rgba(15,23,42,.45);align-items:center;justify-content:center;padding:1rem;">
+  <div id="citizen-add-card" style="background:#fff;border-radius:12px;padding:1.25rem;width:min(32rem,100%);box-shadow:0 12px 40px rgba(15,23,42,.2);">
+    <h4 class="mb-3">Новый гражданин</h4>
+    <div class="row g-2">
+      <div class="col-md-4"><label class="form-label" for="citizen-last">Фамилия</label><input id="citizen-last" class="form-control" maxlength="128"></div>
+      <div class="col-md-4"><label class="form-label" for="citizen-first">Имя</label><input id="citizen-first" class="form-control" maxlength="128"></div>
+      <div class="col-md-4"><label class="form-label" for="citizen-middle">Отчество</label><input id="citizen-middle" class="form-control" maxlength="128"></div>
+      <div class="col-md-6"><label class="form-label" for="citizen-snils">СНИЛС</label><input id="citizen-snils" class="form-control" maxlength="14"></div>
+      <div class="col-md-6"><label class="form-label" for="citizen-phone">Телефон</label><input id="citizen-phone" class="form-control" maxlength="32"></div>
+    </div>
+    <p class="text-danger small mt-2 mb-0" id="citizen-add-error"></p>
+    <div class="d-flex gap-2 mt-3">
+      <button type="button" class="btn btn-primary" id="citizen-add-submit">Добавить в реестр</button>
+      <button type="button" class="btn btn-outline-secondary" id="citizen-add-close">Закрыть</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% if contract %}
+<form id="continueContract" method="post" action="{% url 'uzhv-contract-edit' contract.pk %}" class="d-none">{% csrf_token %}</form>
+{% if contract.premise and contract.premise.unfit_for_living %}
+<div class="alert alert-warning">Помещение признано непригодным{% if contract.premise.unfit_decision_ref %}: {{ contract.premise.unfit_decision_ref }}{% endif %}{% if contract.premise.unfit_decision_at %}, {{ contract.premise.unfit_decision_at|date:"d.m.Y" }}{% endif %}. {{ contract.premise.unfit_reason }}</div>
+{% endif %}
+{% mpa_documents contract.subsystem contract.basis_details as mpa_docs %}
+{% if mpa_docs %}
+<div class="card mt-3"><div class="card-body">
+  <h6>Постановление из МПА</h6>
+  {% for doc in mpa_docs %}
+    {% for item in doc.files.all %}
+    <a class="btn btn-sm btn-outline-primary me-2 mb-2" href="{{ item.file.url }}">№ {{ doc.act_number }} от {{ doc.act_date|date:"d.m.Y" }}</a>
+    {% empty %}
+    <a class="btn btn-sm btn-outline-primary me-2 mb-2" href="{{ doc.file.url }}">№ {{ doc.act_number }} от {{ doc.act_date|date:"d.m.Y" }}</a>
+    {% endfor %}
+  {% endfor %}
+</div></div>
+{% endif %}
+{% if contract_chain %}
+<div class="card mt-3"><div class="card-body">
+  <h6>Цепочка по помещению</h6>
+  <ol class="mb-0">{% for item in contract_chain %}<li>{% if item.pk == contract.pk %}<strong>{{ item.get_contract_type_display }} {{ item.contract_number }}</strong>{% else %}<a href="{% url 'uzhv-contract-edit' item.pk %}">{{ item.get_contract_type_display }} {{ item.contract_number }}</a>{% endif %}</li>{% endfor %}</ol>
+</div></div>
+{% endif %}
+{% if room_suggestions %}
+<div class="card mt-3"><div class="card-body">
+  <h6>Свободные помещения по числу комнат</h6>
+  <ul class="mb-0">{% for premise in room_suggestions %}<li>{{ premise }} — комнат {{ premise.rooms }}</li>{% endfor %}</ul>
+</div></div>
+{% endif %}
+<div class="card mt-3"><div class="card-body">
+  <h6>Скан основания</h6>
+  <form method="post" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap mb-2">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_basis">
+    <input type="file" name="file" class="form-control form-control-sm" style="max-width:24rem" required>
+    <button class="btn btn-sm btn-outline-primary" type="submit">Приложить</button>
+  </form>
+  {% for item in basis_files %}<div><a href="{{ item.file.url }}">{{ item.title }}</a></div>{% empty %}<p class="text-muted small mb-0">Файла основания нет.</p>{% endfor %}
+</div></div>
+{% if contract_events %}
+<div class="card mt-3"><div class="card-body">
+  <h6>История</h6>
+  <ul class="mb-0 small">{% for event in contract_events %}<li>{{ event.created_at|date:"d.m.Y H:i" }} — {{ event.summary }}</li>{% endfor %}</ul>
+</div></div>
+{% endif %}
+{% endif %}
+{% if contract and contract.contract_type == "privatization" %}
+<div class="card mt-3" id="pdf">
+  <div class="card-header"><h5 class="mb-0">PDF заявления</h5></div>
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap align-items-center mb-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_pdf">
+      <input type="file" name="file" accept="application/pdf,.pdf" class="form-control form-control-sm" style="max-width:24rem" required>
+      <button class="btn btn-sm btn-outline-primary" type="submit">Приложить PDF</button>
+    </form>
+    {% for item in attachments %}
+    <div class="d-flex gap-2 align-items-center mb-1">
+      <a href="{{ item.file.url }}" target="_blank" rel="noopener">{{ item.title }}</a>
+      <form method="post" class="mb-0">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete_pdf">
+        <input type="hidden" name="attachment_id" value="{{ item.pk }}">
+        <button class="btn btn-sm btn-text-danger" type="submit">Удалить</button>
+      </form>
+    </div>
+    {% empty %}
+    <p class="text-muted small mb-0">Файлов пока нет.</p>
+    {% endfor %}
+  </div>
+</div>
+{% include "platform/uzhv/_privatization_family.html" %}
+{% endif %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var status = document.getElementById("id_application_status");
+  var refusal = document.getElementById("refusal-wrap");
+  function syncRefusal() {
+    if (!status || !refusal) return;
+    refusal.hidden = status.value !== "refusal";
+  }
+  if (status) status.addEventListener("change", syncRefusal);
+  syncRefusal();
+
+  function placeHistory(fieldId, boxId) {
+    var field = document.getElementById(fieldId);
+    var box = document.getElementById(boxId);
+    if (!field || !box) return;
+    var col = field.closest(".col-md-6, .col-12") || field.parentElement;
+    if (col) col.appendChild(box);
+  }
+  placeHistory("id_citizen", "citizen-history");
+  placeHistory("id_premise", "premise-history");
+
+  function addHistoryGroup(node, caption, items, emptyText) {
+    var group = document.createElement("div");
+    group.className = "uzhv-history-group";
+    var title = document.createElement("div");
+    title.className = "uzhv-history-caption";
+    title.textContent = caption;
+    group.appendChild(title);
+    if (!items.length) {
+      var empty = document.createElement("p");
+      empty.className = "uzhv-history-empty";
+      empty.textContent = emptyText;
+      group.appendChild(empty);
+      node.appendChild(group);
+      return;
+    }
+    var list = document.createElement("ul");
+    list.className = "uzhv-history-rows";
+    items.forEach(function (item) {
+      var line = document.createElement("li");
+      var date = document.createElement("span");
+      date.className = "uzhv-history-date";
+      date.textContent = item.date || "—";
+      var link = document.createElement("a");
+      link.href = item.url || "#";
+      link.textContent = item.number || item.title || "Запись";
+      line.appendChild(date);
+      line.appendChild(link);
+      var extra = item.status || item.title || "";
+      if (item.title && item.status) extra = item.status + " · " + item.title;
+      if (extra) {
+        var statusNode = document.createElement("span");
+        statusNode.className = "uzhv-history-status";
+        statusNode.textContent = extra;
+        line.appendChild(statusNode);
+      }
+      list.appendChild(line);
+    });
+    group.appendChild(list);
+    node.appendChild(group);
+  }
+
+  function showContractHistory(node, kind, id) {
+    if (!node) return;
+    var base = node.getAttribute("data-history-url");
+    if (!base || !id) {
+      node.hidden = true;
+      node.textContent = "";
+      return;
+    }
+    var exclude = node.getAttribute("data-exclude") || "";
+    var url = base + "?kind=" + encodeURIComponent(kind) + "&id=" + encodeURIComponent(id);
+    if (exclude) url += "&exclude=" + encodeURIComponent(exclude);
+    fetch(url, {credentials: "same-origin"})
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        node.textContent = "";
+        addHistoryGroup(
+          node,
+          kind === "citizen" ? "Договоры этого человека" : "Договоры по помещению",
+          (data && data.contracts) || [],
+          kind === "citizen" ? "По этому человеку договоров пока нет." : "По этому помещению договоров пока нет."
+        );
+        addHistoryGroup(
+          node,
+          kind === "citizen" ? "Обращения этого человека" : "Обращения по помещению",
+          (data && data.appeals) || [],
+          kind === "citizen" ? "По этому человеку обращений пока нет." : "По этому помещению обращений пока нет."
+        );
+        node.hidden = false;
+      })
+      .catch(function () {});
+  }
+
+  function bindHistory(fieldId, boxId, kind) {
+    var field = document.getElementById(fieldId);
+    var box = document.getElementById(boxId);
+    if (!field || !box) return;
+    function refresh() { showContractHistory(box, kind, field.value); }
+    field.addEventListener("change", refresh);
+    if (window.jQuery) window.jQuery(field).on("select2:select select2:clear", refresh);
+    if (field.value) refresh();
+  }
+  bindHistory("id_citizen", "citizen-history", "citizen");
+  bindHistory("id_premise", "premise-history", "premise");
+
+  var typeField = document.getElementById("id_contract_type");
+  var seqField = document.getElementById("id_type_seq");
+  if (typeField && seqField && seqField.getAttribute("data-suggest") === "1") {
+    var lastSuggested = seqField.value.trim();
+    function refreshSeq() {
+      var url = seqField.getAttribute("data-seq-url");
+      var kind = typeField.value;
+      if (!url || !kind) return;
+      var current = seqField.value.trim();
+      if (current && current !== lastSuggested) return;
+      fetch(url + "?type=" + encodeURIComponent(kind), {credentials: "same-origin"})
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (!data || !data.seq) return;
+          if (seqField.value.trim() && seqField.value.trim() !== lastSuggested) return;
+          seqField.value = String(data.seq);
+          lastSuggested = String(data.seq);
+        })
+        .catch(function () {});
+    }
+    typeField.addEventListener("change", refreshSeq);
+    if (!seqField.value.trim()) refreshSeq();
+  }
+});
+</script>
+{% if not contract %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var form = document.querySelector("#contractFormCard form");
+  if (!form) return;
+  var key = "delayuContractDraft";
+  try {
+    var saved = JSON.parse(localStorage.getItem(key) || "{}");
+    Object.keys(saved).forEach(function (name) {
+      var field = form.elements[name];
+      if (field && !field.value) field.value = saved[name];
+    });
+  } catch (e) {}
+  ["executor", "service_position"].forEach(function (name) {
+    var field = form.elements[name];
+    if (field && !field.value && field.dataset.autofill) field.value = field.dataset.autofill;
+  });
+  form.addEventListener("input", function (event) {
+    if (event.target && event.target.classList.contains("select2-search__field")) return;
+    var data = {};
+    Array.from(form.elements).forEach(function (field) {
+      if (field.name && field.type !== "hidden") data[field.name] = field.value;
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  form.addEventListener("submit", function () { localStorage.removeItem(key); });
+  ["application_status", "citizen", "premise", "contract_type"].forEach(function (name) {
+    var field = form.elements[name];
+    if (field) field.dispatchEvent(new Event("change"));
+  });
+  var citizen = document.getElementById("id_citizen");
+  var openCitizen = document.getElementById("citizen-add-open");
+  if (citizen && openCitizen) {
+    var column = citizen.closest(".col-md-6, .col-12, .mb-3") || citizen.parentElement;
+    column.appendChild(openCitizen);
+    var note = document.getElementById("citizen-add-note");
+    if (note) column.appendChild(note);
+  }
+  var popup = document.getElementById("citizen-add");
+  function closeCitizen() {
+    if (!popup) return;
+    popup.hidden = true;
+    popup.style.display = "none";
+  }
+  function openCitizenPopup() {
+    var error = document.getElementById("citizen-add-error");
+    if (error) error.textContent = "";
+    if (popup) {
+      popup.hidden = false;
+      popup.style.display = "flex";
+    }
+    var last = document.getElementById("citizen-last");
+    if (last) last.focus();
+  }
+  if (openCitizen) openCitizen.addEventListener("click", openCitizenPopup);
+  var closeBtn = document.getElementById("citizen-add-close");
+  if (closeBtn) closeBtn.addEventListener("click", closeCitizen);
+  if (popup) popup.addEventListener("click", function (event) {
+    if (event.target === popup) closeCitizen();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") closeCitizen();
+  });
+  var submitCitizen = document.getElementById("citizen-add-submit");
+  if (submitCitizen) submitCitizen.addEventListener("click", function () {
+    var error = document.getElementById("citizen-add-error");
+    var body = new FormData();
+    var token = form.querySelector("[name=csrfmiddlewaretoken]");
+    if (token) body.append("csrfmiddlewaretoken", token.value);
+    body.append("last_name", document.getElementById("citizen-last").value);
+    body.append("first_name", document.getElementById("citizen-first").value);
+    body.append("middle_name", document.getElementById("citizen-middle").value);
+    body.append("snils", document.getElementById("citizen-snils").value);
+    body.append("phone", document.getElementById("citizen-phone").value);
+    submitCitizen.disabled = true;
+    fetch("{% url 'uzhv-contract-citizen' %}", {method: "POST", body: body, credentials: "same-origin"})
+      .then(function (response) { return response.json().then(function (data) { return {ok: response.ok, data: data}; }); })
+      .then(function (result) {
+        submitCitizen.disabled = false;
+        if (!result.ok || !result.data.ok) {
+          if (error) error.textContent = (result.data && result.data.error) || "Не удалось добавить гражданина.";
+          return;
+        }
+        if (window.jQuery && citizen) {
+          var option = new Option(result.data.text, String(result.data.id), true, true);
+          window.jQuery(citizen).append(option).trigger("change");
+        }
+        var note = document.getElementById("citizen-add-note");
+        if (note) note.textContent = result.data.note || "";
+        ["citizen-last", "citizen-first", "citizen-middle", "citizen-snils", "citizen-phone"].forEach(function (id) {
+          var input = document.getElementById(id);
+          if (input) input.value = "";
+        });
+        closeCitizen();
+      })
+      .catch(function () {
+        submitCitizen.disabled = false;
+        if (error) error.textContent = "Не удалось добавить гражданина.";
+      });
+  });
+});
+</script>
+{% endif %}
+{% endblock %}
+{% block page_js %}{{ block.super }}
+<script src="{% static 'js/delayu-uzhv-lookup.js' %}?v=2"></script>
 {% endblock %}

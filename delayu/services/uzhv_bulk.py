@@ -23,7 +23,57 @@ from delayu.models_uzhv import (
 )
 
 
-def _csv_response(filename: str, rows: list[list]) -> HttpResponse:
+def _csv_response(
+    filename: str,
+    rows: list[list],
+    *,
+    subsystem=None,
+    code: str = "",
+    title: str = "",
+    fmt: str = "",
+) -> HttpResponse:
+    if subsystem is not None and code:
+        from delayu.services.uzhv_file_templates import apply_headers
+
+        apply_headers(subsystem, code, title, rows)
+        if not fmt:
+            from delayu.services.uzhv_documents import get_uzhv_print_template
+
+            tpl = get_uzhv_print_template(subsystem, code)
+            fmt = getattr(tpl, "output_format", "") or ""
+    chosen = (fmt or "csv").lower()
+    if chosen == "xlsx":
+        from delayu.services.uzhv_export import rows_to_xlsx_bytes
+
+        content = rows_to_xlsx_bytes(rows, sheet_title=(title or "Выгрузка")[:31])
+        resp = HttpResponse(
+            content,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        resp["Content-Disposition"] = f'attachment; filename="{filename.rsplit(".", 1)[0]}.xlsx"'
+        return resp
+    if chosen == "pdf":
+        from delayu.services.uzhv_export import rows_to_pdf_bytes
+
+        content = rows_to_pdf_bytes(title or "Выгрузка", rows, portrait=True)
+        resp = HttpResponse(content, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{filename.rsplit(".", 1)[0]}.pdf"'
+        return resp
+    if chosen == "docx":
+        from delayu.services.uzhv_export import rows_to_docx_bytes
+
+        content = rows_to_docx_bytes(title or "Выгрузка", rows)
+        resp = HttpResponse(
+            content,
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        resp["Content-Disposition"] = f'attachment; filename="{filename.rsplit(".", 1)[0]}.docx"'
+        return resp
+    if chosen == "txt":
+        lines = ["\t".join("" if cell is None else str(cell) for cell in row) for row in rows]
+        resp = HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="{filename.rsplit(".", 1)[0]}.txt"'
+        return resp
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=";")
     for row in rows:
@@ -34,7 +84,7 @@ def _csv_response(filename: str, rows: list[list]) -> HttpResponse:
     return resp
 
 
-def export_cases_csv(subsystem, ids: list[int]) -> HttpResponse:
+def export_cases_csv(subsystem, ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         HousingQueueCase.objects.filter(subsystem=subsystem, pk__in=ids)
         .select_related("citizen", "assignee")
@@ -67,10 +117,10 @@ def export_cases_csv(subsystem, ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_cases_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_cases_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_cases", title="Выгрузка учётных дел")
 
 
-def export_appeals_csv(subsystem, ids: list[int]) -> HttpResponse:
+def export_appeals_csv(subsystem, ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         HousingAppeal.objects.filter(subsystem=subsystem, pk__in=ids)
         .select_related("citizen", "assignee", "housing_case")
@@ -102,7 +152,7 @@ def export_appeals_csv(subsystem, ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_appeals_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_appeals_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_appeals", title="Выгрузка обращений")
 
 
 def bulk_set_case_status(subsystem, ids: list[int], status: str, *, user=None) -> int:
@@ -148,7 +198,7 @@ def bulk_set_appeal_status(subsystem, ids: list[int], status: str, *, user=None)
     return updated
 
 
-def export_inspections_csv(subsystem, ids: list[int]) -> HttpResponse:
+def export_inspections_csv(subsystem, ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         HousingInspection.objects.filter(subsystem=subsystem, pk__in=ids)
         .select_related("building", "inspector")
@@ -184,10 +234,10 @@ def export_inspections_csv(subsystem, ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_inspections_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_inspections_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_inspections", title="Выгрузка проверок")
 
 
-def export_interagency_csv(subsystem, ids: list[int]) -> HttpResponse:
+def export_interagency_csv(subsystem, ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         HousingInteragencyRequest.objects.filter(subsystem=subsystem, pk__in=ids)
         .select_related("citizen", "housing_case")
@@ -219,7 +269,7 @@ def export_interagency_csv(subsystem, ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_interagency_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_interagency_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_interagency", title="Выгрузка межведомственных запросов")
 
 
 def bulk_set_inspection_status(subsystem, ids: list[int], status: str) -> int:
@@ -288,7 +338,7 @@ def bulk_set_appeal_assignee(subsystem, ids: list[int], user_id: int | None) -> 
     )
 
 
-def export_contracts_csv(subsystem, ids: list[int]) -> HttpResponse:
+def export_contracts_csv(subsystem, ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         HousingContract.objects.filter(subsystem=subsystem, pk__in=ids)
         .select_related("citizen", "premise", "premise__building")
@@ -322,7 +372,7 @@ def export_contracts_csv(subsystem, ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_contracts_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_contracts_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_contracts", title="Выгрузка договоров")
 
 
 def bulk_close_contracts(subsystem, ids: list[int]) -> int:
@@ -331,7 +381,7 @@ def bulk_close_contracts(subsystem, ids: list[int]) -> int:
     ).update(is_active=False)
 
 
-def export_prescriptions_csv(subsystem, ids: list[int]) -> HttpResponse:
+def export_prescriptions_csv(subsystem, ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         HousingPrescription.objects.filter(
             inspection__subsystem=subsystem, pk__in=ids
@@ -368,7 +418,7 @@ def export_prescriptions_csv(subsystem, ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_prescriptions_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_prescriptions_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_prescriptions", title="Выгрузка предписаний")
 
 
 def bulk_set_prescription_status(subsystem, ids: list[int], status: str) -> int:
@@ -379,7 +429,7 @@ def bulk_set_prescription_status(subsystem, ids: list[int], status: str) -> int:
     ).update(status=status)
 
 
-def export_court_cases_csv(subsystem, ids: list[int]) -> HttpResponse:
+def export_court_cases_csv(subsystem, ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         HousingCourtCase.objects.filter(subsystem=subsystem, pk__in=ids)
         .select_related("inspection", "prescription")
@@ -409,7 +459,7 @@ def export_court_cases_csv(subsystem, ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_court_cases_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_court_cases_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_court_cases", title="Выгрузка судебных дел")
 
 
 def bulk_set_court_case_status(subsystem, ids: list[int], status: str) -> int:
@@ -420,7 +470,7 @@ def bulk_set_court_case_status(subsystem, ids: list[int], status: str) -> int:
     )
 
 
-def export_citizens_csv(subsystem, ids: list[int], *, user=None) -> HttpResponse:
+def export_citizens_csv(subsystem, ids: list[int], *, user=None, fmt: str = "") -> HttpResponse:
     from delayu.services.privacy import mask_value, user_may_view_pii
 
     allow_pii = user_may_view_pii(user) if user else False
@@ -448,10 +498,10 @@ def export_citizens_csv(subsystem, ids: list[int], *, user=None) -> HttpResponse
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_citizens_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_citizens_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_citizens", title="Выгрузка граждан")
 
 
-def export_young_families_csv(subsystem, case_ids: list[int]) -> HttpResponse:
+def export_young_families_csv(subsystem, case_ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         YoungFamilyRecord.objects.filter(
             case__subsystem=subsystem, case_id__in=case_ids
@@ -483,7 +533,7 @@ def export_young_families_csv(subsystem, case_ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_young_families_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_young_families_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_young_families", title="Выгрузка молодых семей")
 
 
 def bulk_set_young_family_meets_criteria(
@@ -504,7 +554,7 @@ def bulk_set_young_family_program(
     ).update(program=program)
 
 
-def export_orphans_csv(subsystem, case_ids: list[int]) -> HttpResponse:
+def export_orphans_csv(subsystem, case_ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         OrphanHousingRecord.objects.filter(
             case__subsystem=subsystem, case_id__in=case_ids
@@ -534,7 +584,7 @@ def export_orphans_csv(subsystem, case_ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_orphans_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_orphans_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_orphans", title="Выгрузка детей-сирот")
 
 
 def bulk_set_orphan_housing_status(
@@ -547,7 +597,7 @@ def bulk_set_orphan_housing_status(
     ).update(housing_status=status)
 
 
-def export_admin_protocols_csv(subsystem, ids: list[int]) -> HttpResponse:
+def export_admin_protocols_csv(subsystem, ids: list[int], fmt: str = "") -> HttpResponse:
     qs = (
         HousingAdminProtocol.objects.filter(
             inspection__subsystem=subsystem, pk__in=ids
@@ -579,7 +629,7 @@ def export_admin_protocols_csv(subsystem, ids: list[int]) -> HttpResponse:
             ]
         )
     stamp = timezone.now().strftime("%Y%m%d")
-    return _csv_response(f"uzhv_admin_protocols_{stamp}.csv", rows)
+    return _csv_response(f"uzhv_admin_protocols_{stamp}.csv", rows, subsystem=subsystem, fmt=fmt, code="uzhv_export_admin_protocols", title="Выгрузка протоколов")
 
 
 def bulk_set_admin_protocol_status(subsystem, ids: list[int], status: str) -> int:

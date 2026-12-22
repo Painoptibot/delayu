@@ -4,7 +4,12 @@
     <h4 class="mb-1">{{ role.name }}</h4>
     <p class="text-muted mb-0"><code>{{ role.code }}</code>
       {% if role.is_system %} · системная{% endif %}
-      · назначено пользователей: {{ memberships_count }}</p>
+      · назначено пользователей: {{ memberships_count }}
+      · доступ {{ access.percent }}%</p>
+    <div class="progress mt-2" style="height: 8px; max-width: 280px;">
+      <div class="progress-bar" style="width: {{ access.percent }}%"></div>
+    </div>
+    <p class="small text-muted mb-0 mt-1">Просмотр {{ access.view }}, создание {{ access.create }}, изменение {{ access.change }}, удаление {{ access.delete }} из {{ access.modules }} модулей.</p>
   </div>
   {% if can_change %}
   <button type="button" class="btn btn-sm btn-primary"
@@ -13,7 +18,8 @@
   </button>
   {% endif %}
 </div>
-{% if role.description %}<p>{{ role.description }}</p>{% endif %}
+    {% if role.description %}<p>{{ role.description }}</p>{% endif %}
+    {% if role.hide_privatization_contracts %}<p class="small text-muted mb-0">В реестре договоров и в поле «Вид договора» приватизация скрыта. Журнал заявлений остаётся.</p>{% endif %}
 <h6 class="mt-3">Права на модули</h6>
 <table class="table table-sm">
   <thead><tr><th>Модуль</th><th>Права</th></tr></thead>
@@ -29,7 +35,16 @@
 <form method="post" action="{% url 'platform-role-edit' role.pk %}">{% csrf_token %}
   <div class="row g-3 mb-3">
     {% for field in edit_form %}
-    {% if field.name in "code,name,description" %}
+    {% if field.name == "hide_privatization_contracts" %}
+    <div class="col-12">
+      <div class="form-check mt-1">
+        {{ field }}
+        <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      </div>
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    {% elif field.name in "code,name,description" %}
     <div class="col-md-4">
       <label class="form-label">{{ field.label }}</label>
       {{ field }}

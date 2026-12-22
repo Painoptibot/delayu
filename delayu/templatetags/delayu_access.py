@@ -13,6 +13,13 @@ def can_module(user, module_code: str) -> bool:
     return user_can(user, module_code, "view")
 
 
+@register.filter(name="nav_ok")
+def nav_ok(user, url_name: str) -> bool:
+    from delayu.services.scope import link_visible
+
+    return link_visible(user, url_name)
+
+
 @register.filter(name="mask_pii")
 def mask_pii(value, user):
     if value in (None, ""):

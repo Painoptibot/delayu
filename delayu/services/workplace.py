@@ -66,7 +66,7 @@ def gantt_rows(subsystem, user=None):
     if user:
         qs = qs.filter(assignee=user)
     rows = []
-    for t in qs.select_related("case", "assignee"):
+    for t in qs.select_related("case", "assignee").prefetch_related("references", "attachments"):
         start = t.start_date or t.due_date
         if not start:
             continue

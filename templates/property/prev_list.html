@@ -1,0 +1,68 @@
+{% extends layout_path %}
+{% load property_ui %}
+
+{% block title %}Ранее учтённые объекты — ДелаЮ{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1">Ранее учтённые объекты (518-ФЗ)</h4>
+    <p class="text-muted mb-0">Выявление правообладателей по статье 69.1 Федерального закона № 218-ФЗ.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="?{% if query_string %}{{ query_string }}&{% endif %}export=xlsx">Выгрузить XLSX</a>
+    <a class="btn btn-outline-secondary" href="?export=summary">Сводный отчёт</a>
+    {% if can_create %}<a class="btn btn-primary" href="{% url 'property-prev-create' %}">Новое дело</a>{% endif %}
+  </div>
+</div>
+{% include "property/_messages.html" %}
+
+<div class="row g-3 mb-4">
+  {% for s in summary.stages %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <a class="card h-100 text-reset {% if filters.stage == s.code %}border-primary{% endif %}" href="?stage={{ s.code }}">
+      <div class="card-body py-3"><div class="text-muted small">{{ s.label }}</div><h5 class="mb-0">{{ s.count }}</h5></div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% if summary.awaiting_decision %}
+<div class="alert alert-warning">Срок возражений истёк, можно принимать решение: <a href="?filter=ready">{{ summary.awaiting_decision }}</a>.</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-5"><label class="form-label" for="p-q">Поиск</label><input class="form-control" id="p-q" name="q" value="{{ filters.q }}" placeholder="Номер дела, кадастровый номер, адрес"></div>
+      <div class="col-md-3"><label class="form-label" for="p-stage">Этап</label>
+        <select class="form-select" id="p-stage" name="stage"><option value="">Все</option>{% for v, l in stages %}<option value="{{ v }}" {% if filters.stage == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2"><label class="form-label" for="p-filter">Отбор</label>
+        <select class="form-select" id="p-filter" name="filter"><option value="">—</option><option value="ready" {% if filters.filter == 'ready' %}selected{% endif %}>Готовы к решению</option><option value="mine" {% if filters.filter == 'mine' %}selected{% endif %}>Мои</option></select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Найти</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Дело</th><th>Кадастровый номер</th><th>Объект</th><th>Правообладатель</th><th>Этап</th><th>Срок возражений</th></tr></thead>
+      <tbody>
+        {% for c in cases %}
+        <tr>
+          <td class="text-nowrap"><a href="{% url 'property-prev-detail' c.pk %}">{{ c.number }}</a></td>
+          <td class="text-nowrap">{{ c.cadastral_number }}</td>
+          <td class="small">{{ c.get_object_kind_display }}<div class="text-muted">{{ c.address|default:"" }}</div></td>
+          <td class="small">{{ c.candidate|default:"—" }}</td>
+          <td><span class="badge bg-label-primary">{{ c.get_stage_display }}</span>{% if c.result %}<div class="small text-muted">{{ c.get_result_display }}</div>{% endif %}</td>
+          <td class="text-nowrap">{% deadline_badge c.objection_deadline c.stage "draft" %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Дел нет.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "property/_pagination.html" %}
+</div>
+{% endblock %}

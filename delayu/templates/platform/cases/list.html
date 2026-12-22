@@ -49,6 +49,9 @@
       </div>
       <div class="col-md-1"><button type="submit" class="btn btn-sm btn-primary w-100">Найти</button></div>
     </form>
+    {% if search_q or filter_status or filter_assignee or filter_priority or filter_overdue %}
+    <div class="mt-2"><a href="{% url 'platform-cases' %}">Сбросить фильтр</a></div>
+    {% endif %}
   </div>
 </div>
 {% if can_bulk %}
@@ -94,7 +97,7 @@
       </thead>
       <tbody>
         {% for c in cases %}
-        <tr{% if request.GET.open == c.pk|stringformat:"s" %} data-auto-open data-modal-url="{% url 'platform-case-modal' c.pk %}"{% endif %}>
+        <tr class="{% if c.due_date and c.due_date < today %}delayu-row-due{% endif %}"{% if request.GET.open == c.pk|stringformat:"s" %} data-auto-open data-modal-url="{% url 'platform-case-modal' c.pk %}"{% endif %}>
           {% if can_bulk %}<td data-label=""><input type="checkbox" class="form-check-input case-bulk-chk" name="case_ids" value="{{ c.pk }}" form="casesBulkForm"></td>{% endif %}
           <td data-label="Номер"><code>{{ c.number }}</code></td>
           <td data-label="Тема">{{ c.title|truncatechars:50 }}</td>
@@ -103,8 +106,8 @@
           <td data-label="Срок" class="small">{{ c.due_date|default:"—" }}</td>
           <td data-label="P">{{ c.priority }}</td>
           <td data-label="" class="text-end text-nowrap">
-            <button type="button" class="btn btn-sm btn-icon btn-text-secondary case-open" data-modal-url="{% url 'platform-case-modal' c.pk %}"><i class="ri-eye-line"></i></button>
-            <a href="{% url 'platform-case-detail' c.pk %}" class="btn btn-sm btn-icon btn-text-primary" title="Карточка"><i class="ri-external-link-line"></i></a>
+            <button type="button" class="btn btn-sm btn-text-secondary case-open" data-modal-url="{% url 'platform-case-modal' c.pk %}"><i class="ri-eye-line"></i> Открыть</button>
+            <a href="{% url 'platform-case-detail' c.pk %}" class="btn btn-sm btn-text-primary">Карточка</a>
             {% if can_change %}<a href="{% url 'platform-case-edit' c.pk %}" class="btn btn-sm btn-icon btn-text-secondary"><i class="ri-pencil-line"></i></a>{% endif %}
           </td>
         </tr>
