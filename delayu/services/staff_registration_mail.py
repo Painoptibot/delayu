@@ -116,10 +116,15 @@ def schedule_staff_registration(user, *, password: str, sections: str = "") -> N
     section_text = sections
 
     def _send():
+        import logging
+
         from django.contrib.auth import get_user_model
 
-        account = get_user_model().objects.filter(pk=user_id).first()
-        if account is not None:
-            notify_staff_registered(account, password=plain, sections=section_text)
+        try:
+            account = get_user_model().objects.filter(pk=user_id).first()
+            if account is not None:
+                notify_staff_registered(account, password=plain, sections=section_text)
+        except Exception:
+            logging.getLogger("delayu.mail").exception("staff registration mail failed")
 
     transaction.on_commit(_send)

@@ -44,10 +44,11 @@ class UserWizardCreateView(ModulePermissionMixin, TemplateView):
     template_name = "platform/admin/users/wizard.html"
 
     def get_context_data(self, **kwargs):
+        form = kwargs.pop("form", None)
         ctx = super().get_context_data(**kwargs)
         m = _ctx_membership(self)
         ctx["page_title"] = "Новый пользователь"
-        ctx["form"] = UserWizardForm(subsystem=m.subsystem)
+        ctx["form"] = form or UserWizardForm(subsystem=m.subsystem)
         return ctx
 
     def post(self, request, *args, **kwargs):
@@ -57,6 +58,7 @@ class UserWizardCreateView(ModulePermissionMixin, TemplateView):
             user = form.save()
             messages.success(request, f"Пользователь {user.username} создан.")
             return redirect("platform-users")
+        messages.error(request, "Пользователь не создан. Проверьте отмеченные поля.")
         return self.render_to_response(
             self.get_context_data(form=form, page_title="Новый пользователь")
         )

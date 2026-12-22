@@ -101,8 +101,10 @@ class UserWizardForm(BootstrapFormMixin, forms.Form):
                     form_field.widget.attrs.setdefault("class", BOOTSTRAP)
                 if name == "timezone":
                     form_field = timezone_field()
-                elif name == "locale" and not form_field.initial:
-                    form_field.initial = "ru"
+                elif name == "locale":
+                    form_field.initial = form_field.initial or "ru"
+                    form_field.required = False
+                elif name in ("gender", "employment_type"):
                     form_field.required = False
                 self.fields[name] = form_field
 
@@ -127,6 +129,12 @@ class UserWizardForm(BootstrapFormMixin, forms.Form):
 
     def clean_locale(self):
         return (self.cleaned_data.get("locale") or "").strip() or "ru"
+
+    def clean_gender(self):
+        return self.cleaned_data.get("gender") or UserProfile.Gender.UNSPECIFIED
+
+    def clean_employment_type(self):
+        return self.cleaned_data.get("employment_type") or UserProfile.EmploymentType.STAFF
 
     def save(self):
         from delayu.services.users import create_user_with_membership
@@ -189,8 +197,10 @@ class UserEditForm(BootstrapFormMixin, forms.Form):
                     form_field = timezone_field(current)
                 else:
                     form_field.initial = current
-                    if name == "locale" and not current:
-                        form_field.initial = "ru"
+                    if name == "locale":
+                        form_field.initial = current or "ru"
+                        form_field.required = False
+                    elif name in ("gender", "employment_type"):
                         form_field.required = False
                 self.fields[name] = form_field
 
@@ -199,6 +209,12 @@ class UserEditForm(BootstrapFormMixin, forms.Form):
 
     def clean_locale(self):
         return (self.cleaned_data.get("locale") or "").strip() or "ru"
+
+    def clean_gender(self):
+        return self.cleaned_data.get("gender") or UserProfile.Gender.UNSPECIFIED
+
+    def clean_employment_type(self):
+        return self.cleaned_data.get("employment_type") or UserProfile.EmploymentType.STAFF
 
     def clean_new_password(self):
         pwd = self.cleaned_data.get("new_password")

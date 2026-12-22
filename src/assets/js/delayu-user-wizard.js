@@ -28,4 +28,12 @@ document.addEventListener('DOMContentLoaded', function () {
       form.submit();
     });
   }
+
+  const errorNode = form.querySelector('.text-danger, .alert-danger');
+  if (errorNode) {
+    const step = errorNode.closest('.content');
+    const steps = Array.prototype.slice.call(wizard.querySelectorAll('.content'));
+    const index = steps.indexOf(step);
+    if (index > 0) stepper.to(index + 1);
+  }
 });

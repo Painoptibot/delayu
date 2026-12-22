@@ -8,7 +8,11 @@
     <a href="{% url 'platform-users' %}" class="btn btn-sm btn-outline-secondary">К списку</a>
   </div>
   <div class="card-body">
-    <form method="post" id="userWizardForm">{% csrf_token %}
+    {% include "platform/_messages.html" %}
+    <form method="post" action="{% url 'platform-user-create' %}" id="userWizardForm">{% csrf_token %}
+      {% if form.errors %}
+      <div class="alert alert-danger">Пользователь не создан. Исправьте ошибки и сохраните ещё раз.</div>
+      {% endif %}
       {% if form.non_field_errors %}
       <div class="alert alert-danger">{{ form.non_field_errors }}</div>
       {% endif %}
@@ -141,5 +145,5 @@
 <script src="{% static 'vendor/libs/bs-stepper/bs-stepper.js' %}"></script>
 {% endblock %}
 {% block page_js %}{{ block.super }}
-<script src="{% static 'js/delayu-user-wizard.js' %}"></script>
+<script src="{% static 'js/delayu-user-wizard.js' %}?v=20261222"></script>
 {% endblock %}
