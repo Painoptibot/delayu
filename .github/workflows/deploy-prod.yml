@@ -36,3 +36,15 @@ jobs:
           done
           echo "app did not answer"
           exit 1
+
+      - name: Ensure DMS contour user
+        env:
+          DMS_USER_PASSWORD: ${{ secrets.DMS_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DMS_USER_PASSWORD}" ]; then
+            echo "DMS user skipped"
+            exit 0
+          fi
+          cd /opt/delayu
+          .venv/bin/python manage.py ensure_dms_contour_user
