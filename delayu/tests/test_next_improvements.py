@@ -39,7 +39,7 @@ from delayu.services.kep_adapter import KepProviderError
 from delayu.services.licenses import assign_seat, issue_license
 from delayu.services.object_registry import global_search
 from delayu.services.privacy import mask_export_table
-from delayu.services.security_policy import requires_2fa
+from delayu.services.security_policy import requires_2fa, two_factor_enforced
 from delayu.services.signatures import complete_signature, create_signature_request, send_to_signing
 from delayu.views_comms import CaseCommentView
 from delayu.views_workplace import FavoriteDeleteView
@@ -252,6 +252,23 @@ class NextImprovementsTests(TestCase):
         RoleModulePermission.objects.create(role=self.role, module=module, can_view=True, can_change=True)
         self.assertTrue(requires_2fa(self.user))
         self.assertFalse(requires_2fa(self.admin))
+
+    @override_settings(DELAYU_2FA_ENABLED=False)
+    def test_stand_can_turn_second_factor_off(self):
+        module, _ = ModuleCatalog.objects.get_or_create(code="M83", defaults={"name": "Лицензии", "group": "ux"})
+        RoleModulePermission.objects.create(role=self.role, module=module, can_view=True, can_change=True)
+        self.assertFalse(two_factor_enforced())
+        self.assertFalse(requires_2fa(self.user))
+        client = Client(HTTP_HOST="127.0.0.1")
+        response = client.post(
+            reverse("login"),
+            {"email-username": "clerk", "password": "x", "next": "/"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("/auth/2fa/", response["Location"])
+        home = client.get("/")
+        self.assertNotEqual(home.status_code, 302)
+        self.assertNotIn("/auth/2fa/", home.get("Location", ""))
 
     def test_health_names_the_problem(self):
         metrics = collect_health_metrics(self.sub)

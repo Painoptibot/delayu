@@ -108,9 +108,11 @@ class TwoFactorMiddleware:
         user = getattr(request, "user", None)
         if not user or not user.is_authenticated:
             return self.get_response(request)
-        from delayu.services.security_policy import profile_for, requires_2fa
+        from delayu.services.security_policy import profile_for, requires_2fa, two_factor_enforced
         from delayu.services.totp import profile_totp_enabled
 
+        if not two_factor_enforced():
+            return self.get_response(request)
         profile = profile_for(user)
         if profile_totp_enabled(profile) and not request.session.get("2fa_verified"):
             verify_url = reverse("two-factor-verify")

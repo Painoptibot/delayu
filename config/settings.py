@@ -351,6 +351,19 @@ DELAYU_ROSPATENT_NUMBER = os.getenv("DELAYU_ROSPATENT_NUMBER", "")
 # #6 — глобальный read-only демо-режим (дополняет PiiMaskingPolicy.demo_mode на подсистему)
 DELAYU_DEMO_MODE = os.getenv("DELAYU_DEMO_MODE", "false").lower() in ("1", "true", "yes")
 
+# Двухфакторный вход. На тестовом стенде delau.tech выключен, пока его явно не включат.
+_2FA_RAW = os.getenv("DELAYU_2FA_ENABLED", "").strip().lower()
+_STAND_HOSTS = {"delau.tech", "www.delau.tech"}
+_IS_DELAU_STAND = os.getenv("DOMAIN", "").strip().lower() in _STAND_HOSTS or any(
+    host.split(":")[0].strip().lower() in _STAND_HOSTS for host in ALLOWED_HOSTS
+)
+if _2FA_RAW in ("1", "true", "yes"):
+    DELAYU_2FA_ENABLED = True
+elif _2FA_RAW in ("0", "false", "no"):
+    DELAYU_2FA_ENABLED = False
+else:
+    DELAYU_2FA_ENABLED = not _IS_DELAU_STAND
+
 # Invest AI-chat: OpenAI-compatible LLM (optional). Without key — offline demo replies.
 DELAYU_LLM_API_KEY = os.getenv("DELAYU_LLM_API_KEY", "") or os.getenv("OPENAI_API_KEY", "")
 DELAYU_LLM_BASE_URL = (

@@ -92,7 +92,12 @@ class LoginView(AuthView):
         from delayu.menu import ensure_superuser_membership
 
         ensure_superuser_membership(user)
-        from delayu.services.security_policy import check_login_allowed, profile_for, requires_2fa
+        from delayu.services.security_policy import (
+            check_login_allowed,
+            profile_for,
+            requires_2fa,
+            two_factor_enforced,
+        )
         from delayu.services.totp import profile_totp_enabled
 
         allowed, reason = check_login_allowed(user)
@@ -103,7 +108,7 @@ class LoginView(AuthView):
 
         if reason == "must_change_password":
             messages.warning(request, "Требуется смена пароля. Обратитесь к администратору.")
-        if profile_totp_enabled(profile):
+        if two_factor_enforced() and profile_totp_enabled(profile):
             request.session["2fa_verified"] = False
             from delayu.services.session_registry import register_session
 

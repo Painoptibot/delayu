@@ -10,7 +10,15 @@ def profile_for(user):
     return getattr(user, "delayu_profile", None)
 
 
+def two_factor_enforced() -> bool:
+    from django.conf import settings
+
+    return bool(getattr(settings, "DELAYU_2FA_ENABLED", True))
+
+
 def requires_2fa(user) -> bool:
+    if not two_factor_enforced():
+        return False
     if not user.is_authenticated or user.is_superuser:
         return False
     from delayu.menu import get_active_membership

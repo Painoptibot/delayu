@@ -44,6 +44,21 @@ fi
 # shellcheck disable=SC1091
 set -a && source "${APP_DIR}/.env" && set +a
 
+echo "==> Двухфакторный вход"
+stand_hosts=",${ALLOWED_HOSTS:-},"
+stand_hosts="${stand_hosts// /}"
+if [[ "${DOMAIN:-}" == "delau.tech" || "${DOMAIN:-}" == "www.delau.tech" || "${stand_hosts}" == *",delau.tech,"* || "${stand_hosts}" == *",www.delau.tech,"* ]]; then
+  if grep -q '^DELAYU_2FA_ENABLED=' "${APP_DIR}/.env"; then
+    sed -i 's/^DELAYU_2FA_ENABLED=.*/DELAYU_2FA_ENABLED=false/' "${APP_DIR}/.env"
+  else
+    printf '\nDELAYU_2FA_ENABLED=false\n' >> "${APP_DIR}/.env"
+  fi
+  export DELAYU_2FA_ENABLED=false
+  echo "стенд delau.tech: 2FA выключена"
+else
+  echo "2FA остаётся по политике ролей"
+fi
+
 echo "==> Миграции"
 "${VENV}/bin/python" manage.py migrate --noinput
 
@@ -81,6 +96,7 @@ sudo sed -i "s/--workers 4/--workers ${GUNICORN_WORKERS}/" /etc/systemd/system/d
 sudo systemctl daemon-reload
 sudo systemctl enable delayu
 sudo systemctl restart delayu
+"${VENV}/bin/python" -c "import django, os; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings'); django.setup(); from django.conf import settings; print('2fa_enabled', settings.DELAYU_2FA_ENABLED)"
 bash "${APP_DIR}/deploy/enable-support-llm.sh" --warmup || true
 
 if [[ "${DELAYU_WRITE_NGINX:-0}" == "1" ]]; then
