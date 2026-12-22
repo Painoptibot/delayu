@@ -18,67 +18,51 @@ document.addEventListener('DOMContentLoaded', function (e) {
           username: {
             validators: {
               notEmpty: {
-                message: 'Please enter username'
-              },
-              stringLength: {
-                min: 4,
-                message: 'Username must be more than 4 characters'
+                message: 'Введите логин'
               }
             }
           },
           email: {
             validators: {
               notEmpty: {
-                message: 'Please enter your email'
+                message: 'Введите email'
               },
               emailAddress: {
-                message: 'Please enter valid email address'
+                message: 'Введите корректный email'
               }
             }
           },
           'email-username': {
             validators: {
               notEmpty: {
-                message: 'Please enter email / username'
-              },
-              stringLength: {
-                min: 4,
-                message: 'Username must be more than 4 characters'
+                message: 'Введите логин'
               }
             }
           },
           password: {
             validators: {
               notEmpty: {
-                message: 'Please enter your password'
-              },
-              stringLength: {
-                min: 4,
-                message: 'Password must be more than 4 characters'
+                message: 'Введите пароль'
               }
             }
           },
           'confirm-password': {
             validators: {
               notEmpty: {
-                message: 'Please confirm password'
+                message: 'Повторите пароль'
               },
               identical: {
                 compare: function () {
                   return formAuthentication.querySelector('[name="password"]').value;
                 },
-                message: 'The password and its confirm are not the same'
-              },
-              stringLength: {
-                min: 4,
-                message: 'Password must be more than 4 characters'
+                message: 'Пароли не совпадают'
               }
             }
           },
           terms: {
             validators: {
               notEmpty: {
-                message: 'Please agree terms & conditions'
+                message: 'Нужно принять условия'
               }
             }
           }
@@ -113,7 +97,7 @@ document.addEventListener('DOMContentLoaded', function (e) {
             if (status === 'Valid') {
               // If the form is valid, show loading state
               btnSubmit.classList.add('disabled');
-              btnText.textContent = 'Sending email... ';
+              btnText.textContent = 'Отправка... ';
               btnLoader.classList.remove('visually-hidden');
             }
           });
