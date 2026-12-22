@@ -13,6 +13,8 @@ from delayu.models_property import (
     PropertySubject,
     PropertyValue,
 )
+from delayu.forms import DatePickerInput
+from delayu.services.property_form_rules import apply_field_chrome, apply_requisite_checks
 from delayu.services.property_registry import (
     CADASTRAL_RE,
     REAL_ESTATE_KINDS,
@@ -20,11 +22,12 @@ from delayu.services.property_registry import (
 )
 
 ATTR_FIELD_PREFIX = "attr_"
-DATE_WIDGET = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+DATE_WIDGET = DatePickerInput()
+DATE_WIDGET.format = "%Y-%m-%d"
 
 
 def style_fields(form):
-    for field in form.fields.values():
+    for name, field in form.fields.items():
         widget = field.widget
         if isinstance(widget, forms.CheckboxInput):
             widget.attrs.setdefault("class", "form-check-input")
@@ -32,9 +35,26 @@ def style_fields(form):
             widget.attrs.setdefault("class", "form-select")
         else:
             widget.attrs.setdefault("class", "form-control")
-        if isinstance(widget, forms.DateInput):
-            widget.attrs["type"] = "date"
+        if isinstance(widget, forms.DateTimeInput):
+            widget.attrs["type"] = "datetime-local"
+            widget.format = "%Y-%m-%dT%H:%M"
+        elif isinstance(widget, forms.DateInput):
+            widget.input_type = "text"
             widget.format = "%Y-%m-%d"
+            widget.attrs["type"] = "text"
+            widget.attrs["class"] = "form-control delayu-date"
+            widget.attrs.setdefault("placeholder", "дд.мм.гггг")
+            widget.attrs["autocomplete"] = "off"
+        apply_field_chrome(name, widget)
+    if not getattr(form, "_property_rules_bound", False):
+        original_full_clean = form.full_clean
+
+        def full_clean_with_rules():
+            original_full_clean()
+            apply_requisite_checks(form)
+
+        form.full_clean = full_clean_with_rules
+        form._property_rules_bound = True
 
 
 class BasisFieldsMixin(forms.Form):
@@ -321,16 +341,33 @@ class SubjectForm(forms.ModelForm):
             self.fields.pop("effective_date")
             self.fields.pop("change_note")
         style_fields(self)
+        import json
+
+        self.party_fill = {
+            "short_name": "name.short_with_opf",
+            "inn": "inn",
+            "kpp": "kpp",
+            "ogrn": "ogrn",
+            "legal_address": "address.value",
+        }
+        self.party_fill_json = json.dumps(self.party_fill, ensure_ascii=False)
+        self.fields["name"].widget.attrs["data-dadata"] = "party"
+        self.fields["name"].widget.attrs["data-dadata-fill"] = self.party_fill_json
+        self.fields["name"].widget.attrs["autocomplete"] = "off"
 
     def clean_inn(self):
-        value = (self.cleaned_data.get("inn") or "").strip()
-        if value and (not value.isdigit() or len(value) not in (10, 12)):
+        from delayu.services.property_form_rules import digits
+
+        value = digits(self.cleaned_data.get("inn"))
+        if value and len(value) not in (10, 12):
             raise forms.ValidationError("ИНН — 10 цифр для организации или 12 для физического лица.")
         return value
 
     def clean_ogrn(self):
-        value = (self.cleaned_data.get("ogrn") or "").strip()
-        if value and (not value.isdigit() or len(value) not in (13, 15)):
+        from delayu.services.property_form_rules import digits
+
+        value = digits(self.cleaned_data.get("ogrn"))
+        if value and len(value) not in (13, 15):
             raise forms.ValidationError("ОГРН — 13 цифр, ОГРНИП — 15 цифр.")
         return value
 

@@ -62,9 +62,12 @@
       var key = map[fieldName];
       var target = fieldByName(form, fieldName);
       if (!target) return;
-      var val = data[key];
-      if (val !== undefined && val !== null) {
+      var val = key.split('.').reduce(function (acc, part) {
+        return acc == null ? acc : acc[part];
+      }, data);
+      if (val !== undefined && val !== null && typeof val !== 'object') {
         target.value = String(val);
+        if (target._delayuMaskBound) target.dispatchEvent(new Event('input', { bubbles: true }));
         target.dispatchEvent(new Event('change', { bubbles: true }));
       }
     });

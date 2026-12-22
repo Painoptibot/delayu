@@ -218,13 +218,15 @@ def test_extract_single_and_group(client, demo):
 
 def test_subject_duplicate_check(client, demo):
     login(client, "prop_registry")
-    payload = {"kind": "legal", "name": "Дубль школы", "inn": "2310900001", "is_active": "on"}
+    payload = {"kind": "legal", "name": "ООО Дубль", "inn": "7707083893", "is_active": "on"}
+    resp = client.post(reverse("property-subject-create"), payload)
+    assert resp.status_code == 302
     resp = client.post(reverse("property-subject-create"), payload)
     assert resp.status_code == 200
     assert resp.context["duplicates"]
     resp = client.post(reverse("property-subject-create"), {**payload, "confirm_duplicate": "on"})
     assert resp.status_code == 302
-    assert PropertySubject.objects.filter(subsystem=demo, inn="2310900001").count() == 2
+    assert PropertySubject.objects.filter(subsystem=demo, inn="7707083893").count() == 2
 
 
 def test_subjects_list_and_detail(client, demo):

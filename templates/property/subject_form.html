@@ -25,4 +25,21 @@
   </div>
   <div class="card-footer"><button class="btn btn-primary" type="submit">Сохранить</button></div>
 </form>
+<script>
+(function () {
+  var kind = document.getElementById("{{ form.kind.id_for_label }}");
+  var name = document.getElementById("{{ form.name.id_for_label }}");
+  if (!kind || !name) return;
+  function sync() {
+    var person = kind.value === "person";
+    name.setAttribute("data-dadata", person ? "fio" : "party");
+    if (person) name.removeAttribute("data-dadata-fill");
+    else name.setAttribute("data-dadata-fill", "{{ form.party_fill_json|escapejs }}");
+    name._dadataBound = false;
+    if (window.delayuDadataInit) window.delayuDadataInit(name.form || document);
+  }
+  kind.addEventListener("change", sync);
+  sync();
+})();
+</script>
 {% endblock %}
